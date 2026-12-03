@@ -1,0 +1,29 @@
+{
+ "viewer": "an online retailer",
+ "promise": "understand what a chargeback costs your store",
+ "announced_count": 0,
+ "beats": [
+  {
+   "id": 1,
+   "role": "context",
+   "says": "chargeback rates",
+   "so_what": "",
+   "opens": [],
+   "closes": [],
+   "words": 12,
+   "visual": "a chart",
+   "cue": "chargeback"
+  },
+  {
+   "id": 2,
+   "role": "payoff",
+   "says": "what it costs",
+   "so_what": "chargebacks cost money",
+   "opens": [],
+   "closes": [],
+   "words": 12,
+   "visual": "a receipt",
+   "cue": "cost"
+  }
+ ]
+}

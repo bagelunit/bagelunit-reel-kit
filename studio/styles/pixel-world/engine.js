@@ -486,6 +486,12 @@
   };
   var CAST_IDS = ["kit", "orla", "bolt", "vex", "mo"];
   function castOf(id, d) { id = str(id).toLowerCase(); return CAST[id] ? id : d || "kit"; }
+  // the same, for an id the author typed: an unknown one is reported (the cast is fixed: kit, orla, bolt, vex, mo)
+  function castNamed(id, d) {
+    var k = str(id).toLowerCase();
+    if (k && !CAST[k]) V.error("[pixel-world] unknown cast id \"" + id + "\": use one of " + CAST_IDS.join(", ") + " (drawn as " + (d || "kit") + ")");
+    return castOf(id, d);
+  }
   var POSE = {
     idle0: { legs: [[-3, 0], [1, 0]], by: 0, arms: "down" },
     idle1: { legs: [[-3, 0], [1, 0]], by: 1, arms: "down" },
@@ -810,7 +816,14 @@
     underwater: { name: "CORAL DEEP", sky: ["#3c9cd8", "#2470b8", "#164888", "#0e2c5c"], bg: "#0e2c5c", ground: ["#f0dca0", "#d8bc78", "#c8a868", "#a88850", "#886838"], block: ["#e07890", "#a84860", "#f8a8b8"], enemy: "slime" },
   };
   var WORLD_IDS = Object.keys(WORLDS);
-  function worldOf(w, d) { w = str(w).toLowerCase(); return WORLDS[w] ? w : d || "grassland"; }
+  function worldOf(w, d) {
+    w = str(w).toLowerCase();
+    if (WORLDS[w]) return w;
+    if (w && WORLD_ALIAS[w]) return WORLD_ALIAS[w];
+    if (w) V.error("[pixel-world] unknown world \"" + w + "\": use one of " + WORLD_IDS.join(", "));
+    return d || "grassland";
+  }
+  var WORLD_ALIAS = { hills: "grassland", meadow: "grassland", forest: "grassland", field: "grassland", crystal: "cave", mine: "cave", neon: "city", town: "city", night: "city", moon: "castle", dungeon: "castle", orbit: "space", station: "space", ocean: "underwater", sea: "underwater", reef: "underwater", coral: "underwater" };
   var layerCache = {};
   var TILE = 256;
   function hillsInto(x, gy, amp, base, colr, top, seed, freq) {
@@ -819,6 +832,16 @@
       h = R(h);
       x.fillStyle = colr; x.fillRect(i, gy - h, 1, h);
       if (top) { x.fillStyle = top; x.fillRect(i, gy - h, 1, 1); }
+    }
+  }
+  // snowy peaks for the far distance: k peaks per tile (integer, so the tile repeats without a seam)
+  function mountainsInto(x, gy, base, amp, colr, snow, k, seed) {
+    for (var i = 0; i < TILE; i++) {
+      var a = 1 - Math.abs(Math.sin((i / TILE) * PI * k + seed)), b = 1 - Math.abs(Math.sin((i / TILE) * PI * (k + 2) + seed * 3));
+      var h = R(base + amp * (0.72 * Math.pow(a, 1.6) + 0.28 * b)), line = R(base + amp * 0.62);
+      x.fillStyle = colr; x.fillRect(i, gy - h, 1, h);
+      if (h > line) { x.fillStyle = snow; x.fillRect(i, gy - h, 1, Math.min(h - line, 2 + ((h - line) * 0.8) | 0)); }
+      if (i % 2 === 0 && a > 0.2) { x.fillStyle = shade(colr, 0.86); x.fillRect(i, gy - R(h * 0.55), 1, 1); }
     }
   }
   function cloud(x, cx, cy, s) {
@@ -838,10 +861,21 @@
     var sx = L.sky.getContext("2d"), cfg = WORLDS[w];
     gradient(sx, 0, 0, LW, Math.max(4, gy + 4), cfg.sky);
     rect(sx, 0, gy + 4, LW, LH, cfg.sky[cfg.sky.length - 1]);
-    function layer(par, paint) { var c = cv(TILE, LH); paint(c.getContext("2d")); L.layers.push({ c: c, par: par }); }
+    function layer(par, paint) {
+      // painted twice, the second time one tile to the left, so a building or tree that runs past the tile's right edge
+      // wraps to its left edge: the layer tiles without a seam while it scrolls
+      var c = cv(TILE, LH), x2 = c.getContext("2d");
+      paint(x2); x2.save(); x2.translate(-TILE, 0); paint(x2); x2.restore();
+      L.layers.push({ c: c, par: par });
+    }
     var i, h;
     if (w === "grassland") {
-      layer(0.06, function (x) { cloud(x, 40, R(gy * 0.2), 1); cloud(x, 150, R(gy * 0.34), 0.7); cloud(x, 220, R(gy * 0.14), 0.8); });
+      layer(0.06, function (x) {
+        cloud(x, 40, R(gy * 0.2), 1); cloud(x, 150, R(gy * 0.34), 0.7); cloud(x, 220, R(gy * 0.14), 0.8);
+        // a tall frame has a lot of sky: more clouds lower down so it never reads as an empty gradient
+        if (PORTRAIT) { cloud(x, 96, R(gy * 0.46), 1.2); cloud(x, 18, R(gy * 0.58), 0.8); cloud(x, 190, R(gy * 0.52), 1); }
+      });
+      layer(0.1, function (x) { mountainsInto(x, gy, R(gy * 0.16), R(gy * (PORTRAIT ? 0.34 : 0.26)), "#7ea6d4", "#eaf4fc", 3, 0.7); });
       layer(0.2, function (x) { hillsInto(x, gy, 18, R(gy * 0.2), "#7cb8d0", "#a8d8e8", 1.2, 1); });
       layer(0.45, function (x) {
         hillsInto(x, gy, 10, R(gy * 0.1), "#3c9848", "#58b858", 4.1, 2);
@@ -983,11 +1017,15 @@
     if (w === "castle" || w === "space" || w === "city") {
       for (var s = 0; s < 6; s++) if (Math.floor(t * 2 + s * 1.7) % 4 === 0) rect(ctx, R(hash(s, 61) * LW), R(hash(s, 62) * g.groundY * 0.6), 1, 1, PAL.white);
     }
+    // constant parallax: the backdrop layers scroll as if a camera drifted at g.drift px/s (the ground, the deco and
+    // everything the shot adds stay put), on twos like the rest of the game
+    var tq = Math.floor(t * 12) / 12, vcam = g.drift * tq;
     L.layers.forEach(function (ly, i) {
-      var drift = w === "grassland" && i === 0 ? t * 3 : 0;
+      var drift = (w === "grassland" && i === 0 ? tq * 7 : 0) + vcam * ly.par;
       var off = -(((R(cam * ly.par + drift) % TILE) + TILE) % TILE);
       for (var x = off; x < LW; x += TILE) ctx.drawImage(ly.c, x, 0);
     });
+    if (g.ambient > 0) ambientBack(ctx, g, tq, cam);
     if (w === "underwater") {
       for (var b = 0; b < 14; b++) {
         var per = 4 + hash(b, 71) * 3, ph = ((t + hash(b, 72) * per) % per) / per, bx = R(hash(b, 73) * LW + Math.sin(t * 2 + b) * 2), by = R(g.groundY - ph * (g.groundY + 10));
@@ -1020,6 +1058,105 @@
       rect(ctx, a - 1, g.groundY, 1, LH - g.groundY, shade(WORLDS[w].ground[2], 0.6));
       rect(ctx, b, g.groundY, 1, LH - g.groundY, shade(WORLDS[w].ground[2], 0.6));
     });
+  }
+
+  // ------------------------- ambient life (never a flat frame) -------------------------
+  // Each world has its own small life drawn behind the shot: birds and butterflies over the hills, bats, motes and drips
+  // in the cave, rain and night traffic in the city, bats and embers at the castle, a streaming star field in space,
+  // fish and bubbles under water. Everything is a pure function of t (on twos), placed by fixed hashes.
+  var AMB = {};
+  function sprMap(rows, colr, eye) {
+    var key = rows.join("/") + colr + (eye || "");
+    if (AMB[key]) return AMB[key];
+    var c = cv(rows[0].length, rows.length), x = c.getContext("2d");
+    rows.forEach(function (r, yy) { for (var xx = 0; xx < r.length; xx++) if (r[xx] !== ".") rect(x, xx, yy, 1, 1, r[xx] === "e" ? (eye || PAL.white) : r[xx] === "w" ? PAL.white : colr); });
+    return (AMB[key] = c);
+  }
+  var BIRD = [["x...x", ".x.x.", "..x.."], [".....", "xx.xx", "..x.."]];
+  var BAT = [["x.....x", ".xxexx.", "...x..."], [".......", "xxxexxx", "...x..."]];
+  var FISH = [[".xxx.x", "xxexxx", ".xxx.x"], [".xxx..", "xxexxx", ".xxx.x"]];
+  var FLYER = [[".xxxx..", "xxxxxxx", ".w...w."], [".xxxx..", "xxxxxxx", ".w...w."]];
+  function cyc(t, per, ph) { var q = (t / per + ph) % 1; return q < 0 ? q + 1 : q; }
+  // something that crosses the frame: returns {x, y} in screen px or null while it is off screen
+  function crossing(t, i, per, y0, y1, dir, seed) {
+    var q = cyc(t, per, hash(i, seed)), span = LW + 40;
+    var x = dir > 0 ? -20 + q * span : LW + 20 - q * span;
+    var y = y0 + hash(i, seed + 1) * Math.max(1, y1 - y0) + Math.sin(t * 2.2 + i * 1.7) * 3;
+    return { x: R(x), y: R(y) };
+  }
+  function nightCloud(ctx, cx, cy, s) {
+    var c = AMB["nc" + s];
+    if (!c) {
+      c = cv(R(50 * s) + 2, R(16 * s) + 2); var x = c.getContext("2d");
+      ellipse(x, R(14 * s), R(10 * s), R(12 * s), R(6 * s), "#2e3270"); ellipse(x, R(28 * s), R(7 * s), R(14 * s), R(7 * s), "#2e3270"); ellipse(x, R(38 * s), R(11 * s), R(10 * s), R(5 * s), "#2e3270");
+      rect(x, R(6 * s), R(11 * s), R(40 * s), R(4 * s), "#2e3270");
+      ellipse(x, R(27 * s), R(5 * s), R(10 * s), R(3 * s), "#40468a");
+      AMB["nc" + s] = c;
+    }
+    ctx.drawImage(c, cx - (c.width >> 1), cy - (c.height >> 1));
+  }
+  function ambientBack(ctx, g, t, cam) {
+    var w = g.world, gy = g.groundY, amt = g.ambient, top = Math.max(2, g.safe.y0 - 8), f = Math.floor(t * 6) % 2;
+    var n = function (k) { return Math.max(1, Math.round(k * amt)); };
+    var i, p, q;
+    if (w === "grassland") {
+      for (i = 0; i < n(4); i++) { p = crossing(t, i, 9 + hash(i, 5) * 5, top, gy * 0.55, i % 2 ? -1 : 1, 201); ctx.drawImage(sprMap(BIRD[(f + i) % 2], "#2a3a6a"), p.x - 2, p.y); }
+      for (i = 0; i < n(3); i++) {
+        var bx = R(cyc(t, 14 + i * 3, hash(i, 211)) * (LW + 30) - 15), by = R(gy - 10 - hash(i, 212) * 22 - Math.abs(Math.sin(t * 3 + i)) * 8);
+        var cc = i % 2 ? PAL.pink : PAL.yellow;
+        if (Math.floor(t * 12 + i) % 2) { rect(ctx, bx - 2, by, 2, 2, cc); rect(ctx, bx + 1, by, 2, 2, cc); } else { rect(ctx, bx - 1, by, 1, 2, cc); rect(ctx, bx + 1, by, 1, 2, cc); }
+        rect(ctx, bx, by, 1, 2, PAL.ink);
+      }
+      // petals and seeds on the wind: they tumble (1x2 / 2x1) while they cross, so the meadow is never still
+      for (i = 0; i < n(26); i++) {
+        q = cyc(t, 3.2 + hash(i, 221) * 2.6, hash(i, 222));
+        var px2 = R(q * (LW + 24) - 12), py2 = R(top + 20 + hash(i, 223) * (gy - top - 24) + Math.sin(t * 2.6 + i) * 6), tum = Math.floor(t * 8 + i) % 2;
+        rect(ctx, px2, py2, tum ? 2 : 1, tum ? 1 : 2, i % 4 === 0 ? PAL.pink : i % 4 === 1 ? "#f8f0c0" : PAL.white);
+      }
+    } else if (w === "cave") {
+      for (i = 0; i < n(3); i++) { p = crossing(t, i, 7 + hash(i, 231) * 4, top + 10, gy * 0.6, i % 2 ? 1 : -1, 232); ctx.drawImage(sprMap(BAT[(f + i) % 2], "#6a58a8", PAL.red), p.x - 3, p.y); }
+      for (i = 0; i < n(30); i++) {
+        q = cyc(t, 4 + hash(i, 241) * 4, hash(i, 242));
+        var mx = R(hash(i, 243) * LW + Math.sin(t * 1.3 + i) * 4), my = R(gy - q * (gy - top));
+        var on = Math.floor(t * 4 + i * 0.7) % 3 !== 0;
+        rect(ctx, mx, my, i % 4 === 0 ? 2 : 1, i % 4 === 0 ? 2 : 1, on ? (i % 2 ? PAL.cyan : PAL.violet) : "#3a3068");
+      }
+      for (i = 0; i < n(3); i++) {
+        var dxp = R(LW * (0.18 + 0.32 * i) + hash(i, 251) * 12), per = 2.4 + hash(i, 252) * 1.4; q = cyc(t, per, hash(i, 253));
+        var fall = q / 0.55;
+        if (fall < 1) rect(ctx, dxp, R(lerp(top + 4, gy - 2, fall * fall)), 1, 2, "#a8f0f8");
+        else if (q < 0.68) { var sp2 = R((q - 0.55) * 40); rect(ctx, dxp - sp2, gy - 2, 1, 1, "#a8f0f8"); rect(ctx, dxp + sp2, gy - 2, 1, 1, "#a8f0f8"); }
+      }
+    } else if (w === "city") {
+      for (i = 0; i < n(2); i++) { p = crossing(t, i, 8 + i * 3, top + 14, gy * 0.42, i % 2 ? -1 : 1, 261); ctx.drawImage(sprMap(FLYER[0], i % 2 ? "#58d8e8" : "#f07898"), p.x - 3, p.y); if (f) rect(ctx, p.x + (i % 2 ? 4 : -3), p.y + 1, 1, 1, PAL.yellow); }
+      for (i = 0; i < n(46); i++) {
+        q = cyc(t, 0.9 + hash(i, 271) * 0.5, hash(i, 272));
+        var rx = R(hash(i, 273) * (LW + 40) - q * 22), ry = R(q * (LH + 10) - 10);
+        rect(ctx, rx, ry, 1, 3, i % 3 ? "#5a4c9a" : "#8878c8");
+      }
+    } else if (w === "castle") {
+      for (i = 0; i < n(4); i++) { p = crossing(t, i, 6 + hash(i, 281) * 4, top + 6, gy * 0.5, i % 2 ? -1 : 1, 282); ctx.drawImage(sprMap(BAT[(f + i) % 2], "#2a2a5a", PAL.yellow), p.x - 3, p.y); }
+      for (i = 0; i < n(26); i++) { q = cyc(t, 1.6 + hash(i, 291) * 1.8, hash(i, 292)); rect(ctx, R(hash(i, 293) * LW + Math.sin(t * 2 + i) * 4), R(gy - 4 - q * gy * 0.55), i % 5 === 0 ? 2 : 1, i % 5 === 0 ? 2 : 1, q < 0.4 ? PAL.yellow : q < 0.7 ? PAL.orange : PAL.red); }
+      for (i = 0; i < n(3); i++) { var ncx = R(cyc(t, 22 + i * 5, hash(i, 294)) * (LW + 90) - 45), ncy = R(top + 12 + hash(i, 295) * gy * 0.3); nightCloud(ctx, ncx, ncy, 1 + (i % 2) * 0.4); }
+      var fogY = R(gy - 16);
+      for (i = 0; i < n(5); i++) { var fx = R(cyc(t, 14, i / 5) * (LW + 80) - 60); dither(ctx, fx, fogY + (i % 2) * 4, 60, 10, "#5a5a8c", 0.375); }
+    } else if (w === "space") {
+      for (i = 0; i < n(40); i++) {
+        var spd = 6 + hash(i, 301) * 26, sxp = R(((hash(i, 302) * (LW + 20) - t * spd) % (LW + 20) + LW + 20) % (LW + 20)) - 10, syp = R(hash(i, 303) * gy);
+        rect(ctx, sxp, syp, spd > 22 ? 2 : 1, 1, spd > 22 ? PAL.white : "#9898d0");
+      }
+      q = cyc(t, 4.5, 0.3);
+      if (q < 0.18) { var s0 = q / 0.18, ax = R(LW * (0.9 - s0 * 0.8)), ay = R(top + 20 + s0 * 30); for (var k = 0; k < 6; k++) rect(ctx, ax + k * 2, ay - k, 1, 1, k < 2 ? PAL.white : "#b8b8e8"); }
+    } else if (w === "underwater") {
+      for (i = 0; i < n(2); i++) {
+        var dirf = i % 2 ? -1 : 1, base = crossing(t, i, 10 + i * 4, top + 30, gy - 30, dirf, 311);
+        for (var m = 0; m < 4; m++) {
+          var spr = sprMap(FISH[(f + m) % 2], m % 2 ? PAL.orange : PAL.yellow, PAL.ink), fx2 = base.x - dirf * (m * 9) + (m % 2) * 2, fy2 = base.y + ((m * 5) % 9) - 4;
+          if (dirf < 0) { ctx.save(); ctx.translate(fx2, 0); ctx.scale(-1, 1); ctx.drawImage(spr, -3, fy2); ctx.restore(); } else ctx.drawImage(spr, fx2 - 3, fy2);
+        }
+      }
+      for (i = 0; i < n(5); i++) { var rxx = R(LW * (0.1 + i * 0.22) + Math.sin(t * 0.8 + i) * 4); dither(ctx, rxx, top, 3, R(gy * 0.5), "#b8e8f8", 0.12); }
+    }
   }
 
   // ------------------------- timing helpers (copied from the whiteboard pilot) -------------------------
@@ -1177,7 +1314,9 @@
   // ------------------------- safe area (logical pixels) -------------------------
   function safe() {
     var x0, y0, x1, y1;
-    if (PORTRAIT) { x0 = Math.ceil(LW * 0.056); x1 = Math.floor(LW * 0.944); y0 = Math.ceil(LH * 0.131); y1 = Math.floor(LH * 0.755); }
+    // tall frames: the kit's one safe zone, x 60..960 and y 250..1620 on 1080x1920 (the platforms' buttons cover the right
+    // 120 px and the caption bar the bottom 300 px), kept a few screen pixels inside
+    if (PORTRAIT) { x0 = Math.ceil(LW * 60 / 1080 - 1e-6); x1 = Math.floor(LW * 960 / 1080 + 1e-6); y0 = Math.ceil(LH * 250 / 1920 - 1e-6); y1 = Math.floor(LH * 0.83); }
     else { x0 = Math.ceil(LW * 0.07); x1 = Math.floor(LW * 0.93); y0 = Math.ceil(LH * 0.07); y1 = Math.floor(LH * 0.93); }
     return { x0: x0, y0: y0, x1: x1, y1: y1, w: x1 - x0, h: y1 - y0, cx: R((x0 + x1) / 2), cy: R((y0 + y1) / 2) };
   }
@@ -1200,6 +1339,10 @@
     g.background = o.background !== false;
     g.bgColor = col(o.bgColor, WORLDS[g.world].bg);
     g.deco = o.deco !== false;
+    // never a flat frame: the backdrop scrolls at `drift` px/s of virtual camera (0 stops it) and every world has its
+    // own ambient life (`ambient`: true = 1, "low" = 0.5, false = 0, or a number for more)
+    g.drift = o.drift == null ? 24 : num(o.drift, 24);
+    g.ambient = o.ambient === false ? 0 : o.ambient === "low" ? 0.5 : o.ambient == null || o.ambient === true ? 1 : clamp(num(o.ambient, 1), 0, 3);
     g.safe = safe();
     g.ents = []; g.seq = 0; g.dirty = true;
     g.gaps = []; g.platforms = [];
@@ -1326,7 +1469,7 @@
       if (sc) text(ctx, sc, sa.x1, y, { align: "right", outline: true, color: PAL.white });
       var hw = g.maxHearts * 10;
       if (lvl) {
-        if (PORTRAIT) text(ctx, lvl, sa.cx, y + 13, { align: "center", outline: true, color: PAL.yellow });
+        if (PORTRAIT) { var lv2 = lvl; while (lv2.length > 3 && measure(lv2) > sa.w) lv2 = lv2.slice(0, -1); text(ctx, lv2, sa.cx, y + 13, { align: "center", outline: true, color: PAL.yellow }); }
         else {
           var room = sa.w - hw - measure(sc) - 12;
           var lv = lvl; while (lv.length > 3 && measure(lv) > room) lv = lv.slice(0, -1);
@@ -1389,7 +1532,7 @@
   // --- actors ---
   function Actor(g, id, o) {
     o = T(o);
-    this.g = g; this.id = castOf(id); this.x0 = num(o.x, 40); this.floor0 = num(o.y, g.groundY);
+    this.g = g; this.id = castNamed(id); this.x0 = num(o.x, 40); this.floor0 = num(o.y, g.groundY);
     this.face0 = o.face === -1 || o.face === "left" ? -1 : 1; this.scale = o.scale === 2 ? 2 : 1; this.z = num(o.z, 50);
     this.shadow = o.shadow !== false;
     this.moves = []; this.jumps = []; this.poses = []; this.faces = []; this.talks = []; this.vis = []; this.hurts = []; this.cheers = [];
@@ -1516,7 +1659,7 @@
     if (isFinite(at)) {
       if (value) { g.score(at, value); g.popup("+" + value, x, y - 10, at); }
       g.sparkle(x, y, at);
-      if (o.toast !== false && label) g.toast(label, at, { icon: name, title: o.title || "ITEM GET!" });
+      if (o.toast !== false && label) g.toast(label, at, { icon: name, title: o.title || "ITEM GET!", dur: o.toastDur, pos: o.toastPos });
     }
     var ic = itemCanvas(name), seed = strHash(name + x);
     g._ent(40, false, function (ctx, t, cam) {
@@ -1651,7 +1794,14 @@
   GP.label = function (s, x, y, o) {
     o = T(o);
     var at = num(o.at, 0), until = o.until == null ? Infinity : num(o.until, Infinity), sc = o.scale || 1;
-    var g = this;
+    var g = this, sa = g.safe;
+    // text that would run past the safe area wraps (and steps down a scale if one word is too wide), never off screen
+    var room = num(o.maxWidth, o.align === "center" ? 2 * Math.min(x - sa.x0, sa.x1 - x) : o.align === "right" ? x - sa.x0 : sa.x1 - x);
+    if (room > 8 && String(s).indexOf("\n") < 0 && measure(String(s), sc) > room) {
+      var scs = []; for (var q = Math.round(sc); q >= 1; q--) scs.push(q);
+      var fit = fitText(String(s), room, num(o.maxLines, 4), scs);
+      s = fit.lines.join("\n"); sc = fit.scale;
+    }
     g._ent(num(o.z, 135), true, function (ctx, t) {
       if (t < at || t >= until) return;
       var n = o.type ? Math.floor((t - at) * (o.cps || 30)) : null;
@@ -1714,6 +1864,7 @@
     o = T(o); at = num(at, 0);
     var g = this, sa = g.safe, dur = o.dur == null ? Infinity : num(o.dur, Infinity);
     var want = o.scale || 2, f = fitText(up(s), sa.w, 2, want >= 3 ? [3, 2, 1] : want === 2 ? [2, 1] : [1]);
+    if (/\.\.\.$/.test(f.lines[f.lines.length - 1]) && !/\.\.\.$/.test(str(s))) V.error("[pixel-world] banner \"" + s + "\" is too long and was cut: keep banners to about 3 words");
     var bh = textH(f.lines.length, f.scale), cy = o.y != null ? num(o.y, sa.cy) : sa.y0 + g.hudHeight() + 6 + bh / 2;
     var cx = o.x != null ? num(o.x, sa.cx) : sa.cx;
     var colr = o.color ? col(o.color) : null;
@@ -1743,7 +1894,7 @@
     var maxLines = Math.max(1, Math.floor((h - 10 + 4) / 11));
     var prev = num(o.after, 0);
     var L = arr(lines).filter(function (ln) { return ln && str(ln.text); }).map(function (ln) {
-      var who = castOf(ln.who || ln.speaker, "orla"), clock = alignText(str(ln.text), ln.at != null ? num(ln.at, prev) : prev, ln.at != null ? num(ln.at, prev) : null, ln.end != null ? num(ln.end, null) : null);
+      var who = castNamed(ln.who || ln.speaker, "orla"), clock = alignText(str(ln.text), ln.at != null ? num(ln.at, prev) : prev, ln.at != null ? num(ln.at, prev) : null, ln.end != null ? num(ln.end, null) : null);
       prev = clock.t1 + 0.05;
       var wrapped = wrap(str(ln.text), textW, 1), pages = [];
       for (var i = 0; i < wrapped.length; i += maxLines) pages.push(wrapped.slice(i, i + maxLines));
@@ -1791,6 +1942,204 @@
     if (!sentences.length) sentences = ["..."];
     var who = castOf(o.who, "orla");
     return this.dialog(sentences.map(function (s) { return { who: who, text: s }; }), o);
+  };
+
+  // ------------------------- authoring primitives (custom shots) -------------------------
+  // A word cue that SAYS when the word is not spoken (V.at would silently guess): time of `word` after `after`, else the
+  // narration estimate (or `fallback`) plus an entry in __scene.errors so the check shows it.
+  function cue(word, after, fallback) {
+    var t = V.find(word, after || 0);
+    if (t != null) return t;
+    V.error("[pixel-world] cue word \"" + word + "\" is not in this scene's narration: the beat is placed by estimate. Cue a word that is spoken.");
+    if (fallback != null && isFinite(+fallback)) return +fallback;
+    return V.at(word, after || 0);
+  }
+  S.cue = cue;
+  GP.cue = function (word, after, fallback) { return cue(word, after, fallback); };
+
+  // Emotes: a small pixel bubble over an actor's head (the classic "!" when the hero notices something).
+  var EMOTE = { "!": ["!", "red"], "?": ["?", "blue"], heart: ["\u2665", "red"], love: ["\u2665", "red"], zzz: ["Z", "blue"], sleep: ["Z", "blue"], star: ["*", "gold"], wow: ["!", "gold"], angry: ["#", "red"], note: ["\u266a", "green"], idea: ["bulb", "gold"], sweat: ["drop", "blue"], "...": ["...", "blue"] };
+  AP.emote = function (kind, at, dur) {
+    var a = this, g = a.g, k = EMOTE[kind] ? kind : EMOTE[String(kind).toLowerCase()] ? String(kind).toLowerCase() : "!";
+    at = num(at, 0); dur = Math.max(0.3, num(dur, 1.2));
+    (a.emotes = a.emotes || []).push({ t0: at, t1: at + dur, k: k });
+    if (!a._emoteEnt) {
+      a._emoteEnt = true;
+      g._ent(a.z + 15, false, function (ctx, t, cam) {
+        var e = null;
+        for (var i = 0; i < a.emotes.length; i++) if (t >= a.emotes[i].t0 && t < a.emotes[i].t1) e = a.emotes[i];
+        if (!e || !a.visibleAt(t).v) return;
+        var sym = EMOTE[e.k][0], colr = col(EMOTE[e.k][1]), p = prog(t, e.t0, 0.18);
+        var bw = sym === "..." ? 15 : 11, bh = 11, hop = R((1 - outBack(p)) * 6) + (Math.floor((t - e.t0) * 4) % 2);
+        var bx = R(a.xAt(t) - cam - bw / 2 + 5 * a.faceAt(t)), by = R(a.headY(t) - bh - 5 - hop);
+        if (p < 0.5 && Math.floor(t * 30) % 2) return;
+        rect(ctx, bx, by, bw, bh, PAL.ink); rect(ctx, bx + 1, by + 1, bw - 2, bh - 2, PAL.white);
+        rect(ctx, bx + 3, by + bh, 3, 1, PAL.ink); rect(ctx, bx + 4, by + bh, 1, 2, PAL.ink); rect(ctx, bx + 4, by + bh - 1, 1, 1, PAL.white);
+        if (sym === "bulb") ctx.drawImage(itemCanvas("bulb"), bx + 1, by);
+        else if (sym === "drop") { rect(ctx, bx + 5, by + 2, 1, 2, colr); rect(ctx, bx + 4, by + 4, 3, 3, colr); rect(ctx, bx + 5, by + 5, 1, 1, PAL.white); }
+        else if (sym === "\u266a") { rect(ctx, bx + 6, by + 2, 1, 6, colr); rect(ctx, bx + 6, by + 2, 2, 1, colr); rect(ctx, bx + 4, by + 7, 3, 2, colr); }
+        else text(ctx, sym, bx + R(bw / 2), by + 2, { align: "center", color: colr });
+        rec("emote", e.k, bx, by, bw, bh, true);
+      });
+    }
+    return a;
+  };
+  // A short speech bubble that follows the actor (1 to 4 words: "WHOA!", "MY COFFEE!"). Longer lines go in g.dialog.
+  AP.bubble = function (s, at, until, o) {
+    o = T(o);
+    var a = this, g = a.g, sa = g.safe;
+    at = num(at, 0); until = until == null ? Infinity : num(until, Infinity);
+    if (!str(s)) return a;
+    var f = fitText(String(s), Math.min(sa.w - 8, num(o.maxWidth, 96)), num(o.maxLines, 3), o.scale === 2 ? [2, 1] : [1]);
+    var tw = 0; f.lines.forEach(function (l) { tw = Math.max(tw, measure(l, f.scale)); });
+    var bw = tw + 8, bh = textH(f.lines.length, f.scale) + 8, colr = col(o.color, PAL.ink);
+    g._ent(num(o.z, 92), false, function (ctx, t, cam) {
+      if (t < at || t >= until || !a.visibleAt(t).v) return;
+      var p = prog(t, at, 0.2), ax = R(a.xAt(t) - cam);
+      var bx = clamp(R(ax - bw / 2 + num(o.dx, 0)), sa.x0, sa.x1 - bw), by = R(a.headY(t) - bh - 8 - (1 - outBack(p)) * 6);
+      by = Math.max(sa.y0, by);
+      rect(ctx, bx + 1, by, bw - 2, bh, PAL.ink); rect(ctx, bx, by + 1, bw, bh - 2, PAL.ink);
+      rect(ctx, bx + 1, by + 1, bw - 2, bh - 2, PAL.white);
+      var tx = clamp(ax, bx + 3, bx + bw - 5);
+      rect(ctx, tx - 1, by + bh - 1, 3, 1, PAL.white); rect(ctx, tx - 2, by + bh - 1, 1, 2, PAL.ink); rect(ctx, tx + 2, by + bh - 1, 1, 2, PAL.ink);
+      rect(ctx, tx - 1, by + bh, 3, 1, PAL.white); rect(ctx, tx - 1, by + bh + 1, 3, 1, PAL.ink); rect(ctx, tx, by + bh + 1, 1, 1, PAL.white); rect(ctx, tx, by + bh + 2, 1, 1, PAL.ink);
+      var n = o.type === false ? null : Math.floor((t - at) * (o.cps || 28));
+      text(ctx, f.lines.join("\n"), R(bx + bw / 2), by + 4, { align: "center", color: colr, scale: f.scale, n: n });
+      rec("bubble", s, bx, by, bw, bh, p < 1);
+    });
+    return a;
+  };
+
+  // A boss: big sprite with an idle bob, white flash and recoil on every hit, an optional HP window, and a big
+  // explosion at `defeat`. hits: [times]; the HP drains evenly across them.
+  GP.boss = function (type, o) {
+    o = T(o);
+    var g = this, sa = g.safe, ty = BOSS_IDS.indexOf(type) >= 0 ? type : "blob";
+    if (type && BOSS_IDS.indexOf(type) < 0) V.error("[pixel-world] unknown boss \"" + type + "\": use one of " + BOSS_IDS.join(", "));
+    var x = num(o.x, R(sa.x0 + sa.w * 0.68)), floor = num(o.y, g.groundY), appear = num(o.appear, 0);
+    var hits = arr(o.hits).map(function (h) { return +h; }).filter(isFinite).sort(function (a, b) { return a - b; });
+    var defeat = o.defeat != null && isFinite(+o.defeat) ? +o.defeat : null, name = up(o.name || "BOSS"), scale = o.scale === 2 ? 2 : 1;
+    if (defeat != null) { g.explode(x, floor - 20 * scale, defeat, { big: true }); if (o.value !== 0) g.score(defeat, o.value == null ? 1000 : num(o.value, 1000)); }
+    hits.forEach(function (h) { g.shake(h, 2, 0.22); g.burst(x - 12 * scale, floor - 18 * scale, h, { n: 8, colors: [PAL.white, PAL.yellow], speed: 50, life: 0.35, gravity: 0 }); });
+    function hpAt(t) { var hp = 1, n = Math.max(1, hits.length); hits.forEach(function (h) { hp -= (1 / n) * smooth(prog(t, h, 0.4)); }); return clamp(hp, 0, 1); }
+    var c0 = bossCanvas(ty, 0), bw = c0.width * scale, bh = c0.height * scale;
+    g._ent(num(o.z, 46), false, function (ctx, t, cam) {
+      if (t < appear || (defeat != null && t >= defeat + 0.15)) return;
+      var f = Math.floor(t * 3) % 2, c = bossCanvas(ty, f);
+      var flash = hits.some(function (h) { return t >= h && t < h + 0.18; }) || (defeat != null && t >= defeat - 0.3 && Math.floor(t * 20) % 2 === 0);
+      var recoil = hits.reduce(function (s, h) { return s + (t >= h && t < h + 0.25 ? 3 : 0); }, 0);
+      var bob = ty === "eye" ? R(Math.sin(t * 3) * 2) - 6 : R(Math.sin(t * 2.4) * 1);
+      var rise = t - appear < 0.5 ? R((1 - smooth((t - appear) / 0.5)) * 12) : 0;
+      var dx = R(x - cam - bw / 2 + recoil), dy = R(floor - bh + 2 * scale + bob + rise);
+      ctx.drawImage(flash ? tintCache(c, PAL.white) : c, dx, dy, bw, bh);
+      rec("boss", name, dx + 8 * scale, dy + 4 * scale, bw - 16 * scale, bh - 6 * scale, rise > 0);
+    });
+    if (o.hp !== false) {
+      var hpO = T(o.hp), hpW = num(hpO.w, sa.w), hpX = num(hpO.x, sa.x0), hpY = num(hpO.y, sa.y0 + g.hudHeight() + 4), hpH = 26;
+      var close = defeat != null ? defeat + 0.35 : Infinity;
+      g._ent(110, true, function (ctx, t) {
+        if (t < appear || t >= close + 0.15) return;
+        var box = windowBox(ctx, hpX, hpY, hpW, hpH, { style: "dark", open: Math.min(prog(t, appear + 0.1, 0.2), 1 - prog(t, close, 0.15)) });
+        rec("window", "hp", hpX, hpY, hpW, hpH);
+        if (!box) return;
+        var nm = name; while (nm.length > 3 && measure(nm) > box.w) nm = nm.slice(0, -1);
+        text(ctx, nm, box.x, box.y - 1, { color: PAL.white });
+        var hp = hpAt(t), barW = box.w - 18, by = box.y + 9, cc = hp > 0.5 ? PAL.green : hp > 0.25 ? PAL.yellow : PAL.red;
+        text(ctx, "HP", box.x, by - 1, { color: PAL.yellow });
+        rect(ctx, box.x + 15, by, barW + 2, 5, PAL.ink);
+        rect(ctx, box.x + 16, by + 1, R(barW * hp), 3, cc); rect(ctx, box.x + 16, by + 1, R(barW * hp), 1, PAL.white);
+      });
+    }
+    return { x: x, y: floor, w: bw, h: bh, top: floor - bh, hits: hits, defeat: defeat, hpAt: hpAt };
+  };
+
+  // A stat bar in a window (or bare): fills from `from` to `to` (0..1) between at and at + dur, in whole pixels.
+  GP.meter = function (x, y, w, o) {
+    o = T(o);
+    var g = this, at = num(o.at, 0), dur = Math.max(0.05, num(o.dur, 0.8)), from = clamp(num(o.from, 0), 0, 1), to = clamp(num(o.to, 1), 0, 1);
+    var label = up(o.label || ""), colr = col(o.color, PAL.lime), show = o.value, open = num(o.open, at - 0.3), until = o.until == null ? Infinity : num(o.until, Infinity);
+    var sc = o.scale === 2 ? 2 : 1, barH = 4 * sc + 2, h = (label ? 11 * sc : 0) + barH, boxed = o.window !== false;
+    var bx = boxed ? x + 5 : x, bw = boxed ? w - 10 : w, H0 = boxed ? h + 10 : h;
+    g._ent(num(o.z, 115), true, function (ctx, t) {
+      if (t < open || t >= until) return;
+      var by = y;
+      if (boxed) { var box = windowBox(ctx, x, y, w, H0, { style: o.style || "dark", open: prog(t, open, 0.18) }); if (!box) return; by = box.y; }
+      var p = from + (to - from) * smooth(prog(t, at, dur)), v = Math.floor(p * 100 + 1e-6);
+      if (label) text(ctx, label, bx, by, { color: PAL.white, scale: sc });
+      var vs = show === false ? "" : typeof show === "function" ? String(show(p, t)) : typeof show === "string" ? (t >= at + dur ? show : "") : v + "%";
+      if (vs) text(ctx, vs, bx + bw, by, { color: PAL.yellow, scale: sc, align: "right" });
+      var yy = by + (label ? 11 * sc : 0);
+      rect(ctx, bx, yy, bw, barH, PAL.ink); rect(ctx, bx + 1, yy + 1, bw - 2, barH - 2, PAL.deep);
+      var fw = R((bw - 2) * p);
+      rect(ctx, bx + 1, yy + 1, fw, barH - 2, colr); rect(ctx, bx + 1, yy + 1, fw, 1, shade(colr, 1.3));
+      if (t >= at && t < at + dur && fw > 2) rect(ctx, bx + fw - 1, yy + 1, 2, barH - 2, PAL.white);
+      rec("meter", label || "meter", x, y, w, H0, t < at + dur);
+    });
+    return { x: x, y: y, w: w, h: H0 };
+  };
+
+  // A menu window: rows of text (optional item icons), a blinking cursor that moves to row k at picks[k]; a picked row
+  // turns yellow. check: true draws a checkbox per row that ticks at its pick (a quest log); picks from S.cue.
+  GP.menu = function (items, o) {
+    o = T(o);
+    var g = this, sa = g.safe, rows = arr(items).map(function (it) { return typeof it === "string" ? { text: it } : T(it); }).filter(function (r) { return str(r.text); });
+    if (!rows.length) { V.error("[pixel-world] g.menu needs at least one row"); return { x: 0, y: 0, w: 0, h: 0 }; }
+    var sc = o.scale === 2 ? 2 : 1, rowH = num(o.rowHeight, 13) * sc, icons = rows.some(function (r) { return r.icon; }), check = !!o.check;
+    var w = num(o.w, sa.w), x = num(o.x, R(sa.cx - w / 2)), lead = (check || icons ? 13 * sc : 0) + 9 * sc;
+    var maxTW = w - 10 - lead;
+    rows.forEach(function (r) { var s = up(r.text); while (s.length > 3 && measure(s, sc) > maxTW) s = s.slice(0, -1); r.s = s; });
+    var title = up(o.title || ""), h = num(o.h, rows.length * rowH + 8 + (title ? 4 : 0));
+    var y = num(o.y, R(sa.cy - h / 2)), at = num(o.at, 0), until = o.until == null ? Infinity : num(o.until, Infinity);
+    var picks = arr(o.picks).map(function (p) { return p == null ? Infinity : +p; });
+    g._ent(num(o.z, 118), true, function (ctx, t) {
+      if (t < at || t >= until) return;
+      var box = windowBox(ctx, x, y, w, h, { style: o.style || "blue", open: Math.min(prog(t, at, 0.18), until < Infinity ? 1 - prog(t, until - 0.15, 0.15) : 1) });
+      rec("window", title || rows[0].s, x, y - (title ? 6 : 0), w, h + (title ? 6 : 0));
+      if (!box) return;
+      if (title) { var tw = measure(title) + 8; windowBox(ctx, x + 6, y - 6, tw, 13, { style: "dark", shadow: false }); text(ctx, title, x + 10, y - 3, { color: PAL.yellow }); }
+      var cur = -1;
+      picks.forEach(function (p, k) { if (t >= p - 0.3) cur = k; });
+      rows.forEach(function (r, k) {
+        var ry = box.y + (title ? 4 : 0) + k * rowH + R((rowH - 7 * sc) / 2) - 2, picked = t >= (picks[k] == null ? Infinity : picks[k]);
+        var rx = box.x + 9 * sc;
+        if (k === cur && !(t < picks[k] && Math.floor(t * 8) % 2)) text(ctx, "\u25b6", box.x, ry, { color: PAL.yellow, scale: sc });
+        if (check) {
+          rect(ctx, rx, ry - 1, 9 * sc, 9 * sc, PAL.ink); rect(ctx, rx + 1, ry, 9 * sc - 2, 9 * sc - 2, PAL.white);
+          if (picked && Math.floor((t - picks[k]) * 16) !== 1) {
+            // a two-pixel check mark that pops in (one blink frame right after the tick)
+            [[1, 4], [2, 5], [3, 6], [4, 5], [5, 4], [6, 3], [7, 2]].forEach(function (q) { rect(ctx, rx + q[0] * sc, ry - 1 + q[1] * sc - sc, sc, 2 * sc, PAL.green); });
+            rect(ctx, rx + 3 * sc, ry - 1 + 7 * sc - sc, sc, sc, PAL.darkgreen);
+          }
+          rx += 13 * sc;
+        } else if (icons) { if (r.icon) { var ic = itemCanvas(ITEM_MAPS[r.icon] ? r.icon : iconOf(r.icon, r.text, k)); ctx.drawImage(ic, rx, ry - 2, ic.width * sc, ic.height * sc); } rx += 13 * sc; }
+        var dim = o.dim && !picked && cur >= 0 && k > cur;
+        text(ctx, r.s, rx, ry, { color: picked ? PAL.yellow : dim ? "#8890c8" : PAL.white, scale: sc });
+        if (check && picked && o.strike) rect(ctx, rx - 1, ry + 3 * sc, measure(r.s, sc) + 2, sc, PAL.yellow);
+      });
+    });
+    return { x: x, y: y, w: w, h: h, rowY: function (k) { return y + 5 + (title ? 4 : 0) + k * rowH; } };
+  };
+
+  // A big rolling number (scores, stats, prices): counts from `from` to `to` between at and at + dur, on twos.
+  GP.counter = function (x, y, o) {
+    o = T(o);
+    var g = this, at = num(o.at, 0), dur = Math.max(0.05, num(o.dur, 1.2)), from = num(o.from, 0), to = num(o.to, 100), dec = clamp(num(o.decimals, 0), 0, 3);
+    var sc = clamp(num(o.scale, 3), 1, 6), pre = String(o.prefix || ""), suf = String(o.suffix || ""), colr = o.color ? col(o.color) : [PAL.yellow, PAL.orange];
+    var align = o.align || "center", until = o.until == null ? Infinity : num(o.until, Infinity), show = num(o.show, at - 0.2);
+    function fmt(v) { var s = v.toFixed(dec), parts = s.split("."); parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ","); return pre + parts.join(".") + suf; }
+    var maxW = Math.max(measure(fmt(from), sc), measure(fmt(to), sc));
+    while (sc > 1 && maxW > g.safe.w) { sc--; maxW = Math.max(measure(fmt(from), sc), measure(fmt(to), sc)); }   // never wider than the safe area
+    if (o.sparkle !== false) g.sparkle(align === "center" ? x : x + maxW / 2, y + 4 * sc, at + dur, { screen: true });
+    g._ent(num(o.z, 168), true, function (ctx, t) {
+      if (t < show || t >= until) return;
+      var tq = Math.floor(t * 12) / 12, p = smooth(prog(tq, at, dur)), v = from + (to - from) * p;
+      if (dec === 0) v = Math.round(v);
+      var pop = t >= at + dur && t < at + dur + 0.2 ? -sc : 0;
+      text(ctx, fmt(v), x, y + pop, { align: align, scale: sc, outline: true, color: colr, depth: 1, depthColor: PAL.darkred });
+      var lx = align === "center" ? x - maxW / 2 : align === "right" ? x - maxW : x;
+      rec("counter", fmt(to), lx, y, maxW, 7 * sc, t < at + dur);
+    });
+    return { x: x, y: y, w: maxW, h: 7 * sc };
   };
 
   // ------------------------- templates -------------------------

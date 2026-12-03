@@ -211,7 +211,8 @@
   // ------------------------- safe area -------------------------
   function safe() {
     var x0, y0, x1, y1;
-    if (TALL) { x0 = W * 0.067; x1 = W * 0.933; y0 = H * 0.137; y1 = H * 0.748; }
+    // the kit's one safe zone for 9:16: the right 120 px and the bottom 300 px are covered by the app
+    if (TALL) { x0 = (60 / 1080) * W; x1 = (960 / 1080) * W; y0 = (250 / 1920) * H; y1 = (1620 / 1920) * H; }
     else if (SQUARE) { x0 = W * 0.07; x1 = W * 0.93; y0 = H * 0.07; y1 = H * 0.93; }
     else { x0 = W * 0.076; x1 = W * 0.924; y0 = H * 0.08; y1 = H * 0.92; }
     return { x0: x0, y0: y0, x1: x1, y1: y1, w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
@@ -801,7 +802,8 @@
       showEl(B, flipped);
     }
   }
-  function applyPiece(p, ts, si) {
+  function applyPiece(p, ts, si, bi) {
+    if (bi == null) bi = si;
     var vis = !p.hidden && ts >= p.showAt - 1e-9 && ts < p.hideAt - 1e-9;
     var q = vis ? poseFull(p, ts, si) : null;
     if (q && q.hide) vis = false;
@@ -816,7 +818,7 @@
     if (k > 0) {
       var big = Math.max(p.box ? Math.max(p.box.w, p.box.h) : 200, 60);
       var amp = 0.85 * UN * k, ramp = 0.38 * k * Math.min(1, (260 * UN) / big);
-      var bx = (hash2(p.seed, si) - 0.5) * 2 * amp, by = (hash2(p.seed + 0.37, si) - 0.5) * 2 * amp, br = (hash2(p.seed + 0.71, si) - 0.5) * 2 * ramp;
+      var bx = (hash2(p.seed, bi) - 0.5) * 2 * amp, by = (hash2(p.seed + 0.37, bi) - 0.5) * 2 * amp, br = (hash2(p.seed + 0.71, bi) - 0.5) * 2 * ramp;
       itf = "translate(" + f2(bx) + "px," + f2(by) + "px) rotate(" + f2(br) + "deg)";
     }
     if (itf !== p._itf) { p.inner.style.transform = itf; p._itf = itf; }
@@ -834,13 +836,16 @@
     if (!s) return;
     if (s.dirty) compile();
     var ts = stepTime(t), si = stepIndex(t);
+    // during an "enter": "none" opening the scene clock runs at half speed; the boil and the lamp flicker keep the
+    // real-time step rate (index from the real clock, offset so it never repeats a later index)
+    var E = num(V.enter, 0), bi = E > 0 && t >= E && t < 2 * E ? 1000000 + Math.floor(2 * (t - E) * STEP + 1e-6) : si;
     var pz = 1 + s.push * smooth(clamp(ts / Math.max(0.1, D), 0, 1));
     var ct = pz > 1.0001 ? "scale(" + pz.toFixed(4) + ")" : "none";
     if (ct !== s._ct) { s.cam.style.transform = ct; s._ct = ct; }
-    for (var i = 0; i < s.pieces.length; i++) applyPiece(s.pieces[i], ts, si);
+    for (var i = 0; i < s.pieces.length; i++) applyPiece(s.pieces[i], ts, si, bi);
     for (i = 0; i < s.puppets.length; i++) rigApply(s.puppets[i], ts, si);
     for (i = 0; i < s.stepFns.length; i++) { try { s.stepFns[i](ts, si, t); } catch (e) { V.error("[onStep] " + (e && e.message ? e.message : e)); } }
-    var fl = f3(0.012 + hash2(si, 3.7) * 0.045);
+    var fl = f3(0.012 + hash2(bi, 3.7) * 0.045);
     if (fl !== s._fl) { s.flick.style.opacity = String(fl); s._fl = fl; }
   }
   // Stepped V.timeline: same to / from / fromTo / set / call API, but tweens advance in steps.
@@ -1081,17 +1086,33 @@
     if (!toks.length) toks = [{ w: " ", em: false }];
     var maxW = num(o.maxWidth, sa.w), maxH = num(o.maxHeight, 0), maxLines = clamp(Math.round(num(o.maxLines, 3)), 1, 12);
     var sz = num(o.size, u(mode === "ransom" ? 110 : mode === "letters" ? 130 : mode === "label" ? 44 : 72)), lay = null;
+    // readable on a phone: never smaller than minSize (44 px, labels and tags 36 px); a text that cannot fit then
+    // takes more lines (or overflows its width), and S.inspect reports the real block
+    var floor = Math.min(sz, num(o.minSize, u(mode === "label" || mode === "stencil" ? 36 : 44)));
     for (var it = 0; it < 60; it++) {
       var R2 = V.makeRand(1234 + it + (o.seed || 0));
       lay = layoutCut(toks, mode, sz, maxW, o, R2);
       if (lay && lay.lines <= maxLines && (!maxH || lay.h <= maxH) && lay.w <= maxW + 0.5) break;
-      sz *= 0.93;
-      if (sz < u(12)) { lay = layoutCut(toks, mode, sz, 1e9, o, R2); break; }
+      if (lay && sz <= floor + 0.01) break;          // at the floor: keep the extra lines rather than shrink
+      if (!lay && sz < u(12)) { lay = layoutCut(toks, mode, sz, 1e9, o, R2); break; }
+      sz = lay ? Math.max(floor, sz * 0.93) : sz * 0.93; // a single word wider than the box may go under the floor
     }
     return { lay: lay, size: sz, toks: toks, mode: mode, w: lay.w, h: lay.h, lines: lay.lines };
   }
+  function isLayer(p) {
+    if (p == null || typeof p === "string") return true;
+    var s = ensure();
+    for (var k in s.layers) if (s.layers[k] === p) return true;
+    return false;
+  }
   function cutText(text, o) {
     o = obj(o);
+    if (!plainText(text)) return emptyText(); // nothing to cut: no blank strip on screen
+    // put on a layer without a position: centred at the top of the safe zone (in-flow only inside your own box)
+    if ((o.x == null || o.y == null) && o.parent !== false && isLayer(o.parent)) {
+      o = Object.assign({}, o, { x: o.x != null ? o.x : W / 2, y: o.y != null ? o.y : safe().y0 + u(24), ay: o.ay != null ? o.ay : 0 });
+      if (o.maxWidth == null) o.maxWidth = safe().w * 0.94;
+    }
     var L0 = cutLayout(text, o), lay = L0.lay, sz = L0.size, toks = L0.toks, mode = L0.mode;
     var el = div("smp-text");
     var abs = o.x != null && o.y != null, ax = num(o.ax, 0.5), ay = num(o.ay, 0.5);
@@ -1370,6 +1391,7 @@
     var scenery = o.kind === false || o.kind === null;
     var p = makePiece(box, { parent: o.parent || "front", x: num(o.x, W / 2), y: y, w: w, h: size, ax: 0.5, ay: ay, r: num(o.r, 0), kind: scenery ? null : o.kind || "prop", label: str(name), shadow: o.shadow });
     if (scenery && k) { (s.scenery[k] = s.scenery[k] || []).push(p._p); }
+    else if (k && (k === "sun" || k === "moon")) hideScenery(k); // your sun or moon replaces the set's own: never two
     p._p.shapeEl = box;
     p.isSticker = !k;
     return p;
@@ -1568,7 +1590,8 @@
     var s = ensure();
     var nm = CAST_NAMES.indexOf(name) >= 0 ? name : "mo";
     var type = nm === "biscuit" ? "dog" : nm === "mittens" ? "cat" : nm === "hoot" ? "owl" : "person";
-    var hpx = num(o.height, (TALL ? H * 0.3 : H * 0.5)), k = hpx / 200;
+    // size: the real head-to-feet height in px; height: the older scale (px per 200 rig units, adults are taller)
+    var hpx = o.size != null ? (num(o.size, H * 0.3) / castHeight(nm)) * 200 : num(o.height, (TALL ? H * 0.3 : H * 0.5)), k = hpx / 200;
     var VBX = -125, VBY = -236, VBW = 250, VBH = 252;
     var html = type === "person" ? personMarkup(CAST[nm]) : type === "owl" ? owlMarkup() : dogMarkup(type === "cat");
     var w = VBW * k, h = VBH * k;
@@ -2537,6 +2560,67 @@
   };
 
   // ------------------------- public API -------------------------
+  // ------------------------- authoring helpers (portrait layout, cues, paper speech bubbles) -------------------------
+  // Where things go on a 9:16 paper stage. Rects are px; text rects sit inside the safe zone.
+  // { title, bubble, stage, ground, feet, puppetSize, left, right, centre, safe }: stand puppets with
+  // { size: L.puppetSize, y: L.feet } at L.left / L.right / L.centre; titles in L.title; a bubble in L.bubble.
+  function layout(kind, o) {
+    o = obj(o);
+    var sa = safe(), sx = W / 1080, sy = H / 1920, G = ensure().ground;
+    var R = function (x, y, w, h) { return { x: x * sx, y: y * sy, w: w * sx, h: h * sy }; };
+    kind = str(kind) || "stage";
+    var L;
+    if (!TALL) {
+      L = { title: { x: sa.x0, y: sa.y0, w: sa.w, h: H * 0.16 }, bubble: { x: W * 0.45, y: sa.y0 + H * 0.18, w: sa.x1 - W * 0.45, h: H * 0.36 }, puppetSize: H * 0.5, left: W * 0.25, right: W * 0.75, centre: W * 0.5 };
+    } else if (kind === "talk") {
+      L = { title: R(90, 262, 840, 150), bubble: R(80, 420, 860, 380), puppetSize: 700 * sy, left: 300 * sx, right: 790 * sx, centre: 540 * sx };
+    } else if (kind === "board") {
+      L = { title: R(90, 262, 840, 150), board: R(90, 420, 840, 560), bubble: R(80, 430, 860, 300), puppetSize: 420 * sy, left: 250 * sx, right: 780 * sx, centre: 540 * sx };
+    } else {
+      kind = "stage";
+      L = { title: R(90, 262, 840, 220), bubble: R(80, 500, 860, 330), puppetSize: 620 * sy, left: 290 * sx, right: 800 * sx, centre: 540 * sx };
+    }
+    L.kind = kind; L.safe = sa; L.ground = G;
+    L.feet = Math.min(G + u(14), sa.y1 - u(10));
+    L.stage = { x: sa.x0, y: L.feet - L.puppetSize, w: sa.w, h: L.puppetSize };
+    return L;
+  }
+  // A word's time: the spoken word, else where it sits in the narration, else fallback (never 0 for a missing word).
+  function cue(word, after, fallback) {
+    var t = kwFind(word, num(after, 0));
+    if (t == null) t = fallback != null ? num(fallback, 0.5) : clamp(num(after, 0) + 0.4, 0.2, endBy());
+    return clamp(t, 0, Math.max(0, D - 0.05));
+  }
+  // A paper speech bubble with cut-paper words inside that land as they are spoken.
+  // S.bubble(text, { from: puppet | [x, y], x, y (centre), maxW, maxH, size, at, until, color, mode, how })
+  // `from` is who speaks: the tail points at the top of their head (or the point). Returns { piece, text, box(), out(at) }.
+  function emptyText() { var a = { el: null, pieces: [], piece: null, text: null, w: 0, h: 0, size: 0, lines: 0, times: [], words: [] }; a.place = a.out = function () { return a; }; a.box = function () { return { x: 0, y: 0, w: 0, h: 0 }; }; return a; }
+  function bubble(text, o) {
+    o = obj(o);
+    if (!plainText(text)) return emptyText();
+    var sa = safe(), size = num(o.size, u(TALL ? 60 : 54)), maxW = Math.min(num(o.maxW, sa.w), sa.w), maxH = num(o.maxH, H * 0.25);
+    var mode = o.mode || "strip", padX = 0.55, padY = 0.45;
+    var probe = cutLayout(text, { mode: mode, size: size, maxWidth: maxW - size * 2 * padX, maxHeight: maxH - size * 2 * padY, maxLines: num(o.maxLines, 4) });
+    var bw = Math.min(maxW, Math.max(u(220), probe.w + probe.size * 2 * padX)), bh = probe.h + probe.size * 2 * padY;
+    var cx = clamp(num(o.x, W / 2), sa.x0 + bw / 2, sa.x1 - bw / 2), cy = num(o.y, sa.y0 + H * 0.2), bx = cx - bw / 2, by = cy - bh / 2;
+    if (by < sa.y0) { by = sa.y0; cy = by + bh / 2; }
+    var tgt = null, f = o.from;
+    if (f && f._P) { var pz = f.piece.box(); var fx = f._P.face0; tgt = [pz.x + pz.w / 2 + fx * f.halfWidth * 0.15, (f.piece._p.y != null ? f.piece._p.y : pz.y + pz.h) - f.height - u(12)]; }
+    else if (Array.isArray(f)) tgt = [num(f[0], cx), num(f[1], by + bh + u(80))];
+    if (!tgt) tgt = [cx, by + bh + u(70)];
+    var tip = [(tgt[0] - bx) / UN, (tgt[1] - by) / UN];
+    var pc = markupPiece(bubbleMarkup(bw / UN, bh / UN, tip, o.color || "white"), { parent: o.parent || "top", x: cx, y: cy, w: bw, h: bh, kind: "bubble", label: plainText(text).slice(0, 30), shadow: 1 });
+    var txt = cutText(text, { mode: mode, parent: o.parent || "top", size: probe.size, maxWidth: probe.w + 1, maxLines: num(o.maxLines, 4), x: cx, y: cy + u(2), minSize: probe.size });
+    var first = null;
+    parseRich(text).some(function (t) { var ff = V.find(t.w, Math.max(0, num(o.at, 0) - 0.5)); if (ff != null) { first = ff; return true; } return false; });
+    var at = o.at != null ? num(o.at, 0.3) : tc(first != null ? first - 0.35 : 0.3, 0.1);
+    pc.place(at, o.how || "pop");
+    txt.place(at + 0.15, { sync: true, how: "stamp" });
+    var api = { piece: pc, text: txt, box: function () { return { x: bx, y: by, w: bw, h: bh }; }, out: function (t, how) { pc.out(t, how || "lift"); txt.out(t, how || "lift"); return api; } };
+    if (o.until != null) api.out(num(o.until, D), o.outHow || "pop"); // a clean exit that never crosses the title
+    return api;
+  }
+
   function render(id, root, props) {
     var fn = TPL[id];
     if (!fn) throw new Error("Unknown paper-theatre template: " + id);
@@ -2615,10 +2699,15 @@
   S.fallback = fallback;
   S.flush = flush;
   // Screen boxes of the key pieces visible at time t (tests: safe area and overlaps).
+  S.layout = layout;
+  S.cue = cue;
+  S.find = kwFind;
+  S.bubble = bubble;
   S.inspect = function (t) {
     if (!st) return [];
     if (st.dirty) compile();
-    var ts = stepTime(num(t, 0)), out = [];
+    // the page's own clock (V.time() after a seek; differs from t while an "enter": "none" opening runs slow)
+    var tNow = V.time(), ts = stepTime(isFinite(tNow) ? tNow : num(t, 0)), out = [];
     st.pieces.forEach(function (p) {
       if (!p.kind || p._vis === false) return;
       var anc = p.el.parentElement, hidden = false;

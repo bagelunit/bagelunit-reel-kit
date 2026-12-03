@@ -48,5 +48,5 @@ Read `script-brief.md` and check:
 - (e) and (g) are empty; (f) words are explained in the script or cut.
 
 Any miss goes back to the script: smallest fix, re-run `kit script`, then this read again on the whole new text (never only the changed line).
-After two rounds with no gain, stop and show the owner what blocks it. This read is a model, not the audience: if its retell (h) is not what the owner
+Run the rounds with `kit fix reels/<slug> status` (it keeps the best version and ends the loop by itself; it never asks the owner to continue). This read is a model, not the audience: if its retell (h) is not what the owner
 wanted to say, that is a finding too. Show the owner (a) and (h) with the script at Gate A.

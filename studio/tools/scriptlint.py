@@ -15,6 +15,10 @@ Checks: announced count vs the items said; a list with no announced count; loop 
 every item has a so-what, the item count, the word budget); sentence length; fragments; repeated openers; jargon with no
 plain explanation; spoken menu paths, links and commands; too many spoken numbers or names; fact-check qualifiers in the
 voice; names that appear only at the end (a tangent); and seconds from the brand's own measured pace.
+No-face explainer rules (the section of that name below): every sentence has something to draw (an ERROR for a constant-motion
+reel), a new picture about every 1 to 1.5 s, caption-pace lines with one idea each, no describing or reading the screen aloud,
+every spoken number paired with a picture (3 at most in a no-face explainer), and a closing line that ends on a picture.
+A talking-head reel (reel.json "style": "talking") skips them.
 brand/jargon.md (one term per line under "## Terms", optional "term | plain swap") adds the brand's own jargon words."""
 import json, re, statistics, sys
 from pathlib import Path
@@ -28,6 +32,10 @@ ANNOUNCE = re.compile(rf'\b({NUMRE})\s+(?:[A-Za-z\'-]+\s+){{0,2}}(?:{ITEM_NOUNS}
 # A loose plural with no "One. Two. Three." is not a list ("in three days"), so it must not become an error.
 PLURAL = re.compile(rf"\b({NUMRE})\s+(?:[A-Za-z'-]+\s+){{0,3}}([A-Za-z][A-Za-z'-]{{2,}}(?:s|es|people|children|men|women))\b", re.I)
 ENUM = re.compile(rf'^(?:({"|".join(NUM)})\s*[.:,]|(\d{{1,2}})\s*[:.)]|(?:number|rule|step|prompt|tip|trap|update|mistake)\s+({NUMRE})\s*[.:,])', re.I)
+TEASE_HEAD = re.compile(r"\b(?:the (?:first|second|third|fourth|last|worst|biggest|real|hidden|only|one) (?:one|thing|mistake|reason|step|problem|part|fix|rule)|"
+                        r"(?:most|many) (?:people|owners|creators|brands|teams) (?:skip|miss|get|forget|ignore|never|still)|nobody (?:tells|talks|warns|mentions)|no one (?:tells|talks|warns)|"
+                        r"one of (?:them|these)|here(?:'s| is) (?:why|what|the)|the catch|the twist|except|until you|but (?:here|first|one|the)|what (?:nobody|most people)|"
+                        r"(?:^|(?<=[.!?] ))but\b|isn'?t (?:the|what)|not what you think|the (?:one|reason|part) (?:that|nobody|most))\b", re.I)
 LOOPS = [r'\bthe biggest (?:one|thing|change)\b', r'\bthe one (?:that|thing)\b', r'\bone fix\b', r'\bhere\'?s why\b', r'\bwhat gets left behind\b',
          r'\bisn\'?t the (?:risky|hard|scary) part\b', r'\bone\'?s got a deadline\b', r'\bwait (?:for|till|until)\b', r'\bbut (?:first|here\'?s the catch)\b',
          r'\bthe (?:real|actual) (?:problem|reason|risk)\b', r'\bi\'?ll (?:break|explain|show) (?:it|this|that) (?:down )?(?:in|on|monday|later|next)\b',
@@ -57,6 +65,11 @@ def find_root(start):
 
 def spoken_text(raw):
     lines = [l.strip() for l in raw.splitlines() if l.strip() and not l.strip().startswith(('#', '//', '['))]
+    try:                      # the words of the script, without voice direction markers (*stress*, {pause 0.3}...)
+        import direction
+        lines = [direction.clean_line(l) for l in lines]
+    except ImportError:
+        pass
     return lines
 
 
@@ -131,8 +144,11 @@ def later_pays(sents, index):
     return len(words(sents[index - 1])) >= 14
 
 
-def lint(text, plan=None, jargon_extra=(), seconds=45, pace=DEFAULT_PACE, cta_keyword=None, tested_keywords=None, series=None):
-    """-> list of (level, where, message). where is a sentence number or a name."""
+def lint(text, plan=None, jargon_extra=(), seconds=45, pace=DEFAULT_PACE, cta_keyword=None, tested_keywords=None, series=None, visuals_required=False,
+         explainer=None):
+    """-> list of (level, where, message). where is a sentence number or a name.
+    explainer: None runs the picture rules as warnings (errors for picture-ability when visuals_required, the constant-motion
+    switch); True also applies the no-face number limit; False (a talking head, where the face carries the frame) skips them."""
     out = []
     add = lambda lvl, where, msg: out.append((lvl, where, msg))
     lines = spoken_text(text)
@@ -150,6 +166,25 @@ def lint(text, plan=None, jargon_extra=(), seconds=45, pace=DEFAULT_PACE, cta_ke
         add('WARN', 'script', f'{nwords} words is long for {seconds} s; about {int(seconds * pace * 0.92)} reads comfortably')
     if nwords < 70:
         add('WARN', 'script', f'only {nwords} words: is there enough to keep a viewer to the end?')
+
+
+    # hook window (local addition): a viewer decides in the first 5 to 10 seconds
+    if sents:
+        n5, n10 = int(5 * pace), int(10 * pace)
+        first_words = words(sents[0])
+        head = ' '.join(sents)
+        head_words = head.split()[:n10]
+        head10 = ' '.join(head_words)
+        if re.match(r"\s*(hey|hi|hello|welcome|so today|today i|in this video|what's up|whats up)\b", sents[0], re.I):
+            add('ERROR', 1, 'the reel opens with a greeting: the first words must be the payoff or the problem, not hello')
+        elif len(first_words) > n5 and '?' not in sents[0][:90]:
+            add('WARN', 1, f'the first sentence is {len(first_words)} words (about {len(first_words) / pace:.0f} s): the hook must land within 5 s, so cut it to {n5} words or fewer')
+        # Owner rule 2026-12-03: EVERY reel has a tease line in its first 10 s. A tease holds something back that the reel pays off later (a question,
+        # "the third one breaks most of them", "most people skip this", "nobody tells you"). A bare command ("stop doing X") or a count alone is not one.
+        loop = '?' in head10 or bool(TEASE_HEAD.search(head10))
+        if not loop:
+            add('ERROR', 1, 'no tease line in the first 10 s (owner rule: every reel has one). Hold one concrete thing back and pay it off later: a question, '
+                '"the third one breaks most of them", "most people skip this step", "nobody tells you this". Name the thing, never "you will not believe"')
 
     # announced count vs items said
     first3 = ' '.join(sents[:3])
@@ -350,10 +385,354 @@ def lint(text, plan=None, jargon_extra=(), seconds=45, pace=DEFAULT_PACE, cta_ke
             add('ERROR', 'plan', 'no payoff beat: what does the viewer walk away with?')
         if not str(plan.get('promise', '')).strip() or not str(plan.get('viewer', '')).strip():
             add('ERROR', 'plan', 'the plan needs one viewer and one promise')
+        # every beat says what the viewer SEES, and the word the picture changes on is a word the script really says
+        # (a cue on a word that is never spoken fires at the wrong time or at 0 s)
+        if beats:
+            seen = [b for b in beats if str(b.get('visual', '')).strip()]
+            level = 'ERROR' if visuals_required else 'WARN'
+            if not seen:
+                add(level, 'plan', 'no beat says what the viewer sees ("visual"): a reel is a picture with a voice, so plan the picture beat by beat' + ('' if visuals_required else ' (an error for a constant-motion reel)'))
+            else:
+                for b in beats:
+                    if not str(b.get('visual', '')).strip():
+                        add('ERROR' if b is beats[0] else level, f'beat {b.get("id", "?")}', 'no "visual": say what the viewer sees' + (' at frame 0, the hook picture' if b is beats[0] else ''))
+        spoken = [w for w in re.findall(r"[a-z0-9']+", flat.lower())]
+        def said(cue):
+            toks = re.findall(r"[a-z0-9']+", str(cue).lower())
+            if not toks:
+                return -1
+            for i in range(len(spoken) - len(toks) + 1):
+                if all(spoken[i + j] == t or (len(t) >= 3 and len(spoken[i + j]) >= 3 and (spoken[i + j].startswith(t) or t.startswith(spoken[i + j]))) for j, t in enumerate(toks)):
+                    return i
+            return -1
+        last = -1
+        for b in beats:
+            cues = b.get('cue')
+            for cue in ([] if not cues else cues if isinstance(cues, list) else [cues]):
+                at = said(cue)
+                if at < 0:
+                    add('ERROR', f'beat {b.get("id", "?")}', f'cues the word "{cue}" but the script never says it: the picture would change on the wrong word or at 0 s. Cue a word that is spoken')
+                else:
+                    if at < last:
+                        add('WARN', f'beat {b.get("id", "?")}', f'cue "{cue}" comes before an earlier beat\'s cue: the beats are out of order against the words')
+                    last = max(last, at)
         bw = sum(int(b.get('words', 0)) for b in beats)
         if bw and abs(bw - nwords) > max(15, nwords * 0.2):
             add('WARN', 'plan', f'beats budget {bw} words but the script has {nwords}: the draft drifted from the outline')
+
+    # the no-face explainer rules (picture-ability, change rate, caption pace, show do not say, numbers, payoff picture)
+    if explainer is not False:
+        more = explainer_checks(sents, plan, pace, est, seq, visuals_required, bool(explainer) or visuals_required)
+        if any('in a no-face explainer' in m for _, _, m in more):     # the stricter no-face count replaces the general one
+            out[:] = [r for r in out if 'more than four is hard to hold' not in r[2]]
+        out.extend(more)
+    try:
+        from scriptshape import shape_findings       # thesis coverage, one running example, named things explained (owner 2026-12-03)
+        out.extend(shape_findings(sents))
+    except ImportError:                               # pragma: no cover
+        pass
     return out, nwords, est
+
+
+# =====================================================================================================================
+# NO-FACE EXPLAINER RULES
+# A full-screen explainer has no face to look at: the picture IS the reel. Every spoken sentence must give the animator
+# something to SHOW, the picture must change about every 1 to 1.5 s, the caption must keep up, the voice must carry the point
+# (not describe the picture) and the last line before the ask must end on a strong picture. playbook/explainer.md has the why.
+# All of it is word lists and arithmetic: deterministic, no model. Extend the table below; keep each word lower case.
+# =====================================================================================================================
+
+PICTURE_WORDS = {
+    # things you can draw: objects, places, screens, animals, body parts, food, money
+    'thing': '''
+        phone laptop computer screen keyboard mouse app button card receipt box bag door key lock car bus road map house home
+        shop store bakery kitchen oven bread cake coffee cup mug money cash bill fee tax coin wallet bank price tag dollar euro pound
+        clock  calendar email inbox message chat folder file page book notebook list chart graph sign sky sun sunlight
+        rain cloud sea ocean water ice fire tree wood forest fox dog cat bird fish horse cow mountain volcano magma lava rock
+        river lake beach island city town street bridge tower factory garage warehouse machine robot battery cable wire plug
+        charger light lamp bulb bed pillow chair desk table window wall floor roof camera video photo picture ticket plane
+        train ship boat truck bike wheel shoe shirt hat glasses hand finger thumb eye mouth face head heart brain body muscle
+        bone tendon skin blood tooth teeth food meal plate apple egg milk sugar salt pill bottle glass jar  bowl spoon knife
+        fork pot pan fridge sink shower towel tool hammer drill saw nail screw paper pen pencil marker letter envelope stamp
+        package parcel  cart basket shelf aisle counter till drawer  vault ring necklace gift trophy medal flag
+        belt conveyor chain link bell alarm siren valve pipe gear lever switch dial gauge meter lamp badge
+        border wall fence gate field farm crop seed plant flower leaf grass garden soil desert snow storm wave wind sand dust
+        planet earth moon sunrise sunset star rocket satellite  server website browser tab search bar post reel comment  feed
+        profile caption thumbnail cover headline cell chip circuit engine motor fuel gas tank pipe tap valve dam bridge tunnel
+         gold silver iron steel brick stone cube block coal oil smoke cloud colour color air ball bat   court gym
+        weight dumbbell bar pull-up  lane   clock timer alarm stopwatch spreadsheet invoice contract 
+        password code terminal folder sticker badge logo icon cursor arrow pin dot grid fort castle palace temple church
+        school classroom hospital office desk stage crowd army column columns ridge sword shield cannon gun tank wall''',
+    # people you can draw doing something
+    'person': '''
+        person people man woman men women kid kids child children baby mom dad mother father parent parents family friend
+        customer customers client owner boss worker workers employee staff team doctor nurse teacher student chef baker cook
+        driver pilot farmer soldier soldiers general generals officer king queen president judge lawyer police thief buyer
+        seller user users viewer viewers follower followers creator founder engineer coder designer neighbour neighbor
+        stranger guest host human humans crowd fan fans player players coach athlete runner''',
+    # actions you can see happen
+    'action': '''
+        open close click tap type paste copy drag drop push pull lift carry hold grab throw catch run walk jump climb fall fly
+        drive ride swim build break cut fold wash dry cook bake eat drink pour fill empty pack ship send mail deliver pay buy
+        sell count write draw sign print scan stamp lock unlock charge plug plant  burn melt freeze split stack sort scroll
+        swipe record film hit slam crash sink rise spin slide land lands charge charged hunt hunted chase hide sleep wake knock
+        ring call text post upload download install delete wipe erase circle highlight underline cross tick check stamp
+        weigh measure fill leak spill boil fry chop slice stir mix shake squeeze press kick throw punch hug kiss wave 
+        smile cry laugh shout whisper sit stand kneel dig sweep mop clean paint glue tape tie wrap unwrap peel crack shatter
+        explode collapse sweep flood scatter leap leaps queue scatters swallow chew bite sail steer brake crash park    wait
+        sells sold sell out order ordered bought spent spend save saved stack fold''',
+    # units that turn a number into something you can count on screen
+    'unit': '''
+        second seconds minute minutes hour hours day days week weeks month months year years dollar dollars cent cents euro
+        euros pound pounds percent kilo kilos kg gram grams mile miles km kilometre kilometres meter meters metre metres foot
+        feet inch inches litre litres liter liters calorie calories step steps rep reps order orders sale sales view views
+        follower followers star stars item items page pages click clicks like likes comment comments subscriber subscribers
+        bucks million billion thousand hundred''',
+}
+PICTURE = {k: set(v.split()) for k, v in PICTURE_WORDS.items()}
+PICTURE_ALL = PICTURE['thing'] | PICTURE['person'] | PICTURE['action']   # units count only after a number
+ABSTRACT_WORDS = set('''important importance quality success successful value valuable mindset strategy process approach journey
+    potential growth impact concept idea ideas thing things stuff way ways matter matters think believe understand realize
+    realise consider focus effort level aspect factor overall key essential crucial better best great amazing incredible
+    powerful effective efficient improve improvement solution solutions benefit benefits opportunity opportunities
+    experience knowledge information truth reality'''.split())
+# describing the picture instead of carrying the point
+SCREEN_TALK = re.compile(r"\b(?:as you can see|here you can see|you can see (?:here|it here|this|that|on)|(?:if you )?look at (?:this|that|these|the screen)|"
+                         r"on (?:the |your |my )?screen|in this (?:video|clip|graphic|chart|picture|image|animation)|"
+                         r"this (?:chart|graph|graphic|diagram|image|picture|animation|clip|slide) (?:shows|is showing)|as (?:shown|pictured)|"
+                         r"on the (?:left|right)(?: side)?|(?:right|down) (?:here|below)|watch (?:this|what happens))\b", re.I)
+# reading the screen aloud (a URL, a command and a menu path are already errors above)
+SCREEN_READ = re.compile(r"\b(?:(?:button|tab|link|field|menu|box|label|option) (?:that )?(?:says|reads|labelled|labeled)|"
+                         r"the (?:text|label|title|heading|banner) (?:says|reads)|(?:type|enter) in the words?)\b", re.I)
+ASK_LINE = re.compile(r"\b(?:comment\s+[A-Za-z0-9]+|save (?:this|it)|follow (?:for|me|along)|send this|share this|tag (?:a|someone)|"
+                      r"link in (?:bio|the caption)|subscribe|dm me)\b", re.I)
+AUX_VERBS = set('''is are was were will would can could has have had gets got goes went makes made takes took does did says said needs
+    wants keeps starts stops turns becomes shows pays costs sends runs works breaks falls rises lands moves'''.split())
+TWO_IDEAS = re.compile(r"\band (?:then |so )?(?:you|it|they|we|he|she|i|this|that|there|(?:the|your|my|our|their|a|an) [a-z'-]+) ([a-z']+)", re.I)
+SPELLED_BIG = re.compile(r"\b(?:one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|a)"
+                         r"(?:[ -](?:one|two|three|four|five|six|seven|eight|nine))?\s+(?:percent|hundred|thousand|million|billion)\b", re.I)
+DIGIT = re.compile(r"\$?\d[\d,.]*%?")
+EXPLAINER_BAR = {
+    'min_words': 6,          # sentences shorter than this are connective; no picture needed
+    'long_idea_s': 4.0,      # one picture held longer than this (a clause or a beat) with no new idea
+    'avg_gap_s': 2.0,        # the average gap between ideas; the explainer bar is 1 to 1.5 s
+    'gap_min_words': 30,     # only judge the average on a script long enough to have one
+    'caption_long': 18,      # words in a sentence that is hard to caption
+    'caption_run': 3,        # this many hard-to-caption sentences in a row
+    'two_ideas_min': 14,     # a sentence this long joined by "and" plus a verb is two ideas
+    'spoken_numbers': 3,     # spoken numbers beyond the list count in a no-face explainer
+}
+
+
+def _forms(w):
+    """The word and its plain stems (dogs, baking, baked, carried -> dog, bake, carry)."""
+    w = w.lower().strip("'").replace('\u2019', "'")
+    if w.endswith("'s"):
+        w = w[:-2]
+    f = {w}
+    if w.endswith('ies') and len(w) > 4:
+        f.add(w[:-3] + 'y')
+    if w.endswith('es') and len(w) > 3:
+        f.add(w[:-2])
+    if w.endswith('s') and len(w) > 3:
+        f.add(w[:-1])
+    if w.endswith('ing') and len(w) > 5:
+        f |= {w[:-3], w[:-3] + 'e'}
+        if w[-4] == w[-5]:
+            f.add(w[:-4])
+    if w.endswith('ied') and len(w) > 4:
+        f.add(w[:-3] + 'y')
+    if w.endswith('ed') and len(w) > 4:
+        f |= {w[:-2], w[:-1]}
+        if w[-3] == w[-4]:
+            f.add(w[:-3])
+    return f
+
+
+def picture_hits(s):
+    """The drawable things in a sentence: a concrete noun, a person, a visible action, a number with a unit, or a name."""
+    toks = re.findall(r"\$?\d[\d,.]*%?|[A-Za-z][A-Za-z'\u2019-]*", s)
+    hits = []
+    for i, t in enumerate(toks):
+        if t[0].isdigit() or t[0] == '$':
+            nxt = [x.lower() for x in toks[i + 1:i + 3]]
+            year = re.fullmatch(r'1[0-9]{3}|20[0-9]{2}', t.rstrip('.,'))
+            if year or t.startswith('$') or t.endswith('%') or any(_forms(x) & PICTURE['unit'] for x in nxt):
+                hits.append(t)
+            continue
+        parts = [t] + (t.split('-') if '-' in t else [])
+        if any(_forms(p) & PICTURE_ALL for p in parts):
+            hits.append(t.lower())
+            continue
+        bare = t.strip("'\u2019")
+        if i > 0 and len(bare) > 2 and (re.match(r'[A-Z][a-z]', bare) or re.search(r'[a-z][A-Z]', bare)) and bare not in NAMES_OK:
+            hits.append(bare)    # a named thing, place or person can be shown
+    return hits
+
+
+def spoken_numbers(s):
+    return [m.group(0) for m in DIGIT.finditer(s)] + [m.group(0) for m in SPELLED_BIG.finditer(s)]
+
+
+def _cue_at(spoken, cue):
+    toks = re.findall(r"[a-z0-9']+", str(cue).lower())
+    if not toks:
+        return -1
+    for i in range(len(spoken) - len(toks) + 1):
+        if all(spoken[i + j] == t or (len(t) >= 3 and len(spoken[i + j]) >= 3 and (spoken[i + j].startswith(t) or t.startswith(spoken[i + j])))
+               for j, t in enumerate(toks)):
+            return i
+    return -1
+
+
+def _list_sents(nums, sents, cap=4):
+    return '; '.join(f'{i} "{sents[i - 1][:48]}"' for i in nums[:cap]) + (f' and {len(nums) - cap} more' if len(nums) > cap else '')
+
+
+def explainer_checks(sents, plan, pace, est, seq, constant=False, no_face=False):
+    """The no-face explainer rules. -> list of (level, where, message). Picture-ability is an ERROR when constant is on."""
+    out = []
+    add = lambda lvl, where, msg: out.append((lvl, where, msg))
+    bar = EXPLAINER_BAR
+    if not sents:
+        sents = []
+    n = len(sents)
+    ask_i = n if n and ASK_LINE.search(sents[-1]) else None            # 1-based index of the ask, when the last line asks
+    body = [i for i in range(1, n + 1) if i != ask_i and not ENUM.fullmatch(sents[i - 1].strip())]
+    hits = {i: picture_hits(sents[i - 1]) for i in body}
+
+    # 6. the payoff picture: the last real line before the ask
+    payoff_i = None
+    for i in (reversed(body) if ask_i or len(body) >= 4 else []):
+        if len(words(sents[i - 1])) >= 4:
+            payoff_i = i
+            break
+
+    # 5. numbers and proof: every spoken number needs something to draw it on
+    bare_nums = []
+    for i in body:
+        if spoken_numbers(sents[i - 1]) and not hits[i] and not ENUM.match(sents[i - 1]):
+            bare_nums.append(i)
+    if bare_nums:
+        add('WARN', bare_nums[0], f'a spoken number with nothing to draw it on ({_list_sents(bare_nums, sents)}): pair it with a thing you can show '
+            '(30 orders on a counter, 4 hours on a clock), or put it on screen and say what it means')
+    if no_face:
+        extra = sum(len(spoken_numbers(s)) for s in sents) - len(seq)
+        if extra > bar['spoken_numbers']:
+            add('WARN', 'script', f'{extra} numbers spoken in a no-face explainer: keep {bar["spoken_numbers"]} at most (beyond the list count) '
+                'and let the picture carry the rest as on-screen numbers')
+
+    # 1. picture-ability: every sentence gives the animator a thing to show
+    abstract = []
+    for i in body:
+        if len(words(sents[i - 1])) < bar['min_words'] or hits[i]:
+            continue
+        if not constant and (i == payoff_i or i in bare_nums):
+            continue        # reported once, below or above
+        abstract.append(i)
+    if abstract:
+        vague = sorted({w for i in abstract for w in re.findall(r"[a-z]+", sents[i - 1].lower()) if w in ABSTRACT_WORDS})
+        add('ERROR' if constant else 'WARN', abstract[0],
+            f'{len(abstract)} sentence(s) with nothing to draw ({_list_sents(abstract, sents)})'
+            + (f'; vague words: {", ".join(vague[:6])}' if vague else '')
+            + '. Write each as a picture plus a point: a thing, a person doing something, or a number you can count on screen'
+            + ('' if constant else ' (an error for a constant-motion reel)'))
+
+    if payoff_i and not hits[payoff_i] and len(words(sents[payoff_i - 1])) >= 4:
+        add('WARN', payoff_i,
+            f'the closing line{" before the ask" if ask_i else ""} is abstract ("{sents[payoff_i - 1][:60]}"): end on a picture, a result, a before and after, '
+            'or a counted total the frame can land on')
+
+    # 2. change rate: a new idea (a new picture) about every 1 to 1.5 s
+    # An idea is a clause (between commas, colons and semicolons) that brings in a new drawable thing; a clause with two
+    # or more counts as two pictures, one with none still moves the caption, so it counts as one.
+    units = []          # (sentence number, words, ideas)
+    for i, s in enumerate(sents, 1):
+        for chunk in re.split(r'[,;:]\s+|\s+-\s+', s):
+            k = len(words(chunk))
+            if k:
+                units.append((i, k, max(1, min(2, len(set(picture_hits(chunk)))))))
+    held = sorted({i for i, k, d in units if k / pace / d > bar['long_idea_s']})
+    if held:
+        add('WARN', held[0], f'one picture held over {bar["long_idea_s"]:.0f} s with no new idea ({_list_sents(held, sents)}): break the line at '
+            'the next picture, so the frame can change about every 1 to 1.5 s')
+    ideas = sum(d for _, _, d in units)
+    beats = (plan or {}).get('beats') or [] if isinstance(plan, dict) else []
+    if beats:
+        spoken = re.findall(r"[a-z0-9']+", ' '.join(sents).lower())
+        starts = []          # (word index where each unit starts, in the same tokens the cues use; its ideas)
+        pos = 0
+        for s in sents:
+            for chunk in re.split(r'[,;:]\s+|\s+-\s+', s):
+                k = len(re.findall(r"[a-z0-9']+", chunk.lower()))
+                if k:
+                    starts.append((pos, max(1, min(2, len(set(picture_hits(chunk)))))))
+                    pos += k
+        cues = []
+        for b in beats:
+            c = b.get('cue')
+            c = [] if not c else c if isinstance(c, list) else [c]
+            cues.append([x for x in (_cue_at(spoken, q) for q in c) if x >= 0] if spoken else [])
+        long_beats = []
+        total_cues = 0
+        for bi, b in enumerate(beats):
+            raw = b.get('cue')
+            nc = len(cues[bi]) or (len(raw) if isinstance(raw, list) else 1 if raw else 0)
+            total_cues += max(nc, 1)
+            if spoken and cues[bi]:
+                at = min(cues[bi])
+                later = [min(c) for c in cues[bi + 1:] if c and min(c) > at]
+                end = later[0] if later else len(spoken)
+                span = end - at
+                changes = max(len(cues[bi]), sum(d for p, d in starts if at <= p < end))
+            else:
+                try:
+                    span = int(b.get('words', 0) or 0)
+                except (TypeError, ValueError):
+                    span = 0
+                changes = max(nc, 1)
+            if span and span / pace / max(changes, 1) > bar['long_idea_s']:
+                long_beats.append(f'beat {b.get("id", bi + 1)} ({span / pace:.0f} s, {changes} change{"s" if changes != 1 else ""})')
+        if long_beats:
+            add('WARN', 'plan', f'beats that hold one picture over {bar["long_idea_s"]:.0f} s: {", ".join(long_beats[:5])}. Give a long beat two or three '
+                'cues (a list of spoken words, one per picture change) or split it')
+        ideas = max(ideas, total_cues)
+    if ideas and est and sum(k for _, k, _ in units) >= bar['gap_min_words'] and est / ideas > bar['avg_gap_s']:
+        add('WARN', 'script', f'about {est / ideas:.1f} s between ideas on average ({ideas} ideas in about {est:.0f} s): the explainer bar is a new '
+            'picture every 1 to 1.5 s. Shorter lines, one picture each, or more cues in the plan')
+
+    # 3. one idea per sentence, at caption pace (6 to 14 words is the sweet spot)
+    run = []
+    for i, s in enumerate(sents, 1):
+        if len(words(s)) > bar['caption_long']:
+            run.append(i)
+            if len(run) == bar['caption_run']:
+                add('WARN', run[0], f'{bar["caption_run"]} long lines in a row (sentences {run[0]} to {i}, each over {bar["caption_long"]} words): the caption '
+                    'cannot keep up. Most lines should be 6 to 14 words')
+        else:
+            run = []
+    joined = []
+    for i in body:
+        s = sents[i - 1]
+        if len(words(s)) < bar['two_ideas_min']:
+            continue
+        for m in TWO_IDEAS.finditer(s):
+            v = m.group(1).lower()
+            left, right = len(words(s[:m.start()])), len(words(s[m.end(1):])) + 1
+            if s[:m.start()].count(',') >= 2:
+                continue     # "You record, it cuts, it writes, and it builds": a spoken list, one picture per item
+            if left >= 5 and right >= 3 and (v in AUX_VERBS or _forms(v) & PICTURE['action'] or re.search(r'[a-z]{3}ed$', v)):
+                joined.append(i)
+                break
+    if joined:
+        add('WARN', joined[0], f'two ideas joined by "and" ({_list_sents(joined, sents)}): split it, one picture per line')
+
+    # 4. show, do not say: the voice carries the point; the picture shows itself
+    for i, s in enumerate(sents, 1):
+        m = SCREEN_TALK.search(s) or SCREEN_READ.search(s)
+        if m:
+            add('WARN', i, f'"{m.group(0)}" describes or reads the screen: the viewer already sees it. Say the point the picture proves instead')
+    return out
 
 
 def selftest():
@@ -394,7 +773,7 @@ def selftest():
     assert not [m for _, _, m in lint(ends)[0] if 'cta.keyword' in m]
     assert [m for _, _, m in lint("Comment BAKE for the setup. Then wait.", cta_keyword='BAKE')[0] if 'cta.keyword' in m], 'keyword said early only'
     assert [m for _, _, m in lint("Say BAKERY loudly.", cta_keyword='BAKE')[0] if 'cta.keyword' in m], 'BAKERY is not BAKE'
-    bills = ("Here are the three bills a shop owner should know before Friday.\n"
+    bills = ("Here are the three bills a shop owner should know before Friday. The third one catches most owners.\n"
              "One. The first bill is the card fee you already pay each month.\n"
              "Two. The second bill is the software you keep and never open.\n"
              "Three. The third bill is the one that arrives when the trial ends.\n"
@@ -421,10 +800,74 @@ def selftest():
     assert any('named episode' in m for lvl, _, m in lint(nxt)[0] if lvl == 'ERROR'), lint(nxt)[0]
     named = "# Next: Shop Checks episode 3\nYou will want the rest of this before Friday.\nI will show the fix in the next episode.\nSave this."
     assert not any(lvl == 'ERROR' and 'named episode' in m for lvl, _, m in lint(named)[0]), lint(named)[0]
+    plan = {'viewer': 'a shop owner', 'promise': 'know the one lock that matters', 'announced_count': 0,
+            'beats': [{'id': 1, 'role': 'context', 'says': 'x', 'visual': 'a lock slams shut', 'cue': 'lock', 'words': 8},
+                      {'id': 2, 'role': 'payoff', 'says': 'y', 'visual': '', 'cue': 'banana', 'words': 8}]}
+    pr = lint("Your shop has one lock that matters.\nCheck it every night before you leave.", plan)[0]
+    assert any('never says it' in m for lvl, _, m in pr if lvl == 'ERROR'), pr
+    assert any('no "visual"' in m for _, _, m in pr), pr
+    assert not any('beat 1' == str(w) for _, w, _ in pr), pr
+    nov = {'viewer': 'v', 'promise': 'p', 'beats': [{'id': 1, 'role': 'context', 'says': 'x', 'words': 8}, {'id': 2, 'role': 'payoff', 'says': 'y', 'words': 8}]}
+    assert any(lvl == 'WARN' and 'sees' in m for lvl, _, m in lint("Your shop has one lock that matters.\nCheck it every night.", nov)[0])
+    assert any(lvl == 'ERROR' and 'sees' in m for lvl, _, m in lint("Your shop has one lock that matters.\nCheck it every night.", nov, visuals_required=True)[0])
+    greet = "Hey everyone, today I want to talk about locks.\nThey matter a lot to every shop owner who opens late at night."
+    assert any(lvl == 'ERROR' and 'greeting' in m for lvl, _, m in lint(greet)[0]), lint(greet)[0]
+    flat = "Every key on your phone is smaller than your thumb. So how do you hit the right letter?\nThe phone guesses what you mean."
+    assert not any('first 10 s' in m or 'greeting' in m for _, _, m in lint(flat)[0]), lint(flat)[0]
     kw = "Three checks before you open.\nComment BAKE and I will send the list."
     assert any(lvl == 'ERROR' and 'tested keyword' in m for lvl, _, m in lint(kw, tested_keywords=['KIT'])[0])
     assert not any('tested keyword' in m for lvl, _, m in lint(kw, tested_keywords=['BAKE', 'KIT'])[0] if lvl == 'ERROR')
+    explainer_selftest()
     print('scriptlint selftest: ok')
+
+
+EXPLAINER_GOOD = (
+    "Your phone keyboard has keys smaller than your thumb. So how do you hit the right letter?\n"
+    "The phone cheats. Every time you tap, it guesses the next letter before your finger lands.\n"
+    "Then it quietly makes the likely keys bigger. You never see the button grow.\n"
+    "Type the letter T, and the H key swells under your thumb.\n"
+    "Type T, H, and now the E key is the giant on the board.\n"
+    "Miss by a few pixels, and it still picks the letter you meant.\n"
+    "That is why a fast typist on a phone hits the right key nine times out of ten.\n"
+    "Your thumb is not getting better. The keyboard is moving under it.\n"
+    "Save this and watch your keyboard the next time you text.")
+EXPLAINER_ABSTRACT = (
+    "Quality matters more than most people think. Here is why.\n"
+    "It is important to think about quality every single day if you want to see real long term success in what you do and how you approach it.\n"
+    "Success is not about luck, it is about having the right mindset and the right approach and the right strategy that you can believe in.\n"
+    "When you focus on value and you understand the process, the results take care of themselves and the growth becomes something real.\n"
+    "As you can see on screen, the difference is clear and it really matters.\n"
+    "In the end it went 3 better and 12 more than it was, and 40 higher, and 7 again.\n"
+    "In the end it is all about the journey and the potential that it has for you.\n"
+    "Follow for more.")
+EXPLAINER_RULES = ('nothing to draw (', 'closing line before the ask is abstract', 'held over', 'between ideas on average', 'long lines in a row',
+                   'joined by "and"', 'describes or reads the screen', 'nothing to draw it on')
+
+
+def explainer_selftest():
+    for constant in (False, True):
+        r = lint(EXPLAINER_GOOD, visuals_required=constant, explainer=True)[0]
+        assert not [x for x in r if x[0] != 'INFO'], r           # a picture-led script passes clean
+    r = lint(EXPLAINER_ABSTRACT)[0]
+    msgs = ' | '.join(m for _, _, m in r)
+    for rule in EXPLAINER_RULES:
+        assert rule in msgs, (rule, msgs)
+    assert not any(lvl == 'ERROR' and 'nothing to draw (' in m for lvl, _, m in r), 'warn by default'
+    r = lint(EXPLAINER_ABSTRACT, visuals_required=True)[0]
+    assert any(lvl == 'ERROR' and 'nothing to draw (' in m for lvl, _, m in r), 'error for a constant-motion reel'
+    assert any('in a no-face explainer' in m for _, _, m in r) and not any('more than four is hard to hold' in m for _, _, m in r), r
+    r = lint(EXPLAINER_ABSTRACT, explainer=False)[0]
+    assert not any(rule in m for rule in EXPLAINER_RULES for _, _, m in r), 'a talking head skips the picture rules'
+    # short connective lines and the ask are never flagged; a year or a counted unit is a picture
+    assert picture_hits('Summer, 1940.') and picture_hits('It took 20 minutes.') and not picture_hits('It went 3 better.')
+    short = "So here is the thing. It works. Comment KIT and I will send you the whole thing right now."
+    assert not any('nothing to draw (' in m for _, _, m in lint(short, visuals_required=True)[0])
+    # a plan whose long beats have one cue each holds one picture too long
+    plan = {'viewer': 'v', 'promise': 'p', 'beats': [
+        {'id': 1, 'role': 'context', 'visual': 'a thumb over a keyboard', 'cue': 'keyboard', 'words': 30},
+        {'id': 2, 'role': 'payoff', 'visual': 'the keys swell', 'cue': ['bigger', 'swells', 'giant'], 'words': 30}]}
+    r = lint('', plan)[0]
+    assert any('beat 1 (' in m for _, _, m in r if 'hold one picture' in m) and not any('beat 2 (' in m for _, _, m in r if 'hold one picture' in m), r
 
 
 def main():
@@ -481,7 +924,16 @@ def main():
         except Exception:
             tested = None
     raw = '' if plan_only else f.read_text()
-    res, nwords, est = lint(raw, plan, extra, seconds, pace, cta_kw, tested, series)
+    constant = str(cfg.get('motion', '')).lower() == 'constant'
+    if root and (root / 'brand' / 'brand.json').exists():
+        try:
+            constant = constant or str(((json.loads((root / 'brand' / 'brand.json').read_text(encoding='utf-8')).get('qa')) or {}).get('motion', '')).lower() == 'constant'
+        except Exception:
+            pass
+    # a talking head carries the frame with a face, so the picture rules are off; a reel with no presenter is a no-face explainer
+    style = str(cfg.get('style', '')).lower()
+    explainer = False if style == 'talking' else True if (constant or cfg.get('presenter') is False) else None
+    res, nwords, est = lint(raw, plan, extra, seconds, pace, cta_kw, tested, series, constant, explainer)
     if plan_only:
         res = [r for r in res if r[1] != 'script']
     errs = [r for r in res if r[0] == 'ERROR']

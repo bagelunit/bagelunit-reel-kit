@@ -184,9 +184,11 @@
   }
 
   // ------------------------- safe area -------------------------
+  // Portrait follows the kit's one safe zone (x 60..960, y 250..1620 on 1080x1920): the right 120 px and the bottom
+  // 300 px are covered by the platforms' buttons and caption bar. 4 px inside it so a stroke never touches the edge.
   function safe() {
     var x0, y0, x1, y1;
-    if (P) { x0 = W * 0.0556 + 4; x1 = W - x0; y0 = H * 0.1302 + 4; y1 = H * 0.7552 - 4; }
+    if (P) { x0 = W * (60 / 1080) + 4; x1 = W * (960 / 1080) - 4; y0 = H * (250 / 1920) + 4; y1 = H * (1620 / 1920) - 6; }
     else if (SQ) { x0 = W * 0.07 + 4; x1 = W - x0; y0 = H * 0.07 + 4; y1 = H - y0; }
     else { x0 = W * 0.07 + 4; x1 = W - x0; y0 = H * 0.0704 + 4; y1 = H - y0; }
     return { x0: x0, y0: y0, x1: x1, y1: y1, w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
@@ -219,24 +221,33 @@
       root: root, el: el, shakeEl: shake, world: world, defs: defs, cam: cam, masked: masked, L: L, ovsvg: ovsvg, ov: ov, top: top,
       vig: vig, blk: blk, fl: fl, sa: sa, uid: 0, anims: [], items: [], figs: [], objs: [], room: null,
       mode: o.mode === "dark" ? "dark" : "light", modes: [], flickers: [], outs: [], flashes: [], blackouts: [], shakes: [],
-      camTr: new Tr({ cx: W / 2, cy: H / 2, z: 1 }), push: num(o.push, 0.04), cursor: 0.3, cones: [], stingers: [],
-      lastCls: "", vignette: o.vignette !== false,
+      camTr: new Tr({ cx: W / 2, cy: H / 2, z: 1 }), push: clamp(num(o.push, 0.06), 0, 0.3), drift: Math.max(0, num(o.drift, u(9))), cursor: 0.3, cones: [], stingers: [],
+      lastCls: "", vignette: o.vignette !== false, idle: o.idle !== false,
     };
-    // Room geometry: figure height, floor line, room span. The room is inset so the slow push-in keeps it inside the safe area.
-    var k = 1 / (1 + st.push);
+    // The camera never stands still: a steady push-in (linear, so it never eases to a stop) plus a slow two-axis drift.
+    // The push zooms about the safe area's centre so the room stays inside it (see camAt).
+    // Room geometry: figure height, floor line, room span. The room is inset so the push-in and drift keep it in the safe area.
+    var k = 1 / (1 + st.push), inset = st.drift * 1.1;
     if (P) {
       st.FH = Math.min(H * 0.235, W * 0.43);
       st.floor = sa.y0 + sa.h * 0.86;
-      st.rx0 = W / 2 - (sa.w * k) / 2 + u(8); st.rx1 = W / 2 + (sa.w * k) / 2 - u(8);
+      st.rx0 = sa.cx - (sa.w * k) / 2 + u(8) + inset; st.rx1 = sa.cx + (sa.w * k) / 2 - u(8) - inset;
     } else {
       st.FH = SQ ? H * 0.34 : H * 0.4;
       st.floor = SQ ? sa.y1 - sa.h * 0.14 : sa.y1 - sa.h * 0.13;
-      st.rx0 = W / 2 - (sa.w * k) / 2 + u(10); st.rx1 = W / 2 + (sa.w * k) / 2 - u(10);
+      st.rx0 = sa.cx - (sa.w * k) / 2 + u(10) + inset; st.rx1 = sa.cx + (sa.w * k) / 2 - u(10) - inset;
     }
     st.rw = st.rx1 - st.rx0;
     if (!st.vignette) vig.style.display = "none";
     V.onFrame(frame);
-    var sc = { floor: st.floor, mx: sa.x0, my: sa.y0, portrait: P, square: SQ, landscape: !P && !SQ, fh: st.FH, rx0: st.rx0, rx1: st.rx1, safe: sa, el: el };
+    // Layout bands (screen px) for portrait-first staging: stamps in `top`, the room in `room`, captions in `bottom`.
+    var roomTopY = st.floor - st.FH * 1.25;
+    var bands = {
+      top: { y0: sa.y0, y1: Math.max(sa.y0 + u(160), roomTopY - u(16)) },
+      room: { y0: roomTopY, y1: st.floor },
+      bottom: { y0: st.floor + u(14), y1: sa.y1 },
+    };
+    var sc = { floor: st.floor, mx: sa.x0, my: sa.y0, portrait: P, square: SQ, landscape: !P && !SQ, fh: st.FH, rx0: st.rx0, rx1: st.rx1, rw: st.rw, cx: sa.cx, safe: sa, bands: bands, el: el };
     st.sc = sc;
     return sc;
   }
@@ -246,10 +257,22 @@
   function addItem(kind, label, boxFn, world) { ensure().items.push({ kind: kind, label: label, box: boxFn, world: !!world }); }
 
   // ------------------------- camera, lights, shake -------------------------
+  // Camera at t: the keyframed camera, then the idle life on top of it. The push is linear in time so it never stops,
+  // it zooms about the safe area's centre (that point stays put on screen), and the drift is a slow constant-speed
+  // ellipse, so the picture keeps moving even when nothing in the scene does. Pure function of t.
   function camAt(t) {
     var c = st.camTr.val(t);
-    var z = c.z * (1 + st.push * V.ease.inOutSine(clamp(t / D, 0, 1)));
-    return { cx: c.cx, cy: c.cy, z: z };
+    var pz = 1 + st.push * clamp(t / Math.max(1, D), 0, 1);
+    var z = c.z * pz, sa = st.sa;
+    var wx = (sa.cx - W / 2) / c.z + c.cx, wy = (sa.cy - H / 2) / c.z + c.cy; // world point under the safe centre
+    var cx = wx - (sa.cx - W / 2) / z, cy = wy - (sa.cy - H / 2) / z;
+    if (st.drift > 0) {
+      // an ellipse at constant angular speed: the drift never slows to a stop (a sine sway would, twice a cycle)
+      var a = st.drift / z, w = 1.5 * t + 0.6;
+      cx += a * Math.cos(w);
+      cy += a * 0.9 * Math.sin(w);
+    }
+    return { cx: cx, cy: cy, z: z };
   }
   function proj(x, y, c) { return [(x - c.cx) * c.z + W / 2, (y - c.cy) * c.z + H / 2]; }
   function projBox(b, c) { var p = proj(b.x, b.y, c); return { x: p[0], y: p[1], w: b.w * c.z, h: b.h * c.z }; }
@@ -271,6 +294,12 @@
       y += a * Math.cos(t * 53 + i * 2.3) * 0.8;
     });
     return [x, y];
+  }
+  // Screen offset of the idle camera drift at t (what camAt's drift does to the room, in screen px).
+  function floatOff(t) {
+    if (!st || !st.idle || !(st.drift > 0)) return [0, 0];
+    var w = 1.5 * t + 0.6;
+    return [-st.drift * Math.cos(w), -st.drift * 0.9 * Math.sin(w)];
   }
   function shakeFx(at, dur, amp) { var s = ensure(); s.shakes.push({ at: num(at, s.cursor), dur: num(dur, 0.35), amp: num(amp, u(14)) }); }
   function setMode(mode, at) { var s = ensure(); s.modes.push({ at: num(at, s.cursor), mode: mode === "dark" ? "dark" : "light" }); s.modes.sort(function (a, b) { return a.at - b.at; }); }
@@ -844,6 +873,8 @@
       return f;
     };
     f.lastSide = face0 || 1;
+    f.idlePh = s.figs.length * 1.37 + 0.4;
+    f.idle = function (on) { f.idleOn = on !== false; return f; };
     f.face = function (dir, at) { var v = dir === "front" ? 0 : dir === "left" ? -1 : 1; if (v) f.lastSide = v; f.faceTr.set(v, num(at, s.cursor)); return f; };
     f.move = function (x, at, dur, run) {
       var t0 = num(at, s.cursor), x0 = f.tr.val(t0).x, dist = Math.abs(num(x, x0) - x0);
@@ -927,6 +958,14 @@
     if (name === "wave") pv.e += 22 * Math.sin(t * 2 * PI * 1.6);
     if (name === "sleep") pv.nod += 2 * Math.sin(t * 1.6);
     f.talks.forEach(function (q) { if (t >= q[0] && t <= q[1]) pv.nod += 4 * Math.abs(Math.sin(t * 9)); });
+    // Idle life: a slow breath and weight shift, so a figure that has landed is never a still cut-out. The visitor
+    // sways more and slower (uncanny); f.idle(false) turns it off for one figure.
+    if (st && st.idle && f.idleOn !== false && (!SEATED[name] || name === "sit" || name === "sit-bed")) {
+      var ph = f.idlePh || 0, vis = f.look === "visitor", amp = vis ? 1.8 : 1;
+      pv.lean += amp * 1.6 * Math.sin(t * (vis ? 0.9 : 1.55) + ph);
+      pv.nod += amp * 2.2 * Math.sin(t * (vis ? 0.7 : 1.15) + ph * 1.7);
+      if (!UPPER[name] || name === "stand") { pv.a += 3 * Math.sin(t * 1.55 + ph + 0.5); pv.b -= 3 * Math.sin(t * 1.55 + ph + 0.9); }
+    }
     var k = skeleton(pv, face, f.look === "visitor" ? "visitor" : f.look);
     k.flip = face === 0 ? 1 : 1;
     k.face = face;
@@ -1045,8 +1084,9 @@
       kind: "pet", id: key, cd: cd, g: g, h: h, el: el, layer: layer, label: key,
       tr: new Tr({ x: num(o.x, W / 2), y: num(o.y, s.floor) }), poseTr: new Tr(petVec(p0)), poseName: new Tr(p0),
       faceTr: new Tr(o.facing === "left" ? -1 : 1), vis: new Tr(1), at: o.at == null ? 0 : num(o.at, 0), eyesTr: new Tr(o.eyes ? 1 : key === "owl" ? 1 : 0),
-      trem: [], walks: [], holds: [],
+      trem: [], walks: [], holds: [], idlePh: s.figs.length * 1.37 + 1.1,
     };
+    f.idle = function (on) { f.idleOn = on !== false; return f; };
     f.pose = function (name, at, dur) { var k = petKey(name), t0 = num(at, s.cursor); f.poseTr.to(petVec(k), t0, dur == null ? 0.3 : num(dur, 0.3), "inOutCubic"); f.poseName.set(k, t0); return f; };
     f.move = function (x, at, dur, run) {
       var t0 = num(at, s.cursor), x0 = f.tr.val(t0).x, dist = Math.abs(num(x, x0) - x0);
@@ -1093,6 +1133,14 @@
       var x = f.tr.val(t).x, ph = (x / (f.h * (w.run ? 1.3 : 0.8))) * 2 * PI, fade = clamp(Math.min((t - w.t0) / 0.1, (w.t1 + 0.05 - t) / 0.1), 0, 1);
       swing = Math.sin(ph) * (w.run ? 30 : 20) * fade;
     });
+    // Idle life for pets: breathing, and a tail that keeps moving unless the pet is hiding or asleep.
+    if (st && st.idle && f.idleOn !== false && key !== "owl" && key !== "crow") {
+      var nm = f.poseName.val(t), ph = f.idlePh || 0, calm = nm === "hide" || nm === "sleep" || nm === "lie";
+      pv = Object.assign({}, pv);
+      pv.bh += (calm ? 0.5 : 0.8) * Math.sin(t * 2.3 + ph);
+      pv.tail += calm ? 3 * Math.sin(t * 1.4 + ph) : (nm === "growl" || nm === "stare" ? 4 : 12) * Math.sin(t * (nm === "growl" ? 3 : 4.6) + ph);
+      pv.hy += (calm ? 0.4 : 1) * Math.sin(t * 1.2 + ph * 0.7);
+    }
     var ta = rad(pv.tilt), ax = [Math.cos(ta), Math.sin(ta)], c = [0, -pv.bh];
     var front = add(c, ax, BL), rear = add(c, ax, -BL), head = [front[0] + pv.hx, front[1] + pv.hy];
     if (pv.bh < 25) { head[1] = Math.min(head[1], -HR); }
@@ -1549,12 +1597,36 @@
       if (it.pulse) { var pu = it.pulse(t); k *= pu; }
       var dx = 0, dy = 0;
       if (it.vib) { var vb = it.vib(t); dx = vb[0]; dy = vb[1]; r += vb[2] || 0; }
+      // Overlays ride the camera drift (same ellipse, same phase), so the whole frame moves as one hand-held camera
+      // and a frame of cards and stamps alone is never still.
+      if (!it.noIdle) { var fo = floatOff(t); dx += fo[0]; dy += fo[1]; }
       setS(it.el, "transform", "translate(" + f1(it.cx - it.w / 2 + dx) + "px," + f1(it.cy - it.h / 2 + dy) + "px) rotate(" + f2(r) + "deg) scale(" + k.toFixed(4) + ")");
       if (it.upd) it.upd(t);
     });
     if (!it.noInspect) addItem(kind, label, function (t) { return it.visible(t) ? it.box(t) : null; }, false);
+    (s.overlays = s.overlays || []).push(it);
     s.cursor = Math.max(s.cursor, it.at + 0.4);
     return it;
+  }
+  // Moves a new overlay (centre cx, cy, size w x h, on screen from `at` to `until`) off the overlays already on screen
+  // then: down when it sits in the upper half, up when in the lower half. Returns the new cy (unchanged when it is clear
+  // or there is no room). Used by stamps and captions placed by `pos`, never when the author gave an explicit y.
+  function avoidOverlays(cx, cy, w, h, at, until) {
+    var s = ensure(), sa = s.sa, gap = u(14), down = cy < sa.cy;
+    for (var pass = 0; pass < 6; pass++) {
+      var hit = null;
+      (s.overlays || []).forEach(function (q) {
+        if (hit || q.noInspect || q.kind === "divider") return;
+        if (q.at > num(until, 1e9) - 0.05 || q.until < at + 0.05) return;
+        var b = q.box(at);
+        if (cx - w / 2 < b.x + b.w + gap && cx + w / 2 > b.x - gap && cy - h / 2 < b.y + b.h + gap && cy + h / 2 > b.y - gap) hit = b;
+      });
+      if (!hit) return cy;
+      var ny = down ? hit.y + hit.h + gap + h / 2 : hit.y - gap - h / 2;
+      if (ny - h / 2 < sa.y0 || ny + h / 2 > sa.y1) return cy;
+      cy = ny;
+    }
+    return cy;
   }
   function placeY(pos, h, sa) {
     if (pos === "top") return sa.y0 + h / 2;
@@ -1567,13 +1639,16 @@
     var s = ensure();
     o = obj(o);
     var sa = s.sa, toks = parseKey(text, o.key);
-    if (!toks.length) toks = [{ w: "!", k: true }];
+    if (!toks.length) return emptyItem("stamp");
     var size = u(SIZES[o.size] || (P ? SIZES.lg : SIZES.xl));
     var maxW = (o.maxWidth != null ? clamp(num(o.maxWidth, 0.86), 0.1, 1) * W : sa.w * 0.9);
     maxW = Math.min(maxW, sa.w);
     var nl = num(o.lines, toks.length > 3 ? 2 : 1) | 0 || 1;
     var lay = layoutStamp(toks, size, maxW, nl);
     if (o.lines == null && lay.lines.length === 1 && toks.length > 5) lay = layoutStamp(toks, size, maxW, 3);
+    // Long text: add lines (up to 5) before the type drops under a readable size on a phone.
+    var minSize = u(num(o.minSize, 60));
+    for (var more = Math.max(nl, lay.lines.length) + 1; o.lines == null && lay.size < minSize && more <= Math.min(5, toks.length); more++) lay = layoutStamp(toks, size, maxW, more);
     var kickH0 = str(o.kicker) ? Math.max(u(30), lay.size * 0.36) * 1.6 : 0;
     for (var tries = 0; o.maxHeight != null && lay.h + kickH0 > num(o.maxHeight, 1e9) && tries < 8; tries++) {
       size = lay.size * Math.max(0.6, (num(o.maxHeight, 1e9) - kickH0) / lay.h) * 0.98;
@@ -1610,6 +1685,7 @@
     var cx = o.x != null ? num(o.x, 0.5) * W : o.pos === "left" ? sa.x0 + w / 2 : o.pos === "right" ? sa.x1 - w / 2 : W / 2;
     var cy = o.y != null ? num(o.y, 0.5) * H : placeY(o.pos === "left" || o.pos === "right" ? "center" : o.pos || "upper", h, sa);
     cx = clamp(cx, sa.x0 + w / 2, sa.x1 - w / 2); cy = clamp(cy, sa.y0 + h / 2, sa.y1 - h / 2);
+    if (o.y == null && o.avoid !== false) cy = avoidOverlays(cx, cy, w, h, at == null ? s.cursor : num(at, s.cursor), o.until);
     el.style.width = f1(w) + "px";
     var it = overlayItem(el, "stamp", str(text).replace(/\*/g, ""), at == null ? s.cursor : at, o.until, { cx: cx, cy: cy, w: w, h: h, rot: num(o.rot, 0), size: lay.size });
     var big = (o.size || (P ? "lg" : "xl")) === "xl" || (o.size || "lg") === "lg";
@@ -1642,9 +1718,15 @@
       });
     });
   }
+  // A do-nothing overlay for empty text, so chained calls (.hide) still work and nothing is drawn.
+  function emptyItem(kind) {
+    var b = { x: 0, y: 0, w: 0, h: 0 };
+    return { kind: kind, empty: true, at: 1e9, until: 1e9, cx: 0, cy: 0, w: 0, h: 0, el: null, hide: function () { return this; }, box: function () { return b; }, visible: function () { return false; } };
+  }
   function caption(text, at, o) {
     var s = ensure();
     o = obj(o);
+    if (!str(text).replace(/\*/g, "").trim()) return emptyItem("caption");
     var sa = s.sa, size = u(num(o.size, 0) || (P ? 50 : 46)), maxW = sa.w * (o.maxWidth || 0.9);
     var lay = fitText(text, size, maxW - size * 1.2, 2);
     var el = div("pg-cap c-" + (o.color || "paper"), s.ov);
@@ -1656,6 +1738,7 @@
     var cy = o.y != null ? num(o.y, 0.9) * H : pos === "bottom" ? (s.floor && !o.free ? Math.min(sa.y1 - h / 2, Math.max(s.floor + u(14) + h / 2, sa.y1 - h / 2 - u(4))) : sa.y1 - h / 2) : placeY(pos, h, sa);
     var cx = o.x != null ? num(o.x, 0.5) * W : W / 2;
     cx = clamp(cx, sa.x0 + w / 2, sa.x1 - w / 2); cy = clamp(cy, sa.y0 + h / 2, sa.y1 - h / 2);
+    if (o.y == null && o.avoid !== false) cy = avoidOverlays(cx, cy, w, h, at == null ? s.cursor : num(at, s.cursor), o.until);
     el.style.width = f1(w) + "px"; el.style.boxSizing = "border-box";
     return overlayItem(el, "caption", str(text).replace(/\*/g, ""), at == null ? s.cursor : at, o.until, { cx: cx, cy: cy, w: w, h: h, slam: false, wipe: 0.22 });
   }
@@ -1823,8 +1906,8 @@
     var cx = o.x != null ? fx01(o.x, W, 0.5) : W / 2, cy = o.y != null ? fx01(o.y, H, 0.5) : P ? sa.y0 + sa.h * 0.42 : H / 2;
     cx = clamp(cx, sa.x0 + cw / 2, sa.x1 - cw / 2); cy = clamp(cy, sa.y0 + ch / 2 + tabH * 0.6, sa.y1 - ch / 2);
     var it = overlayItem(el, "card", "rule " + n, at == null ? s.cursor : at, o.until, { cx: cx, cy: cy, w: cw, h: ch, slamK: 0.28, slamR: -2 });
-    it.iconRect = iconBox ? { x: cx - cw / 2 + bw + iconBox.x, y: cy - ch / 2 + bw + iconBox.y, w: iconBox.w, h: iconBox.h } : null;
-    it.textRect = { x: cx - cw / 2 + bw + parseFloat(tx.style.left), y: cy - ch / 2 + bw + parseFloat(tx.style.top), w: tAreaW, h: textH };
+    it.iconRect = iconBox ? { x: cx - cw / 2 + bw + iconBox.x, y: cy - ch / 2 + bw + iconBox.y, w: iconBox.w, h: iconBox.h, screen: true } : null;
+    it.textRect = { x: cx - cw / 2 + bw + parseFloat(tx.style.left), y: cy - ch / 2 + bw + parseFloat(tx.style.top), w: tAreaW, h: textH, screen: true };
     it.top = cy - ch / 2 - tabH * 0.55;
     return it;
   }
@@ -1851,7 +1934,13 @@
   function fxItem(world, at, until, draw, kind, label) {
     var s = ensure(), g = svg("g", { class: "pg-fx" }, world ? s.L.fx : s.ovsvg);
     var it = { g: g, at: num(at, s.cursor), until: until == null ? 1e9 : num(until, 1e9), world: world };
-    addAnim(function (t) { var on = t >= it.at && t < it.until; showEl(g, on); if (on) draw(t, g, it); });
+    addAnim(function (t) {
+      var on = t >= it.at && t < it.until;
+      showEl(g, on);
+      if (!on) return;
+      if (!world) { var fo = floatOff(t); setA(g, "transform", "translate(" + f1(fo[0]) + " " + f1(fo[1]) + ")"); } // ride with the overlays
+      draw(t, g, it);
+    });
     return it;
   }
   function arrowTo(target, at, o) {
@@ -1981,7 +2070,9 @@
       if (sr) {
         var tx = clamp(it.cx, sr.x, sr.x + sr.w), ty = clamp(it.cy, sr.y, sr.y + sr.h);
         var lx = it.cx < sr.x ? it.cx + w / 2 : it.cx > sr.x + sr.w ? it.cx - w / 2 : it.cx, ly = it.cy < sr.y ? it.cy + h / 2 : it.cy > sr.y + sr.h ? it.cy - h / 2 : it.cy;
-        setA(line, "d", "M" + f1(lx) + " " + f1(ly) + "L" + f1(tx) + " " + f1(ty));
+        var lo = floatOff(t); // the label rides the drift; a world target already does, a screen target rides it too
+        if (r && !r.world) { tx += lo[0]; ty += lo[1]; }
+        setA(line, "d", "M" + f1(lx + lo[0]) + " " + f1(ly + lo[1]) + "L" + f1(tx) + " " + f1(ty));
       }
     }
     place(at + 0.3);
@@ -2013,6 +2104,7 @@
       var hp = fig && fig.hand ? fig.hand(t) : [W / 2, s.floor - s.FH * 0.6];
       var a = rad(c.ang.val(t)), sp = rad(c.spread / 2), L = Math.max(W, H) * 2.2;
       if (c.followArm) { var kk = fig.skel(t); a = Math.atan2(kk.A1[2][1] - kk.A1[1][1], kk.A1[2][0] - kk.A1[1][0]); }
+      if (s.idle) a += rad(1.6 * Math.sin(t * 2.1) + 0.8 * Math.sin(t * 3.7 + 1)); // a hand-held beam is never dead still
       var p1 = [hp[0] + Math.cos(a - sp) * L, hp[1] + Math.sin(a - sp) * L], p2 = [hp[0] + Math.cos(a + sp) * L, hp[1] + Math.sin(a + sp) * L];
       var d = PL(hp, p1, p2);
       setA(mpoly, "d", d);
@@ -2118,7 +2210,7 @@
       var nl = fitText(from, swd * 0.17, swd * 0.86, 1), nm = div("nm", scr, from);
       nm.style.top = f1(sht * 0.6) + "px"; nm.style.fontSize = f1(nl.size) + "px";
       var bd = swd * 0.22, by = sht * 0.8;
-      extra.acceptRect = { x: cx - w / 2 + sx + swd * 0.73 - bd / 2, y: cy - h / 2 + sy + by, w: bd, h: bd };
+      extra.acceptRect = { x: cx - w / 2 + sx + swd * 0.73 - bd / 2, y: cy - h / 2 + sy + by, w: bd, h: bd, screen: true };
       [["var(--accent)", swd * 0.27, 1], ["#0A0A0A", swd * 0.73, 0]].forEach(function (b) {
         var bt = div("btn", scr); bt.style.cssText += ";left:" + f1(b[1] - bd / 2) + "px;top:" + f1(by) + "px;width:" + f1(bd) + "px;height:" + f1(bd) + "px;background:" + b[0];
         var hs = svgIn(bt, bd, bd); svg("path", { d: handsetPath(bd / 2, bd / 2, bd * 0.3), fill: "#FFFFFF", transform: b[2] ? "rotate(180 " + f1(bd / 2) + " " + f1(bd / 2) + ")" : "" }, hs);
@@ -2175,10 +2267,17 @@
     var width = Math.min(sa.w, o.width != null ? fx01(o.width, W, 0.6) : P ? sa.w : sa.w * 0.6);
     var title = str(o.title), tabSize = u(P ? 60 : 52), tabH = title ? tabSize * 1.36 + u(18) : 0;
     var availH = (o.h != null ? num(o.h, 0.8) * H : P ? sa.h * 0.66 : sa.h * 0.94) - tabH, gap = u(P ? 18 : 14);
-    var rh = clamp((availH - gap * (n - 1)) / n, u(70), u(P ? 160 : 132)), bw = u(6);
+    var rh = clamp((availH - gap * (n - 1)) / n, u(70), u(P ? 190 : 132)), bw = u(6);
     var tW = width - rh - rh * 0.95 - rh * 0.95 - bw * 2 - u(20);
-    var size = rh * 0.44;
+    // Row text: one line when it fits at a good size, else two lines (portrait rows are narrow), never under ~44 px
+    // when two lines can hold it.
+    var rowLines = o.lines != null ? clamp(num(o.lines, 1) | 0, 1, 2) : 1, size = rh * 0.44;
     list.forEach(function (it) { var l = fitText(str(it.text) || "...", size, tW, 1); size = Math.min(size, l.size); });
+    if (o.lines == null && size < u(56) && rh >= u(110)) {
+      var s2 = rh * 0.34;
+      list.forEach(function (it) { var l = fitText(str(it.text) || "...", s2, tW, 2); s2 = Math.min(s2, l.size); });
+      if (s2 > size * 1.08) { size = s2; rowLines = 2; }
+    }
     var totalH = tabH + n * rh + (n - 1) * gap;
     var x0 = o.x != null ? fx01(o.x, W, 0.5) - width / 2 : W / 2 - width / 2, y0 = o.y != null ? fx01(o.y, H, 0.5) - totalH / 2 : sa.cy - totalH / 2;
     x0 = clamp(x0, sa.x0, sa.x1 - width); y0 = clamp(y0, sa.y0, sa.y1 - totalH);
@@ -2198,8 +2297,9 @@
       var icn = iconSVG(str(st_.icon) || pickObject(st_.text), rh * 0.8, rh * 0.8, {});
       icn.style.marginLeft = f1(rh * 0.12) + "px";
       row.appendChild(icn);
-      var tx = div("tx", row); richText(tx, str(st_.text) || "...", null);
-      tx.style.fontSize = f1(size) + "px"; tx.style.marginLeft = f1(rh * 0.14) + "px"; tx.style.flex = "1";
+      var tx = div("tx", row);
+      if (rowLines > 1) linesInto(tx, fitText(str(st_.text) || "...", size, tW, 2)); else richText(tx, str(st_.text) || "...", null);
+      tx.style.fontSize = f1(size) + "px"; tx.style.lineHeight = "1.04"; tx.style.marginLeft = f1(rh * 0.14) + "px"; tx.style.flex = "1";
       var mk = svgIn(row, rh * 0.8, rh * 0.8), bad = st_.done === false;
       mk.style.marginRight = f1(rh * 0.1) + "px";
       var mp = svg("path", { class: bad ? "ps-a" : "ps-i", "stroke-width": f1(rh * 0.13), d: bad ? "M" + f1(rh * 0.16) + " " + f1(rh * 0.16) + "L" + f1(rh * 0.64) + " " + f1(rh * 0.64) + "M" + f1(rh * 0.64) + " " + f1(rh * 0.16) + "L" + f1(rh * 0.16) + " " + f1(rh * 0.64)
@@ -2213,7 +2313,7 @@
         if (on) { var p = clamp((t - ck) / 0.14, 0, 1); setS(mk, "transform", "scale(" + (1 + 0.7 * (1 - V.ease.outCubic(p))).toFixed(3) + ")"); }
       };
       item.checkAt = ck; item.bad = bad;
-      item.iconRect = { x: x0 + bw + rh - bw * 2 + rh * 0.12, y: ry + rh * 0.1, w: rh * 0.8, h: rh * 0.8 };
+      item.iconRect = { x: x0 + bw + rh - bw * 2 + rh * 0.12, y: ry + rh * 0.1, w: rh * 0.8, h: rh * 0.8, screen: true };
       res.rows.push(item);
     });
     res.box = function () { return { x: x0, y: y0, w: width, h: totalH }; };
@@ -2979,6 +3079,16 @@
   S.phoneUI = phoneUI;
   S.checklist = checklist;
   S.syncAt = syncAt;
+  // S.cue(word, fallback, after): like V.at, but a word that is not spoken (or not in the narration) lands at
+  // `fallback` (a 0-1 share of the scene, default 0.5) instead of at 0, and every cue is kept inside the scene so it
+  // has time to read before the cut. Use it for anything that must not land on frame 0 by mistake.
+  S.cue = function (word, fallback, after) {
+    var t = kwFind(word, num(after, 0));
+    if (t == null) { var fb = num(fallback, 0.5); t = fb <= 1.5 ? fb * D : fb; }
+    return beat(t);
+  };
+  S.bands = function () { return ensure().sc.bands; };
+  S.layout = function () { return ensure().sc; };
   S.syncTimes = syncTimes;
   S.lineWindows = function (lines) {
     var out = [], prev = 0;

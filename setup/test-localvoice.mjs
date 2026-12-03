@@ -7,6 +7,7 @@
 //      command run with no shell, the key never printed
 // A real run with this computer's own engine (never in CI):  REAL_LOCAL_VOICE=1 node setup/test-localvoice.mjs
 // Run in CI: node setup/test-localvoice.mjs
+process.env.BAGELUNIT_ALLOW_FREE_VOICE = '1';   // these tests exercise the free voice itself
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -46,6 +47,8 @@ r['empty_quote'] = L.split_command('a "" b', posix=True)
 try: L.split_command('a "b', posix=True); r['unclosed'] = 'no error'
 except ValueError as e: r['unclosed'] = str(e)
 r['argv'] = L.command_argv('python3 "/my dir/t.py" --in {text_file} --out={audio_file} --keep {unknown}', '/tmp/in; rm -rf x/t.txt', '/tmp/o ut/a.mp3', posix=True)
+r['argv_dir'] = L.command_argv('t --in {text_file} --out {audio_file} --dir {direction_file}', 'i.txt', 'o.mp3', posix=True, direction_file='/d ir/d.json')
+r['argv_nodir'] = L.command_argv('t --in {text_file} --out {audio_file} --dir {direction_file}', 'i.txt', 'o.mp3', posix=True)
 for bad in ('my-tts --in {text_file}', 'my-tts --out {audio_file}', '   '):
     try: L.command_argv(bad, 'a', 'b', posix=True); r['bad:' + bad] = 'no error'
     except ValueError as e: r['bad:' + bad] = 'error'
@@ -93,6 +96,8 @@ ok(/unclosed quote/.test(R.unclosed), 'split: an unclosed quote is refused');
 eq(R.argv, ['python3', '/my dir/t.py', '--in', '/tmp/in; rm -rf x/t.txt', '--out=/tmp/o ut/a.mp3', '--keep', '{unknown}'],
    'argv: only the two placeholders are replaced, in any word; a value with spaces or ; stays one argument');
 for (const k of ['bad:my-tts --in {text_file}', 'bad:my-tts --out {audio_file}', 'bad:   ']) eq(R[k], 'error', `argv: refuses "${k}"`);
+eq(R.argv_dir, ['t', '--in', 'i.txt', '--out', 'o.mp3', '--dir', '/d ir/d.json'], 'argv: the optional {direction_file} is replaced when a direction file is given (setup/test-direction.mjs runs it)');
+eq(R.argv_nodir, ['t', '--in', 'i.txt', '--out', 'o.mp3', '--dir', '{direction_file}'], 'argv: without one it is left as written, as before');
 eq(R.sel, {
   default_key: 'elevenlabs', default_nokey_engine: ['local', R.sel.default_nokey_engine[1]], default_nokey_noengine: 'standin', auto_key: 'elevenlabs',
   eleven_nokey: 'local', flag_eleven_nokey: 'elevenlabs', local_key: 'local', flag_local: 'local', command: 'command', openai: 'openai', file: 'file', flag_auto: 'local',
@@ -225,7 +230,7 @@ ffmpeg -hide_banner -loglevel error -y -f lavfi -i "sine=frequency=220:duration=
   // e. no key and no engine: stops with a clear way forward, writes no voice
   const g = mkReel(path.join(tmp, 'g'), sentence);
   const rg = voice(g, [], noEngineEnv);
-  ok(rg.status !== 0 && /no real voice is possible yet/.test(out(rg)) && /command/.test(out(rg)) && /stand-in/.test(out(rg)), 'no key, no engine: a clear message\n' + out(rg));
+  ok(rg.status !== 0 && /needs a paid voice tool/.test(out(rg)) && /command/.test(out(rg)) && /stand-in/.test(out(rg)), 'no key, no engine: a clear message\n' + out(rg));
   ok(!fs.existsSync(path.join(g, 'audio', 'vo.mp3')), 'and no voice file');
 
   // f. espeak-ng is found when `say` is not

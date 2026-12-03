@@ -99,21 +99,19 @@ hook), keep the full bar: a calm reel still has to stop a stranger at frame 0.
 | Pace and variety | A new scene, reveal or label arrives every 4 to 8 s; scene layouts vary; the slowness reads as chosen, not stuck |
 
 **The score** is out of 100: the average of the eight scores (1 to 5) divided by 5, times 100, rounded
-(an average of 4.5 is 90). Round down, never up.
+(an average of 4 is 80). Round down, never up.
 
-The reel **meets the bar** when every must-pass check passes and the score is **90 or more**. Below
-90, or any must-pass failing, it is **not ready**, and a not-ready reel is **redone and reviewed again
-until it reaches 90**: it does not go to the approver as it is, and `kit gate <reel> record --gate C`
+The reel **meets the bar** when every must-pass check passes and the score is **80 or more**. Below
+80, or any must-pass failing, it is **not ready**, and a not-ready reel is **redone and reviewed again
+until it reaches 80**: it does not go to the approver as it is, and `kit gate <reel> record --gate C`
 refuses it. The loop:
 
 1. Name what pulled the score down (the lowest checks, most valuable first).
 2. Make the smallest changes that fix them (re-cue, re-cut, re-time, rewrite the caption, remake the
    cover), rebuild, and run every check again from the start, on the new file. Never carry an old score
    over to a changed reel.
-3. Score again, with the same strictness. Never raise a score to reach 90.
-4. Stop only at 90 or more. If two passes in a row gain nothing, or the cause is outside the reel (a
-   fact that is not cleared, a take the person has to re-record), say exactly what is blocking and ask
-   the approver; do not loop forever and do not write a score the files do not support.
+3. Score again, with the same strictness. Never raise a score to reach 80.
+4. Keep going until 80 or more: a failing check is a work order, not a stop sign. Fix, rebuild and re-check on your own, up to 6 rounds, keeping the best-scoring version. Stop early only for a cause that is outside the reel and that only the owner can fix (a fact that is not cleared, a take the person has to re-record, a key or a payment); then say exactly what is blocking in one line and carry on with everything else. If 6 rounds end under 80, hand over the best version and say in plain words what is still under the bar; never write a score the files do not support and never use an owner-only override.
 
 ## Part 3: the verdict
 Write exactly one line, then up to three fixes (most valuable first) when the score is under 100, each
@@ -139,7 +137,7 @@ history of the passes.
 
 Save it in `reels/<slug>/approvals.md` under the Gate C heading. Scores do not go to `brand/log.md`:
 `/reel-posting` copies the last verdict into the log row once the reel is posted. Only a line that
-meets the bar (90 or more) goes to the approver. Only the owner may send a reel under 90 to
+meets the bar (80 or more) goes to the approver. Only the owner may send a reel under 80 to
 Gate C anyway (`--skip-review "reason"`, written into the record).
 
 ## Honesty

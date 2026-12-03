@@ -49,7 +49,7 @@ Two kit guides live in the kit's own folder, not in this copy: [the sticker host
 | `dashboard.md` | your content dashboard, a Telegram summary, where to view it and a daily refresh (optional) |
 | `hook-and-review-playbook.md` | the triple hook, the first-frame hook checklist, the reel review and QA before Gate C, and the review after posting |
 | `craft-playbook.md` | what goes on screen: one world, a through-line, a picture for each kind of line; the one table of safe zones and text size |
-| `style-ideas.md` | ideas for future scene styles (the 20 built ones are listed by `kit scene list`) |
+| `style-ideas.md` | ideas for future scene styles (the built ones are listed by `kit styles`) |
 
 **`.claude/skills/`: the skills** (`COMMANDS.md` in the kit lists every one; Claude loads the right one for each step; you can also type its name)
 

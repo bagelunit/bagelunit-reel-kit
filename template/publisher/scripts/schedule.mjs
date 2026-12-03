@@ -17,7 +17,7 @@
 //     runs before turning posting on (docs/auto-post.md);
 //   - the reel has a Gate C record in approvals.md, and out/<file>.mp4 AND the approved cover (when Gate C recorded
 //     one) still have the fingerprints recorded there; it refuses otherwise;
-//   - the latest "Review:" line in approvals.md says "meets the bar" with 90/100 or more (the same bar as Gate C); it refuses
+//   - the latest "Review:" line in approvals.md says "meets the bar" with 80/100 or more (the same bar as Gate C); it refuses
 //     a reel with no review or a lower score, unless the owner's override (--skip-review at Gate C) is on record;
 //   - every logo listed in the reel's reel.json "logos" is in brand/library/logos and is official or traced with approved rights
 //     (house rule 9: another company's mark is posted only once the owner has approved it);

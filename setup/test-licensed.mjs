@@ -154,12 +154,12 @@ const plan = (scenes) => { W(path.join(reel, 'scenes.json'), JSON.stringify({ sc
 {
   const { scenes } = plan([{ clip: { asset: 'city', start: 2, duration: 5 }, narration: 'a cutaway' }, { clip: { asset: 'city' }, overlay: { asset: 'leak', blend: 'screen', opacity: 0.5, at: 1, duration: 2 }, narration: 'b' }]);
   assert.deepEqual(scenes[0].clip, { asset: 'city', start: 2, duration: 5, mute: true });
-  assert.equal(scenes[0].overlay, null); assert.equal(scenes[0].template, null); assert.match(scenes[0].id, /clip$/);
+  assert.equal(scenes[0].overlay, null); assert.match(scenes[0].id, /clip$/);
   assert.deepEqual(scenes[1].clip, { asset: 'city', start: 0, duration: null, mute: true });
   assert.deepEqual(scenes[1].overlay, { asset: 'leak', blend: 'screen', opacity: 0.5, at: 1, duration: 2 });
   assert.equal(plan([{ clip: { asset: 'c', mute: false }, narration: 'x' }]).scenes[0].clip.mute, false);
   for (const [bad, why] of [[{ clip: {}, narration: 'x' }, /clip" needs/], [{ clip: { asset: 'c', start: -1 }, narration: 'x' }, /clip\.start/], [{ clip: { asset: 'c', duration: 0 }, narration: 'x' }, /clip\.duration/],
-    [{ clip: { asset: 'c' }, template: 'foo', narration: 'x' }, /cannot also have/], [{ clip: { asset: 'c' }, overlay: { asset: 'o', blend: 'multiply' }, narration: 'x' }, /blend must be normal or screen/],
+    [{ clip: { asset: 'c' }, code: 'x.js', narration: 'x' }, /cannot also have/], [{ clip: { asset: 'c' }, overlay: { asset: 'o', blend: 'multiply' }, narration: 'x' }, /blend must be normal or screen/],
     [{ clip: { asset: 'c' }, overlay: { asset: 'o', opacity: 2 }, narration: 'x' }, /overlay\.opacity/], [{ clip: { asset: 'c' }, overlay: {}, narration: 'x' }, /overlay" needs/]]) {
     assert.throws(() => plan([bad]), why);
   }

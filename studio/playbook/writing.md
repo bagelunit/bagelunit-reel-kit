@@ -27,7 +27,12 @@ The ask still ends the reel (the brand's own ask: save this, follow for more, se
 
 The ask is the brand's own: `brand.json` > `cta` (save this, follow, or visit the link). A keyword ask is used only when the keyword is listed in `cta.tested_keywords`; then it also goes into `reel.json` > `cta.keyword`.
 
-## Hooks: pick a shape for the lean, write it new
+## Hooks: climb the ladder, then pick a shape for the lean
+
+A bare topic becomes a hook by climbing four rungs: steps, problem, outcome, time frame (`docs/hook-and-review-playbook.md`, "The hook ladder and the 5 second window"). The first sentence is 13 words or fewer. Write 10 across the shapes below, save them in `hooks.txt` and rank them with `kit hook`.
+
+## Hook shapes
+
 
 The shapes below are ways to write the lean of a triple hook. The context comes before it and the snapback after it.
 
@@ -63,3 +68,14 @@ Only state what you're sure of or what the user told you. Product claims use the
 - [ ] Every sentence can be drawn as one clear picture.
 - [ ] About 110 to 130 words (or the short-reel size they asked for), ending on one ask: the brand's `cta.style`, or "Comment KEYWORD …" only when the keyword is tested.
 - [ ] Read aloud, it sounds like a person.
+
+**No-face explainers.** The first 10 seconds decide the reel: a first sentence of 13 words or fewer with no greeting, the payoff or problem said, shown and on screen by 5 s, an open question or tension by 10 s. The full recipe, including constant motion, is `playbook/explainer.md`.
+
+With no face, the picture is the reel. Write every sentence as a picture plus a point, and read it aloud while you imagine the frame. `kit script` checks these (warnings; the first is an error for a constant-motion reel):
+
+- [ ] **Something to draw in every sentence** of 6 words or more: a thing, a person doing something, a number with its unit, a named place or product. Not "it is important to think about quality".
+- [ ] **A new picture about every 1 to 1.5 s:** no clause or beat holds one picture over 4 s; the average gap between ideas stays under 2 s. A long beat gets several cues in the plan.
+- [ ] **One idea per sentence, 6 to 14 words:** never 3 lines in a row over 18 words, no two ideas glued with "and" plus a verb.
+- [ ] **Show, do not say:** no "as you can see", "look at this", "on screen"; never read a label, a link, a command or a menu path aloud.
+- [ ] **3 spoken numbers at most** beyond the list count, each next to its picture; the rest go on screen.
+- [ ] **The line before the ask ends on a picture:** a result, a before and after, or a counted total.

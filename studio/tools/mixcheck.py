@@ -142,16 +142,18 @@ def ducking(video, reel):
     gap = [r for r, m in zip(rms, mask) if not m]
     # a gap window of true silence (digital zero) carries no bed: leave those out, they belong to the silence check
     gap = [r for r in gap if r > -100]
-    if len(sp) < 10 or len(gap) < 10:
+    if len(sp) < 10 or len(gap) < 40:   # 40 windows = 2 s of gap: a few windows are one effect, not a bed
         return 'SKIPPED', f'too little to compare ({len(sp)} speech and {len(gap)} gap windows of {int(WIN * 1000)} ms)', {}
 
     def avg_db(v):
         return 10 * math.log10(sum(10 ** (x / 10) for x in v) / len(v))
-    s_db, g_db = avg_db(sp), avg_db(gap)
+    # The bed is a steady level, so it is judged by the MEDIAN gap window; the mean power of the gaps is dominated by the few effects that are
+    # placed there on purpose (a stamp, a whoosh), which are not a ducking fault. The mean is kept in the data.
+    s_db, g_db = avg_db(sp), sorted(gap)[len(gap) // 2]
     margin = s_db - g_db
-    data = {'speech_db': round(s_db, 1), 'gap_db': round(g_db, 1), 'margin_db': round(margin, 1)}
+    data = {'speech_db': round(s_db, 1), 'gap_db': round(g_db, 1), 'margin_db': round(margin, 1), 'gap_mean_db': round(avg_db(gap), 1)}
     status = 'PASS' if margin >= DUCK_PASS else 'WARN' if margin >= DUCK_WARN else 'FAIL'
-    note = f'speech {s_db:.1f} dB, gaps {g_db:.1f} dB (the bed and effects), voice stands {margin:.1f} dB above the gap level'
+    note = f'speech {s_db:.1f} dB, gaps {g_db:.1f} dB (the bed, median of {len(gap)} gap windows), voice stands {margin:.1f} dB above the gap level'
     if status != 'PASS':
         note += f' (want {DUCK_PASS:.0f} or more: lower the bed, `gain_db` in reel.json music, or duck harder)'
     return status, note, data

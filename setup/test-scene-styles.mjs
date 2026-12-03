@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Scene styles in the Reel Kit work, with no key and no network (studio/styles, studio/tools/scenes.mjs):
-//  1. the synced copy is untouched: every file in studio/styles matches its fingerprint in STYLES.json, nothing but code and
-//     text is there, and no em dash
+//  1. one folder of styles: every style in STYLES.json (shot styles and template styles alike) has the files its kind needs,
+//     nothing but code and text is there, and no em dash
 //  2. scene timing: narration matched to build/words.json (exact, a word changed, a scene missing from the voice, no words
 //     at all), cuts on frames, lengths that add up
 //  3. the commands in a new brand folder: kit start --style <scene style>, kit scene list|plan|stand-in, refusals, and that
@@ -31,17 +31,25 @@ const ok = (m) => console.log('ok   ' + m);
 const check = (cond, m) => (cond ? ok(m) : fail(m));
 const sha16 = (f) => createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0, 16);
 
-// ── 1. the synced copy ────────────────────────────────────────────────────────────────────────────────────────────────
+// ── 1. one folder of styles ───────────────────────────────────────────────────────────────────────────────────────────
 const STY = path.join(STUDIO, 'styles');
 const reg = JSON.parse(fs.readFileSync(path.join(STY, 'STYLES.json'), 'utf8'));
-check(reg.format === 'tall' && reg.size[0] === 1080 && reg.size[1] === 1920, `STYLES.json is for tall video (${reg.styles.length} styles, styles repo ${reg.version}, synced ${reg.synced})`);
-const changed = [];
-for (const [f, h] of Object.entries(reg.core.files)) if (sha16(path.join(STY, '_core', f)) !== h) changed.push(`_core/${f}`);
-for (const s of reg.styles) for (const [f, h] of Object.entries(s.files)) if (!fs.existsSync(path.join(STY, s.id, f)) || sha16(path.join(STY, s.id, f)) !== h) changed.push(`${s.id}/${f}`);
-check(!changed.length, changed.length ? `copies edited here (edit in the styles repo and sync again): ${changed.join(', ')}` : 'every synced file matches its fingerprint in STYLES.json');
+check(reg.format === 'tall' && reg.size[0] === 1080 && reg.size[1] === 1920, `STYLES.json is for tall video (${reg.styles.length} styles, registry ${reg.version})`);
+const broken = [];
+for (const s of reg.styles) {
+  const dir = path.join(STY, s.id);
+  if (!['shots', 'scenes'].includes(s.kind)) { broken.push(`${s.id}: kind must be shots or scenes`); continue; }
+  const need = s.kind === 'shots' ? ['GUIDE.md', 'starter', 'runtime'] : ['engine.js', 'engine.css', 'SKILL.md', 'templates.json', 'docs.md', 'meta.json'];
+  for (const f of need) if (!fs.existsSync(path.join(dir, f))) broken.push(`${s.id}/${f}`);
+}
+check(!broken.length, broken.length ? `styles missing files: ${broken.join(', ')}` : 'every style in the registry has what its kind needs (shots: GUIDE.md, starter, runtime; templates: engine, SKILL.md, templates.json, docs, meta)');
+check(fs.existsSync(path.join(STY, '_core', 'runtime.js')) && !fs.existsSync(path.join(STUDIO, 'modes')), 'one styles folder: _core is there and the old modes folder is gone');
+const onDisk = fs.readdirSync(STY, { withFileTypes: true }).filter((e) => e.isDirectory() && e.name !== '_core').map((e) => e.name).sort();
+check(JSON.stringify(onDisk) === JSON.stringify(reg.styles.map((s) => s.id).sort()), `every style folder is in the registry and the other way round (${onDisk.length})`);
 const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
-const all = walk(STY);
-const odd = all.filter((f) => !/\.(js|mjs|css|json|md|sh)$/.test(f));
+const tplIds = new Set(reg.styles.filter((s) => s.kind === 'scenes').map((s) => s.id));
+const all = walk(STY).filter((f) => tplIds.has(path.relative(STY, f).split(path.sep)[0]) || path.relative(STY, f).split(path.sep)[0] === '_core');   // the shot styles (print, depth, talking) hold pages, notes and pictures, so only code-and-text rules apply to the template styles for now
+const odd = all.filter((f) => !/\.(js|mjs|css|json|md|sh|txt)$/.test(f));
 check(!odd.length, odd.length ? `files that are not code or text in studio/styles: ${odd.join(', ')}` : `studio/styles holds only code and text (${all.length} files)`);
 const EM = String.fromCharCode(0x2014);
 const dashed = all.filter((f) => fs.readFileSync(f, 'utf8').includes(EM));
@@ -107,16 +115,16 @@ const { B, kit } = brand('cmd', STUDIO);
 const out = (r) => (r.stdout || '') + (r.stderr || '');
 {
   const r = kit('scene', 'list');
-  check(r.status === 0 && (out(r).match(/^ {2}[a-z-]+ /gm) || []).length === reg.styles.length, `kit scene list shows all ${reg.styles.length} styles`);
+  check(r.status === 0 && (out(r).match(/^ {2}[a-z-]+ /gm) || []).length === tplIds.size, `kit scene list shows the ${tplIds.size} template styles`);
   const one = kit('scene', 'list', 'map');
-  check(one.status === 0 && /templates:/.test(out(one)) && /SKILL\.md/.test(out(one)), 'kit scene list <id> shows the templates and what to read');
+  check(one.status === 0 && !/templates:/.test(out(one)) && /SKILL\.md/.test(out(one)) && /docs\.md/.test(out(one)) && /01-intro\.js/.test(out(one)), 'kit scene list <id> shows what to read (art direction, drawing API, starter shot) and no template list');
   const s = kit('start', 'reels/demo', '--style', 'stick-figure-folk');
   const R = path.join(B, 'reels', 'demo');
-  check(s.status === 0 && ['reel.json', 'script.txt', 'scenes.json'].every((f) => fs.existsSync(path.join(R, f))), 'kit start --style stick-figure-folk writes reel.json, script.txt and scenes.json');
+  check(s.status === 0 && ['reel.json', 'script.txt', 'scenes.json', 'scenes/01-intro.js'].every((f) => fs.existsSync(path.join(R, f))), 'kit start --style stick-figure-folk writes reel.json, script.txt, scenes.json and a first custom shot');
   const rj = JSON.parse(fs.readFileSync(path.join(R, 'reel.json'), 'utf8'));
   check(rj.style === 'stick-figure-folk' && rj.name === 'demo' && rj.cta?.keyword, 'reel.json names the style, the reel and a CTA keyword');
   const sj = JSON.parse(fs.readFileSync(path.join(R, 'scenes.json'), 'utf8'));
-  check(sj.scenes.length === 3 && sj.scenes.every((x) => x.template && x.props && x.narration), 'the sample plan has 3 scenes with template, props and narration');
+  check(sj.scenes.length === 1 && sj.scenes.every((x) => x.code && !x.template && x.narration), 'the sample plan is one custom shot (a code file and its narration), never a template');
   check(kit('start', 'reels/nope', '--style', 'no-such-style').status !== 0, 'kit start refuses an unknown style');
   check(kit('start', 'reels/plain', '--style', 'print').status === 0 && fs.existsSync(path.join(B, 'reels', 'plain', 'index.html')), 'kit start --style print still makes a print reel');
   const p = kit('scene', 'reels/plain', 'plan');
@@ -129,7 +137,7 @@ const out = (r) => (r.stdout || '') + (r.stderr || '');
     const wj = JSON.parse(fs.readFileSync(path.join(R, 'build', 'words.json'), 'utf8'));
     check(Array.isArray(wj) && wj.length > 20 && ['w', 's', 'e'].every((k) => k in wj[0]), 'words.json has the voice.py format [{w, s, e}]');
     const pl = kit('scene', 'reels/demo', 'plan');
-    check(pl.status === 0 && (out(pl).match(/words (\d+)\/\1:/g) || []).length === 3, 'kit scene plan anchors all 3 sample scenes to their words');
+    check(pl.status === 0 && (out(pl).match(/words (\d+)\/\1:/g) || []).length === 1, 'kit scene plan anchors the sample shot to its words');
     // a voice that is not a stand-in is never replaced
     fs.copyFileSync(path.join(R, 'audio', 'vo.mp3'), path.join(tmp, 'vo-copy.mp3'));
     spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=d=1', path.join(R, 'audio', 'vo.mp3')]);
@@ -159,13 +167,18 @@ else {
   const { B: B2, kit: k2 } = brand('render', eng);
   k2('start', 'reels/short', '--style', 'stick-figure-folk');
   const R = path.join(B2, 'reels', 'short');
-  const tpl = JSON.parse(fs.readFileSync(path.join(eng, 'styles', 'stick-figure-folk', 'templates.json'), 'utf8'));
-  const props = (id) => tpl.find((t) => t.id === id).exampleProps;
+  // every shot is custom code: three small files that use the style's own drawing API (styles/stick-figure-folk/docs.md)
+  const shotCode = (label) => `const W = V.width, H = V.height;\nS.paper(root);\nconst d = S.doodle("lightbulb", { x: W * 0.5, y: H * 0.45, size: H * 0.4, at: 0.2, accent: true });\nS.label(${JSON.stringify(label)}, d, { x: W * 0.5, y: H * 0.2, size: S.u(36), maxWidth: W * 0.5 });\n`;
+  const labels = ['chapter one', 'sunlight = all colours', 'cats or dogs'];
+  fs.mkdirSync(path.join(R, 'scenes'), { recursive: true });
+  const writeShots = () => labels.forEach((l, i) => fs.writeFileSync(path.join(R, 'scenes', `0${i + 1}.js`), shotCode(l)));
+  writeShots();
   const short = [
-    { template: 'title-card', props: props('title-card'), narration: 'Chapter one. The universe, briefly.' },
-    { template: 'figure-explains', props: props('figure-explains'), narration: 'Sunlight looks white, but blue scatters the most.' },
-    { template: 'versus', props: props('versus'), narration: 'Cats or dogs? Science has no answer.' },
+    { code: 'scenes/01.js', narration: 'Chapter one. The universe, briefly.' },
+    { code: 'scenes/02.js', narration: 'Sunlight looks white, but blue scatters the most.' },
+    { code: 'scenes/03.js', narration: 'Cats or dogs? Science has no answer.' },
   ];
+  check(!(() => { fs.writeFileSync(path.join(R, 'scenes.json'), JSON.stringify({ scenes: [{ template: 'title-card', props: {}, narration: 'x' }] })); return k2('scene', 'reels/short', 'plan').status === 0; })(), 'a scene that names a template is refused: every shot is custom code');
   fs.writeFileSync(path.join(R, 'scenes.json'), JSON.stringify({ scenes: short }, null, 2));
   fs.writeFileSync(path.join(R, 'script.txt'), short.map((s) => s.narration).join(' ') + '\n');
   check(k2('scene', 'reels/short', 'stand-in').status === 0, 'stand-in voice for the short reel');
@@ -183,13 +196,13 @@ else {
   // the text of the reel (tools/ontext.mjs + tools/scenes.mjs): build/on_screen_text.txt, one "[t0-t1s scene N ...] text" line per text
   const textLines = () => fs.readFileSync(path.join(R, 'build', 'on_screen_text.txt'), 'utf8').trim().split('\n');
   const tl1 = textLines();
-  check(tl1.length > 3 && tl1.every((l) => /^\[\d+\.\d\d-\d+\.\d\ds scene [123][^\]]*\] \S/.test(l)), `kit render writes build/on_screen_text.txt, one line per text, tagged with its scene (${tl1.length} lines)`);
-  check(tl1.some((l) => /scene 2\] sunlight = all colours/.test(l)) && tl1.some((l) => /scene 3 [^\]]*\] |scene 3\] /.test(l)), 'the text a scene style draws (S.inspect labels) and the text props of the plan are both in it');
-  short[1].props = { ...short[1].props, label: 'all colours, mixed' };
-  fs.writeFileSync(path.join(R, 'scenes.json'), JSON.stringify({ scenes: short }, null, 2));
-  check(/1 rendered, 2 reused/.test(out(k2('render', 'reels/short'))), 'changing one scene re-renders only that scene');
+  check(tl1.length >= 3 && tl1.every((l) => /^\[\d+\.\d\d-\d+\.\d\ds scene [123][^\]]*\] \S/.test(l)), `kit render writes build/on_screen_text.txt, one line per text, tagged with its scene (${tl1.length} lines)`);
+  check(tl1.some((l) => /scene 2[^\]]*\] .*sunlight = all colours/.test(l)) && tl1.some((l) => /scene 3[^\]]*\] .*cats or dogs/.test(l)), 'the text each shot draws is in it, tagged with its scene');
+  labels[1] = 'all colours, mixed';
+  writeShots();
+  check(/1 rendered, 2 reused/.test(out(k2('render', 'reels/short'))), 'changing one shot re-renders only that scene');
   const tl2 = textLines();
-  check(tl2.some((l) => /all colours, mixed/.test(l)) && !tl2.some((l) => /sunlight = all colours/.test(l)), 'changing a prop changes the on-screen text file (the old text is gone)');
+  check(tl2.some((l) => /all colours, mixed/.test(l)) && !tl2.some((l) => /sunlight = all colours/.test(l)), 'changing a shot changes the on-screen text file (the old text is gone)');
   const one = k2('render', 'reels/short', '--scene', '3');
   check(one.status === 0 && /scene 3: build\/scenes\/003\.mp4/.test(out(one).replace(/\\/g, '/')), 'kit render --scene 3 renders that scene alone');
   const qa = spawnSync(PY, [path.join(eng, 'tools', 'qa.py'), R, path.join(R, 'build', 'video.mp4')], { encoding: 'utf8' });

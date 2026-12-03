@@ -571,7 +571,18 @@
     for (i = 0; i < ws.length; i++) { var w = ws[i].replace(/(ies|es|s)$/, ""); if (DL[w]) return w; if (SYN[w]) return SYN[w]; }
     return "lightbulb";
   }
-  function doodleName(n) { n = str(n); return DL[n] ? n : pickDoodle(n); }
+  var nameWarned = {};
+  function doodleName(n) {
+    n = str(n);
+    if (DL[n]) return n;
+    var p = pickDoodle(n);
+    // a name that matches nothing (not a doodle, a synonym or a word of one) draws a lightbulb: say so, it is a typo
+    if (p === "lightbulb" && !/bulb|idea|light/i.test(n) && !nameWarned[n]) {
+      nameWarned[n] = 1;
+      V.error('[marker-board] no doodle called "' + n + '"; drew a lightbulb instead (S.doodles lists the names)');
+    }
+    return p;
+  }
 
   // Local stroke cache: doodle name -> [{pts, c, w}] and fills.
   var localCache = {};
@@ -615,6 +626,7 @@
       rnd: V.makeRand(((V.seed || 1) * 2654435761) >>> 0 || 7),
       tone: tone, sleeve: o.sleeve || "#34405A", handScale: (+o.handScale || 1) * u(1.3), drift: +o.drift || 0,
       warned: false, items: [], erases: [],
+      rest: restPoint(o.rest),
     };
     newLayer();
     drawPaper(paper);
@@ -624,6 +636,14 @@
     return { svg: s, root: wrap, defs: defs };
   }
   function ensure() { if (!st) board(V.root(), {}); return st; }
+  // The rest option: null (off-frame), { at: [x, y] } (a fixed screen point for the pen tip), { spot: name } (a named
+  // spot below the safe area) or { auto: true } (the default: per pause, the spot whose hand covers the least).
+  function restPoint(r) {
+    if (r === false || r === "off" || r === "none") return null;
+    if (r && typeof r === "object" && isFinite(+r.x) && isFinite(+r.y)) return { at: [+r.x, +r.y] };
+    if (typeof r === "string" && REST_SPOTS[r]) return { spot: r };
+    return { auto: true };
+  }
   function newLayer() {
     var L = svg("g", { class: "wb-layer" }, st.inkRoot);
     st.fillG = svg("g", { class: "wb-fills" }, L);
@@ -752,9 +772,15 @@
     var s = ensure();
     var L = localDoodle(name);
     var size = +o.size > 0 ? +o.size : u(260);
-    var x = o.x != null ? +o.x : W / 2, y = o.y != null ? +o.y : H / 2;
+    var sa0 = safe();
+    var x = o.x != null ? +o.x : sa0.cx, y = o.y != null ? +o.y : sa0.cy;
     var sc = size / 100;
     var m = mat(x, y, sc, o.rot || 0, !!o.flip, 50, 50);
+    if (o.keepIn !== false && camFree()) {
+      var pre = boundsOf(L.strokes.map(function (k) { return applyM(m, k.pts); }));
+      var kd = keepInShift(pre);
+      if (kd[0] || kd[1]) { x += kd[0]; y += kd[1]; m = mat(x, y, sc, o.rot || 0, !!o.flip, 50, 50); }
+    }
     var baseW = lineWidthFor(size, (L.w || 1) * (+o.weight || 1));
     var inkC = colorOf(o.ink, INK.black);
     var amp = o.wobble != null ? +o.wobble : size * 0.0055;
@@ -872,7 +898,7 @@
   }
   function layoutText(text, o) {
     var size = +o.size > 0 ? +o.size : u(64);
-    var maxW = +o.maxWidth > 0 ? +o.maxWidth : W * 0.8;
+    var maxW = +o.maxWidth > 0 ? +o.maxWidth : Math.min(W * 0.8, safe().w * 0.96);
     var maxLines = +o.maxLines > 0 ? Math.floor(+o.maxLines) : 3;
     var lh = +o.lineHeight > 0 ? +o.lineHeight : 1.6;
     var P = parseText(text);
@@ -909,16 +935,31 @@
     return { lines: lines, size: s, lh: lh, w: bw, h: bh + s * 0.22, ok: P.ok };
   }
   function blockOrigin(lay, o) {
-    var x = o.x != null ? +o.x : W / 2, y = o.y != null ? +o.y : H / 2;
+    var sa0 = safe();
+    var x = o.x != null ? +o.x : sa0.cx, y = o.y != null ? +o.y : sa0.cy;
     var anchor = o.anchor || "center", top, left;
     var bh = lay.h - lay.size * 0.22;
     if (anchor === "left") { left = x; top = y - bh / 2; }
     else if (anchor === "top-left") { left = x; top = y; }
     else if (anchor === "top") { left = x - lay.w / 2; top = y; }
     else if (anchor === "right") { left = x - lay.w; top = y - bh / 2; }
+    else if (anchor === "bottom") { left = x - lay.w / 2; top = y - bh; }
+    else if (anchor === "bottom-left") { left = x; top = y - bh; }
+    else if (anchor === "top-right") { left = x - lay.w; top = y; }
     else { left = x - lay.w / 2; top = y - bh / 2; }
-    var align = o.align || (anchor === "left" || anchor === "top-left" ? "left" : anchor === "right" ? "right" : "center");
+    var align = o.align || (anchor === "left" || anchor === "top-left" || anchor === "bottom-left" ? "left" : anchor === "right" || anchor === "top-right" ? "right" : "center");
     return { left: left, top: top, align: align };
+  }
+  // While the camera has not been moved, a doodle or a text block that would cross the safe area is slid back inside it
+  // (opt out per call with keepIn: false). Once the camera pans, board and screen differ and nothing is moved.
+  function camFree() { return !st || !st.cams.length; }
+  function keepInShift(b) {
+    var sa = safe(), dx = 0, dy = 0;
+    if (b.w <= sa.w) { if (b.x < sa.x0) dx = sa.x0 - b.x; else if (b.x + b.w > sa.x1) dx = sa.x1 - (b.x + b.w); }
+    else dx = sa.cx - (b.x + b.w / 2);
+    if (b.h <= sa.h) { if (b.y < sa.y0) dy = sa.y0 - b.y; else if (b.y + b.h > sa.y1) dy = sa.y1 - (b.y + b.h); }
+    else dy = sa.cy - (b.y + b.h / 2);
+    return [dx, dy];
   }
   function measureBlock(text, o) { var l = layoutText(text, o || {}); return { w: l.w, h: l.h, size: l.size, lines: l.lines.length }; }
   function textDefaultDur(text) {
@@ -931,6 +972,10 @@
     text = String(text == null ? "" : text);
     var lay = layoutText(text, o);
     var org = blockOrigin(lay, o);
+    if (o.keepIn !== false && camFree()) {
+      var kd = keepInShift({ x: org.left, y: org.top, w: lay.w, h: lay.h });
+      org.left += kd[0]; org.top += kd[1];
+    }
     var size = lay.size, sc = size / 100;
     var col = colorOf(o.color, INK.black), emc = colorOf(o.em, INK.red);
     var width = size * (+o.weight > 0 ? +o.weight : 0.085);
@@ -1017,7 +1062,9 @@
       segs.push(g);
     });
     var times = schedule(segs, o, defDur);
-    return itemOf(boundsOf(all), times, grp);
+    var it = itemOf(boundsOf(all), times, grp);
+    s.items.push({ kind: "mark", label: kind || "path", it: it });
+    return it;
   }
   function path(d, o) {
     o = o || {};
@@ -1126,7 +1173,7 @@
     r = rectOf(r);
     var pad = o.pad != null ? +o.pad : 0.12;
     var sa = safe();
-    var z = Math.min(sa.w / (r.w * (1 + pad * 2) || 1), sa.h / (r.h * (1 + pad * 2) || 1));
+    var z = r.w < 1 && r.h < 1 ? 1 : Math.min(r.w >= 1 ? sa.w / (r.w * (1 + pad * 2)) : Infinity, r.h >= 1 ? sa.h / (r.h * (1 + pad * 2)) : Infinity);
     z = clamp(z, 0.05, 4);
     var cx = r.x + r.w / 2 - (sa.cx - W / 2) / z, cy = r.y + r.h / 2 - (sa.cy - H / 2) / z;
     return panTo(cx, cy, { at: o.at, dur: o.dur != null ? o.dur : 1.2, zoom: z });
@@ -1203,6 +1250,40 @@
   var AX = [Math.cos(-0.92), Math.sin(-0.92)], NX = [-AX[1], AX[0]];
   function HP(t, off) { return [AX[0] * t + NX[0] * off, AX[1] * t + NX[1] * off]; }
   function HPs(list) { return list.map(function (q) { return HP(q[0], q[1]); }); }
+  // The hand's outline (hand units, pen tip at 0,0): buildHand draws it, handPoints samples it for the rest spot choice.
+  var HG = {
+    back: HPs([[150, -12], [196, 8], [222, 70], [232, 150], [238, 236], [120, 262], [92, 196], [66, 132], [44, 78], [30, 40], [70, 18]]),
+    arm: HPs([[236, 220], [250, 1500], [86, 1500], [116, 236]]),
+    sleeve: HPs([[258, 330], [278, 1600], [60, 1600], [92, 330]]),
+    marker: HPs([[-1, -16], [272, -16], [272, 16], [-1, 16]]),
+    caps: [[HP(150, 4), HP(76, -20), 23], [HP(26, 15), HP(152, 32), 22]],
+  };
+  // Sample points inside the hand outline (every 12 hand units), once: about 2000 points.
+  var handPtsCache = null;
+  function handPoints() {
+    if (handPtsCache) return handPtsCache;
+    var polys = [HG.back, HG.arm, HG.sleeve, HG.marker], x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    polys.forEach(function (P) { P.forEach(function (q) { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); }); });
+    function inPoly(P, x, y) {
+      var c = false;
+      for (var i = 0, j = P.length - 1; i < P.length; j = i++) {
+        if ((P[i][1] > y) !== (P[j][1] > y) && x < ((P[j][0] - P[i][0]) * (y - P[i][1])) / (P[j][1] - P[i][1]) + P[i][0]) c = !c;
+      }
+      return c;
+    }
+    function nearSeg(a, b, r, x, y) {
+      var dx = b[0] - a[0], dy = b[1] - a[1], k = clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+      var ex = a[0] + dx * k - x, ey = a[1] + dy * k - y;
+      return ex * ex + ey * ey <= r * r;
+    }
+    var out = [];
+    for (var y = y0; y <= y1; y += 12) for (var x = x0; x <= x1; x += 12) {
+      if (polys.some(function (P) { return inPoly(P, x, y); }) || HG.caps.some(function (c) { return nearSeg(c[0], c[1], c[2], x, y); })) out.push([x, y]);
+    }
+    return (handPtsCache = out);
+  }
+  // The on-screen turn of the hand at screen point p: a little more clockwise to the right and lower down, plus the pose's own turn.
+  function handRot(p, extra, tool) { return (p[0] / W - 0.5) * 9 + (p[1] / H - 0.5) * 5 + (tool === "eraser" ? 6 : 0) + (extra || 0); }
   function smoothClosed(ptsList) {
     // Catmull-Rom through points -> cubic path, closed.
     var n = ptsList.length, d = "M" + f1(ptsList[0][0]) + " " + f1(ptsList[0][1]);
@@ -1243,9 +1324,7 @@
     s.hand = { g: g, shadow: shadow, art: art };
 
     // geometry in (t along marker, off toward the arm)
-    var back = HPs([[150, -12], [196, 8], [222, 70], [232, 150], [238, 236], [120, 262], [92, 196], [66, 132], [44, 78], [30, 40], [70, 18]]);
-    var arm = HPs([[236, 220], [250, 1500], [86, 1500], [116, 236]]);
-    var sleeve = HPs([[258, 330], [278, 1600], [60, 1600], [92, 330]]);
+    var back = HG.back, arm = HG.arm, sleeve = HG.sleeve;
     var cuff = HPs([[258, 330], [92, 330], [94, 370], [262, 372]]);
     var indexA = HP(26, 15), indexB = HP(152, 32);
     var thumbA = HP(150, 4), thumbB = HP(76, -20);
@@ -1319,6 +1398,7 @@
     s.segs.sort(function (a, b) { return a.t0 - b.t0; });
     s.hsegs = s.segs.filter(function (g) { return g.tool; });
     s.dirty = false;
+    planRests();
     var last = s.hsegs.length ? s.hsegs[s.hsegs.length - 1].t1 : 0;
     if (last > D + 0.05 && !s.warned) {
       s.warned = true;
@@ -1331,10 +1411,102 @@
     var e = 0.65 * p + 0.35 * smooth(p);
     return pointAt(g.pts, g.cum, e * g.len);
   }
+  // Where the hand waits when it has nothing to draw (before the first stroke, in a pause over 1.25 s, after the last
+  // stroke). It lays the marker almost flat and rests BELOW the safe area (on a tall frame the strip the platform's
+  // caption bar covers), so it never hides what was drawn, and it keeps moving there (a slow sway, a bob and a wrist rock
+  // that is fastest where the sway is slowest), so a finished board is never a still picture.
+  // Spots: x share of the frame width [tall, wide]; the tip sits in the margin under the safe area. A wide frame's margin
+  // is too thin for the hand, so there it pokes a little into the safe area and "auto" picks the spot over the fewest drawings.
+  var REST_SPOTS = { right: [0.6, 0.8], center: [0.34, 0.45], left: [0.08, 0.08] };
+  var REST_PREF = { right: 0, center: 25, left: 40 };
+  var REST_TURN = 44;   // degrees the resting hand turns from the drawing pose: the marker lies about 8 degrees off flat
+  function spotPoint(name) {
+    var sa = safe(), k = REST_SPOTS[name] || REST_SPOTS.right;
+    if (V.isPortrait) return [W * k[0], sa.y1 + (H - sa.y1) * 0.4];
+    return [W * k[1], H - (H - sa.y1) * 0.35];
+  }
+  // The idle loop (2.4 s): the tip circles a flat ellipse along the margin (so it never stops, unlike a back-and-forth
+  // sway) and the wrist rocks, fastest where the ellipse is slowest. Both only ever move the hand DOWN from its spot or
+  // turn the marker flatter, never up, so the marker stays below the safe area.
+  var REST_LOOP = 2.0;
+  function restPose(P, t) {
+    var a = ((2 * PI) / REST_LOOP) * t, extra = REST_TURN - handRot(P, 0, "marker");
+    return { p: [P[0] + u(130) * Math.sin(a), P[1] + u(60) * (1 - Math.cos(a))], lift: 0.45 + 0.4 * Math.sin(2 * a), rot: extra + 11 - 11 * Math.cos(a), idle: true };
+  }
+  // How many hand sample points land in the given screen rects and in the safe area, worst case over the idle loop.
+  function restCost(P, rects, sa) {
+    var pts = handPoints(), worstC = 0, worstS = 0;
+    for (var ph = 0; ph < 8; ph++) {
+      var q = restPose(P, (ph / 8) * REST_LOOP), th = (handRot(q.p, q.rot, "marker") * PI) / 180;
+      var cs = Math.cos(th), sn = Math.sin(th), sc = st.handScale * (1 + 0.035 * q.lift), nc = 0, ns = 0;
+      for (var i = 0; i < pts.length; i++) {
+        var x = q.p[0] + (pts[i][0] * cs - pts[i][1] * sn) * sc, y = q.p[1] + (pts[i][0] * sn + pts[i][1] * cs) * sc;
+        if (x < 0 || y < 0 || x > W || y > H) continue;
+        if (x >= sa.x0 && x <= sa.x1 && y >= sa.y0 && y <= sa.y1) ns++;
+        for (var j = 0; j < rects.length; j++) { var r = rects[j]; if (x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]) { nc++; break; } }
+      }
+      worstC = Math.max(worstC, nc); worstS = Math.max(worstS, ns);
+    }
+    return { content: worstC, safe: worstS };
+  }
+  // One rest spot per pause, chosen once from the whole schedule (so it is a pure function of time): with rest "auto",
+  // the spot whose hand covers the fewest drawn things on screen during that pause, then the least of the safe area,
+  // then the right side, and the same spot as the pause before when it ties.
+  function planRests() {
+    var s = st, hs = s.hsegs, n = hs.length, spans = [];
+    s.restPlan = [];
+    if (!s.rest) return;
+    if (!n) spans.push([0, D + 1]);
+    else {
+      if (hs[0].t0 >= 0.35) spans.push([0, hs[0].t0]);
+      for (var i = 1; i < n; i++) if (hs[i].t0 - hs[i - 1].t1 > 1.25) spans.push([hs[i - 1].t1, hs[i].t0]);
+      spans.push([hs[n - 1].t1, D + 1]);
+    }
+    var sa = safe(), prev = null, pad = u(24);
+    spans.forEach(function (sp) {
+      var P, name = null;
+      if (s.rest.at) P = s.rest.at;
+      else if (s.rest.spot) P = spotPoint((name = s.rest.spot));
+      else {
+        var rects = [], b = Math.min(sp[1], D);
+        [sp[0], (sp[0] + b) / 2, b - 0.001].forEach(function (tt) {
+          var c = camAt(tt);
+          s.items.forEach(function (r) {
+            if (r.it.t0 > tt || s.erases.some(function (e) { return r.it.t1 <= e && e <= tt; })) return;
+            var p0 = proj([r.it.x, r.it.y], c);
+            rects.push([p0[0] - pad, p0[1] - pad, p0[0] + r.it.w * c.z + pad, p0[1] + r.it.h * c.z + pad]);
+          });
+        });
+        var best = null;
+        Object.keys(REST_SPOTS).forEach(function (k) {
+          var q = restCost(spotPoint(k), rects, sa), cost = q.content * 1000 + q.safe + REST_PREF[k] + (prev && k !== prev ? 15 : 0);
+          if (!best || cost < best.cost) best = { k: k, cost: cost };
+        });
+        name = best.k;
+        P = spotPoint(name);
+      }
+      prev = name;
+      s.restPlan.push({ a: sp[0], b: sp[1], P: P, spot: name });
+    });
+  }
+  function restAt(t) {
+    var s = st;
+    if (!s.rest) return null;
+    var plan = s.restPlan || [], pick = plan[0], gap = Infinity;
+    for (var i = 0; i < plan.length; i++) {
+      var d = t < plan[i].a ? plan[i].a - t : t > plan[i].b ? t - plan[i].b : 0;
+      if (d < gap) { gap = d; pick = plan[i]; }
+    }
+    return restPose(pick ? pick.P : s.rest.at || spotPoint(s.rest.spot || "right"), t);
+  }
+  function towards(a, b, k, lift, tool) {
+    return { p: [lerp(a.p[0], b.p[0], k), lerp(a.p[1], b.p[1], k)], lift: lift, rot: lerp(a.rot || 0, b.rot || 0, k), tool: tool };
+  }
   function handAt(t, c) {
     var hs = st.hsegs, n = hs.length;
-    var OFF = [W + u(330), H + u(460)];
-    if (!n) return null;
+    var OFFP = [W + u(330), H + u(460)];
+    var REST = function (tt) { var r = restAt(tt); return r || { p: OFFP, lift: 1, rot: 0, off: true }; };
+    if (!n) { var r0 = restAt(t); if (r0) r0.tool = "marker"; return r0; }
     var lo = 0, hi = n - 1, idx = -1;
     while (lo <= hi) { var mid = (lo + hi) >> 1; if (hs[mid].t0 <= t) { idx = mid; lo = mid + 1; } else hi = mid - 1; }
     if (idx >= 0 && t < hs[idx].t1) return { p: proj(segPt(hs[idx], t), c), lift: 0, tool: hs[idx].tool };
@@ -1344,30 +1516,36 @@
       pB = proj(segPt(next, next.t0), c);
       var tIn = Math.max(0, next.t0 - 0.6);
       if (next.t0 < 0.35) return { p: pB, lift: 0.3, tool: next.tool };
-      if (t < tIn) return null;
+      if (t < tIn) { var rr = REST(t); if (rr.off) return null; rr.tool = next.tool; return rr; }
       k = inOut((t - tIn) / (next.t0 - tIn));
-      return { p: [lerp(OFF[0], pB[0], k), lerp(OFF[1], pB[1], k)], lift: 1 - k, tool: next.tool };
+      return towards(REST(t), { p: pB, rot: 0 }, k, (1 - k) * 0.9, next.tool);
     }
     pA = proj(segPt(prev, prev.t1), c);
     if (!next) {
       var tOut = prev.t1 + 0.15;
       if (t < tOut) return { p: pA, lift: (t - prev.t1) / 0.15, tool: prev.tool };
       k = (t - tOut) / 0.65;
-      if (k >= 1) return null;
-      k = k * k;
-      return { p: [lerp(pA[0], OFF[0], k), lerp(pA[1], OFF[1], k)], lift: 1, tool: prev.tool };
+      var rest = REST(t);
+      if (k >= 1) { if (rest.off) return null; rest.tool = "marker"; return rest; }
+      return towards({ p: pA, rot: 0 }, rest, rest.off ? k * k : inOut(k), rest.off ? 1 : lerp(1, rest.lift, k), prev.tool);
     }
     pB = proj(segPt(next, next.t0), c);
     var gap = next.t0 - prev.t1;
     if (gap <= 1.25) {
       k = clamp((t - prev.t1) / (gap || 1), 0, 1);
-      var e = inOut(k);
-      return { p: [lerp(pA[0], pB[0], e), lerp(pA[1], pB[1], e)], lift: Math.sin(PI * k) * clamp(gap / 0.25, 0, 1), tool: k < 0.5 ? prev.tool : next.tool };
+      var e = inOut(k), hov = Math.sqrt(Math.sin(PI * k)) * clamp((gap - 0.15) / 0.35, 0, 1), wv = (2 * PI) / 1.4, ph = wv * (t - prev.t1);
+      // a pause between strokes: the lifted hand sways across its arm and rocks the wrist on its way to the next
+      // stroke (the same idle as at rest), so the picture keeps moving
+      var swg = hov * u(56) * Math.sin(ph);
+      return { p: [lerp(pA[0], pB[0], e) + AX[0] * swg, lerp(pA[1], pB[1], e) + AX[1] * swg - hov * u(18)], lift: Math.sin(PI * k) * clamp(gap / 0.25, 0, 1), rot: hov * 7 * Math.sin(ph + PI / 2), tool: k < 0.5 ? prev.tool : next.tool };
     }
     var tr = 0.5;
-    if (t < prev.t1 + tr) { k = inOut((t - prev.t1) / tr); return { p: [lerp(pA[0], OFF[0], k), lerp(pA[1], OFF[1], k)], lift: 1, tool: prev.tool }; }
-    if (t > next.t0 - tr) { k = inOut((t - (next.t0 - tr)) / tr); return { p: [lerp(OFF[0], pB[0], k), lerp(OFF[1], pB[1], k)], lift: 1 - k, tool: next.tool }; }
-    return null;
+    if (t < prev.t1 + tr) { k = inOut((t - prev.t1) / tr); return towards({ p: pA, rot: 0 }, REST(t), k, 1, prev.tool); }
+    if (t > next.t0 - tr) { k = inOut((t - (next.t0 - tr)) / tr); return towards(REST(t), { p: pB, rot: 0 }, k, 1 - k, next.tool); }
+    var ri = REST(t);
+    if (ri.off) return null;
+    ri.tool = "marker";
+    return ri;
   }
   function frame(t) {
     var s = st;
@@ -1388,7 +1566,7 @@
     s.handG.style.visibility = "visible";
     setTool(h.tool);
     var lift = clamp(h.lift || 0, 0, 1);
-    var rot = (h.p[0] / W - 0.5) * 9 + (h.p[1] / H - 0.5) * 5 + (h.tool === "eraser" ? 6 : 0);
+    var rot = handRot(h.p, h.rot, h.tool);
     var sc = s.handScale * (1 + 0.035 * lift);
     hand.g.setAttribute("transform", "translate(" + f1(h.p[0]) + " " + f1(h.p[1]) + ") rotate(" + f2(rot) + ") scale(" + sc.toFixed(4) + ")");
     hand.shadow.setAttribute("transform", "translate(" + f1(12 + lift * 14) + " " + f1(16 + lift * 16) + ")");
@@ -1397,7 +1575,9 @@
   // ------------------------- layout and timing helpers for templates -------------------------
   function safe() {
     var x0, y0, x1, y1;
-    if (V.isPortrait) { x0 = W * 0.056; x1 = W * 0.944; y0 = H * 0.13; y1 = H * 0.755; }
+    // Tall frames: x 60..960 and y 250..1594 on 1080x1920. Instagram and TikTok cover the right 120 px (buttons) and the
+    // bottom ~300 px (caption bar), and the top 250 px holds the account line.
+    if (V.isPortrait) { x0 = W * 0.0556; x1 = W * 0.8889; y0 = H * 0.1302; y1 = H * 0.83; }
     else { x0 = W * 0.07; x1 = W * 0.93; y0 = H * 0.075; y1 = H * 0.925; }
     return { x0: x0, y0: y0, x1: x1, y1: y1, w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
   }
@@ -2155,8 +2335,8 @@
     S.board(root, {});
     var words = contentWords(narration || V.narration).slice(0, 4).join(" ");
     var sa = safe();
-    S.doodle(pickDoodle(narration || ""), { x: W / 2, y: sa.y0 + sa.h * 0.35, size: Math.min(sa.w, sa.h) * 0.42, at: 0.2, dur: Math.min(2, D * 0.4) });
-    if (words) S.write(words, { x: W / 2, y: sa.y0 + sa.h * 0.78, size: u(70), maxWidth: sa.w * 0.9, maxLines: 2, dur: Math.min(2, D * 0.3) });
+    S.doodle(pickDoodle(narration || ""), { x: sa.cx, y: sa.y0 + sa.h * 0.35, size: Math.min(sa.w, sa.h) * 0.42, at: 0.2, dur: Math.min(2, D * 0.4) });
+    if (words) S.write(words, { x: sa.cx, y: sa.y0 + sa.h * 0.78, size: u(70), maxWidth: sa.w * 0.9, maxLines: 2, dur: Math.min(2, D * 0.3) });
   }
 
   S.board = board;
@@ -2175,6 +2355,19 @@
   S.panTo = panTo;
   S.view = view;
   S.camera = camAt;
+  // S.page(i, dir): the board is endless, so lay a scene out as frame-sized pages and travel between them.
+  // Page 0 is the opening frame; page 1 is the next frame-sized area below it (dir "down", default) or to the right
+  // ("right"); negative numbers go the other way. Returns that page's safe area in board pixels
+  // { x0, y0, x1, y1, w, h, cx, cy } plus go({ at, dur, zoom }), which pans the camera so the page fills the frame.
+  S.page = function (i, dir) {
+    i = +i || 0;
+    var dx = dir === "right" || dir === "left" ? (dir === "left" ? -1 : 1) * i * W : 0, dy = dx ? 0 : (dir === "up" ? -1 : 1) * i * H;
+    var sa = safe();
+    return {
+      x0: sa.x0 + dx, y0: sa.y0 + dy, x1: sa.x1 + dx, y1: sa.y1 + dy, w: sa.w, h: sa.h, cx: sa.cx + dx, cy: sa.cy + dy, dx: dx, dy: dy,
+      go: function (o) { o = o || {}; return panTo(W / 2 + dx, H / 2 + dy, { at: o.at, dur: o.dur, zoom: o.zoom }); },
+    };
+  };
   S.erase = erase;
   S.dragIn = dragIn;
   S.wait = function (sec) { var s = ensure(); s.cursor += Math.max(0, +sec || 0); return s.cursor; };
@@ -2182,6 +2375,22 @@
   S.setCursor = function (t) { var s = ensure(); s.cursor = Math.max(0, +t || 0); return s.cursor; };
   S.syncTimes = syncTimes;
   S.plan = plan;
+  // S.cue("rocket", 0.4): when to START drawing so the drawing lands on the spoken word: the word's start minus `lead`
+  // (default 0.4 s), never below 0. `after` finds a later repeat of the word. A word the scene's narration does not
+  // contain is reported in __scene.errors (so kit scene check shows it) and falls back to `fallback` seconds when
+  // given, otherwise to its estimated place in the text.
+  var cueWarned = {};
+  S.cue = function (word, lead, after, fallback) {
+    lead = lead == null ? 0.4 : +lead || 0;
+    var t = V.find(word, after || 0);
+    if (t == null && after) t = V.find(word, 0);
+    if (t == null) {
+      if (V.words.length && !cueWarned[word]) { cueWarned[word] = 1; V.error('[marker-board] cue word "' + word + '" is not spoken in this scene\'s narration'); }
+      t = fallback != null && isFinite(+fallback) ? +fallback + lead : kwFind(word, after);
+      if (t == null) t = Math.min(D * 0.3, D);
+    }
+    return Math.max(0, t - lead);
+  };
   S.safe = safe;
   S.u = u;
   S.ink = INK;
@@ -2204,6 +2413,10 @@
     }).map(function (r) {
       var p0 = proj([r.it.x, r.it.y], c);
       return { kind: r.kind, label: r.label, x: p0[0], y: p0[1], w: r.it.w * c.z, h: r.it.h * c.z, moving: moving };
+    }).filter(function (b) {
+      // a mark (arrow, circle, line...) that runs off the frame is a connector to another part of the board, drawn
+      // across a pan on purpose; text and doodles are always reported
+      return b.kind !== "mark" || (b.x >= 0 && b.y >= 0 && b.x + b.w <= W && b.y + b.h <= H);
     });
   };
   S.flush = function () { if (st) { finalize(); frame(V.time()); } };

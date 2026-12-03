@@ -12,7 +12,7 @@ drawn in code, so any user can have their own look without generating images.
    glasses, short beard"), the default presenter, or none at all (`"presenter": false` in reel.json; scenes then use the full
    height).
 2. **Translate the photo into options.** Pick the closest skin tone, hair shape and colour, facial hair, glasses, headwear, top and
-   accessories (every value is listed in `modes/print/GUIDE.md`, section 6). Aim for a friendly caricature that reads as them at a
+   accessories (every value is listed in `styles/print/GUIDE.md`, section 6). Aim for a friendly caricature that reads as them at a
    glance, not a portrait.
 3. **Render and compare:** `node "$KIT_DIR/tools/kit.mjs" frames <project> 0 1 2 3 4 5 --only presenter` draws the presenter sheet
    (0 portrait, 1 poses, 2 expressions, 3 every hairstyle in their colours, 4 pointing aims, 5 moods). Put page 0 next to the photo

@@ -171,7 +171,7 @@ export class TextLog {
       && b.t0 >= a.t0 - 1e-6 && b.t0 <= a.t1 + 0.25));
     // counting: a text that is on screen for less than 0.4 s and is followed at once, in the same place, by the same text with other
     // digits (a counter ticking up, a clock running) is a step, not a statement; every state a viewer has to read is held for 0.4 s
-    // or more (modes/MODE-RULES.md), so those stay. The last value of a count always stays.
+    // or more (styles/STYLE-RULES.md), so those stay. The last value of a count always stays.
     const shape = (text) => text.replace(/\d+/g, '#');
     spans = spans.filter((a) => !(shape(a.text).includes('#') && a.t1 - a.t0 < 0.4 - 1e-6 && spans.some((b) => b !== a && b.text !== a.text && shape(b.text) === shape(a.text)
       && b.kind === a.kind && b.src === a.src && b.t0 >= a.t1 - 1e-6 && b.t0 <= a.t1 + 0.25

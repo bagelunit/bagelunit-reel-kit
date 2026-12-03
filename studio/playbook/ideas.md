@@ -228,7 +228,7 @@ Always: say exactly what they get ("my cancel checklist", "the 3 tricks"), hold 
 
 ## 13 · From the line's relation to a library shot
 
-The print examples (`modes/print/examples/SHOTS.md`) are 5 worked scenes, 8 props with a showcase reel that plays them, and one full reel (casinos). When a line's relation matches one, start from its technique and re-dress it for your script (new labels, new numbers, new objects). Never ship one unchanged.
+The print examples (`styles/print/examples/SHOTS.md`) are 5 worked scenes, 8 props with a showcase reel that plays them, and one full reel (casinos). When a line's relation matches one, start from its technique and re-dress it for your script (new labels, new numbers, new objects). Never ship one unchanged.
 
 | The line is about… | Start from | Re-dress it as |
 |---|---|---|

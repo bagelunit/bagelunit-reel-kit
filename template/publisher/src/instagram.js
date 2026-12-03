@@ -79,7 +79,19 @@ export function itemBody(item, url) {
     : { image_url: url(item), is_carousel_item: true };
 }
 
-export function mainBody(post, name, url) {
+// Meta's AI info label (Content Publishing API, changelog 2026-06-22: is_ai_generated on the container).
+// Meta requires it for "a reel narrated with a realistic AI-generated voiceover" and for photorealistic video that
+// was digitally created (meta.com/help/artificial-intelligence/1783222608822690, read 2026-11-16). Per post:
+// options.instagram_ai_label (true or false), else options.ai_generated, else the Worker variable
+// INSTAGRAM_AI_LABEL = "true", so posts already scheduled pick it up too. Reels only: images need no label.
+export function aiLabel(post, env) {
+  const o = post.options || {};
+  if (typeof o.instagram_ai_label === 'boolean') return o.instagram_ai_label;
+  if (o.ai_generated) return true;
+  return String(env?.INSTAGRAM_AI_LABEL || '').toLowerCase() === 'true';
+}
+
+export function mainBody(post, name, url, env) {
   const o = post.options || {};
   const caption = post.text?.instagram || '';
   const video = post.media.find((m) => m.role === 'video');
@@ -107,6 +119,7 @@ export function mainBody(post, name, url) {
   else body.thumb_offset = Number(o.thumb_offset || 0);
   if (o.audio_name) body.audio_name = String(o.audio_name);
   if (tags.length) body.user_tags = tags.map((t) => ({ username: t.username }));
+  if (aiLabel(post, env)) body.is_ai_generated = true;
   return { ...body, ...where, ...collab };
 }
 
@@ -122,12 +135,12 @@ export function carouselBody(post, children) {
 const isCarousel = (post, name) => post.kind === 'carousel' && name === 'instagram';
 
 // What a dry run records instead of calling Meta.
-export function describe(post, name, url) {
+export function describe(post, name, url, env) {
   if (isCarousel(post, name)) {
     const items = post.media.filter((m) => m.role === 'item');
     return { items: items.map((m) => itemBody(m, url)), carousel: carouselBody(post, items.map((_, i) => `<item ${i + 1}>`)) };
   }
-  return { container: mainBody(post, name, url) };
+  return { container: mainBody(post, name, url, env) };
 }
 
 // Is the 24-hour publishing quota used up? An answer we cannot read never blocks (Meta enforces it anyway).
@@ -154,7 +167,7 @@ export async function step(c) {
       t.status = 'children'; t.started = c.stamp;
       return c.log(`${items.length} carousel item containers created`);
     }
-    const r = await api.post(`${ig}/media`, mainBody(post, name, c.url));
+    const r = await api.post(`${ig}/media`, mainBody(post, name, c.url, env));
     t.container_id = r.id; t.status = 'processing'; t.started = c.stamp;
     return c.log('container created', { container_id: r.id });
   }

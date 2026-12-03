@@ -286,6 +286,11 @@
     hooked = true;
     V.onFrame(function (t) { for (var i = 0; i < worlds.length; i++) drawWorld(worlds[i], t); });
   }
+  function paintWrap(wr, theme) {
+    wr.className = "iso iso-" + theme;
+    var b = THEMES[theme].bg;
+    wr.style.background = "radial-gradient(ellipse at 50% 40%, rgba(255,255,255," + (theme === "night" ? 0.07 : 0.42) + ") 0%, rgba(255,255,255,0) 60%), linear-gradient(180deg, " + b[0] + " 0%, " + b[1] + " 55%, " + b[2] + " 100%)";
+  }
   function ensureWrap(root, theme) {
     root = root || V.root();
     for (var i = 0; i < root.children.length; i++) {
@@ -293,22 +298,42 @@
       if (c.classList && c.classList.contains("iso")) return c;
     }
     var wr = doc.createElement("div");
-    wr.className = "iso iso-" + theme;
-    var b = THEMES[theme].bg;
-    wr.style.background = "radial-gradient(ellipse at 50% 40%, rgba(255,255,255," + (theme === "night" ? 0.07 : 0.42) + ") 0%, rgba(255,255,255,0) 60%), linear-gradient(180deg, " + b[0] + " 0%, " + b[1] + " 55%, " + b[2] + " 100%)";
+    paintWrap(wr, theme);
     root.appendChild(wr);
     return wr;
+  }
+  // The first world decides the frame's theme. A headline or caption made before the world (with the default theme)
+  // is repainted, so S.iso.head can come first in shot code.
+  function rethemeWrap(wr, theme) {
+    if (wr.__worlds) return;
+    wr.__worlds = 1;
+    if (wrapTheme(wr) === theme) return;
+    paintWrap(wr, theme);
+    var pal = THEMES[theme], dark = theme === "night";
+    heads.forEach(function (hd) {
+      if (hd.wrap !== wr) return;
+      var el = hd.el;
+      el.style.textShadow = dark ? "0 0 18px rgba(10,14,40,0.85)" : "0 0 18px rgba(255,255,255,0.85)";
+      if (el.classList.contains("iso-plate")) el.style.background = dark ? "rgba(18,24,58,0.86)" : "rgba(255,255,255,0.9)";
+      [].forEach.call(el.querySelectorAll(".iso-kicker"), function (k) { k.style.background = pal.accent; });
+      [].forEach.call(el.querySelectorAll(".iso-title"), function (k) { k.style.color = pal.ink; });
+      [].forEach.call(el.querySelectorAll(".iso-em"), function (k) { k.style.color = pal.accent; });
+      [].forEach.call(el.querySelectorAll(".iso-sub"), function (k) { k.style.color = pal.muted; });
+      if (hd.scrim) { var q = rgb(pal.bg[0]); hd.scrim.style.background = "linear-gradient(180deg, " + css(q[0], q[1], q[2], 0.94) + " 0%, " + css(q[0], q[1], q[2], 0.82) + " 62%, " + css(q[0], q[1], q[2], 0) + " 100%)"; }
+    });
+    domBoxes.forEach(function (b) { if (b.wrap === wr && b.kind === "caption") b.el.style.color = pal.cardInk; });
   }
   // Viewport (fractions of the frame) that leaves room for S.iso.head.
   function layout(hasHead, pos) {
     var r;
-    if (PORT) r = !hasHead ? { x: 0, y: 0.16, w: 1, h: 0.57 } : pos === "bottom" ? { x: 0, y: 0.14, w: 1, h: 0.42 } : { x: 0, y: 0.29, w: 1, h: 0.45 };
+    if (PORT) r = !hasHead ? { x: 0, y: 0.15, w: 1, h: 0.66 } : pos === "bottom" ? { x: 0, y: 0.15, w: 1, h: 0.5 } : { x: 0, y: 0.29, w: 1, h: 0.52 };
     else r = !hasHead ? { x: 0.06, y: 0.07, w: 0.88, h: 0.86 } : pos === "bottom" ? { x: 0.06, y: 0.05, w: 0.88, h: 0.62 } : { x: 0.06, y: 0.21, w: 0.88, h: 0.75 };
     if (hasHead) r.head = pos === "bottom" ? "bottom" : "top";
     return r;
   }
   function safeRect() {
-    if (PORT) return { x0: 66, y0: 256, x1: W - 66, y1: Math.min(H, 1444) };
+    // portrait: the kit's safe zone is x 60..960, y 250..1620 on 1080x1920 (right 120 px and bottom 300 px are platform UI)
+    if (PORT) return { x0: W * 0.062, y0: H * 0.134, x1: W * 0.884, y1: H * 0.836 };
     return { x0: W * 0.07 + 4, y0: H * 0.07 + 4, x1: W * 0.93 - 4, y1: H * 0.93 - 4 };
   }
 
@@ -319,18 +344,22 @@
     var th = themeName(o.theme);
     var pal = Object.assign({}, THEMES[th]);
     var wrap = ensureWrap(root, th);
+    rethemeWrap(wrap, th);
     var cv = doc.createElement("canvas");
     cv.width = W; cv.height = H; cv.className = "iso-canvas";
     wrap.appendChild(cv);
     var cols = Math.max(1, Math.round(num(o.cols, 12))), rows = Math.max(1, Math.round(num(o.rows, 10)));
     var w = {
       cols: cols, rows: rows, pal: pal, theme: th, canvas: cv, ctx: cv.getContext("2d"), root: wrap, island: o.island !== false,
-      thick: num(o.thickness, 0.9), headroom: num(o.headroom, 3), fill: num(o.fill, 0.94), crop: num(o.crop, 1.16), maxFitH: o.maxFitH,
+      // portrait: less empty sky above the island and the side corners may run off the frame, so the diorama fills the picture
+      thick: num(o.thickness, 0.9), headroom: num(o.headroom, PORT ? 2.2 : 3), fill: num(o.fill, 0.94), crop: num(o.crop, 1.4), maxFitH: o.maxFitH,
       vp0: o.viewport || layout(false), vp: null, fitPoints: Array.isArray(o.fitPoints) && o.fitPoints.length ? o.fitPoints : null,
       objs: [], ground: [], over: [], labels: [], tiles: {}, roads: {}, slabs: [], flows: [], pings: [], gtexts: [], cloudList: [], cuts: [],
       cx: cols / 2, cy: rows / 2, camSegs: {}, camBase: { yaw: num(o.yaw, 45), zoom: num(o.zoom, 1) }, camSet: false, camDirty: true, breath: null,
       cur: null, _cmds: null, _tf: null, uid: 0, ready: false, lastLabels: [], lastKeys: [], stars: th === "night" && o.stars !== false,
       checker: o.checker !== false, index: worlds.length,
+      // constant life by default: a slow camera drift (overridden by S.iso.breathe) and soft sky puffs drifting behind the island
+      drift: o.drift !== false, sky: o.sky !== false, bob: num(o.bob, 1),
     };
     if (w.fitPoints) {
       var bx0 = 1e9, bx1 = -1e9, by0 = 1e9, by1 = -1e9;
@@ -415,6 +444,12 @@
     w.ready = true;
     resolveVP(w);
     var hasXYZ = ["x", "y", "z"].some(function (k) { return w.camSegs[k] && w.camSegs[k].length; });
+    var homeSegs = [];
+    ["x", "y", "z"].forEach(function (k) { (w.camSegs[k] || []).forEach(function (sg) { if (sg.home) homeSegs.push(sg); }); });
+    if (homeSegs.length) {
+      var hf = fitAt(w, w.camBase.yaw), ha = (w.camBase.yaw * PI) / 180, hp = { x: w.cx + hf.ucx * Math.cos(ha), y: w.cy - hf.ucx * Math.sin(ha), z: -hf.ucy / SQ3 };
+      homeSegs.forEach(function (sg) { sg.to = hp[sg.home]; });
+    }
     w.camAuto = !hasXYZ && !w.camSet;
     if (!w.camAuto) {
       var f = fitAt(w, w.camBase.yaw), a = (w.camBase.yaw * PI) / 180;
@@ -451,8 +486,14 @@
   function camFrame(w, t) {
     if (!w.vp) resolveVP(w);
     var yaw = camVal(w, "yaw", t), zoom = camVal(w, "zoom", t);
-    if (w.breath) {
-      var b = w.breath, q = smooth((t - b.t0) / Math.max(0.1, b.t1 - b.t0));
+    // Drift: linear in time (constant speed, so the picture never parks at the start or the end of the scene), on top of
+    // any camera keyframes. S.iso.breathe sets it; without it every world drifts gently unless world({drift: false}).
+    var tr = t, b = w.breath || (w.drift ? { sway: 1.5 * D, zoom: Math.min(0.35, 0.03 * D), t0: 0, t1: D } : null);
+    if (b) {
+      // the drift runs on the real clock: with an "enter" opening the runtime plays the first 2 x enter s at half speed,
+      // which would halve the drift exactly where a reel's hook needs it
+      var E0 = V.enter || 0, tr = E0 > 0 && t < 2 * E0 ? 2 * (t - E0) : t;
+      var q = clamp((tr - b.t0) / Math.max(0.1, b.t1 - b.t0), 0, 1);
       yaw += b.sway * (2 * q - 1); zoom *= 1 + b.zoom * q;
     }
     var fit = fitAt(w, yaw);
@@ -463,6 +504,7 @@
       ux = dx * ca - dy * sa; uy = (dx * sa + dy * ca) * 0.5 - fz * SQ3;
     }
     var vx = w.vp.x + w.vp.w / 2, vy = w.vp.y + w.vp.h / 2;
+    if (w.bob) vy += Math.sin(tr * 1.15 + w.index) * u(7) * w.bob;   // the floating island bobs slowly
     w.cur = { yaw: yaw, ca: ca, sa: sa, K: K, ox: vx - K * ux, oy: vy - K * uy, zoom: zoom, t: t };
   }
 
@@ -700,9 +742,21 @@
         return w.camera;
       },
       rotate: function (q, at, dur) { return w.camera.to({ yaw: 45 + 90 * num(q, 0) }, at, dur != null ? dur : 1.4); },
-      focus: function (target, zoom, at, dur) {
+      focus: function (target, zoom, at, dur, ease) {
         var p = pointOf(target);
-        return w.camera.to({ x: p[0], y: p[1], z: p[2], zoom: num(zoom, 1.6) }, at, dur != null ? dur : 1.2);
+        return w.camera.to({ x: p[0], y: p[1], z: p[2], zoom: num(zoom, 1.6) }, at, dur != null ? dur : 1.2, ease);
+      },
+      // open the scene already framed on a target (the base view), e.g. start close and pull back with home()
+      start: function (target, zoom) {
+        var p = pointOf(target);
+        return w.camera.set({ x: p[0], y: p[1], z: p[2], zoom: num(zoom, 1.6) });
+      },
+      // back to the fitted view of the whole world (zoom 1), resolved once the headline is known
+      home: function (at, dur, ease) {
+        var e = ez(ease || "inOutCubic"), a0 = Math.max(0, num(at, 0)), d0 = Math.max(0.01, num(dur, 1.2));
+        ["x", "y", "z", "zoom"].forEach(function (k) { (w.camSegs[k] = w.camSegs[k] || []).push({ at: a0, dur: d0, to: k === "zoom" ? 1 : null, home: k, ease: e, id: segId++ }); });
+        w.camSet = true; w.camDirty = true;
+        return w.camera;
       },
     };
     function pointOf(tg) {
@@ -903,6 +957,7 @@
     ctx.clearRect(0, 0, W, H);
     w._tf = null; w._cmds = null;
     if (w.stars) drawStars(w, t);
+    if (w.sky && w.index === 0) drawSky(w, t);
     var vis = [], over = [];
     for (i = 0; i < w.objs.length; i++) {
       var o = w.objs[i];
@@ -978,6 +1033,23 @@
       ctx.beginPath(); ctx.arc(x, y, u(1.2 + hash(i * 7) * 1.8), 0, 2 * PI); ctx.fill();
     }
     ctx.globalAlpha = 1;
+  }
+  // Soft sky puffs behind the island: screen space, drifting sideways with a little parallax from the camera yaw.
+  function drawSky(w, t) {
+    var ctx = w.ctx, night = w.pal.night, col = night > 0.5 ? "170,190,255" : "255,255,255", base = night > 0.5 ? 0.07 : night > 0.2 ? 0.3 : 0.5;
+    var par = (w.cur.yaw - 45) * u(6);
+    for (var i = 0; i < 7; i++) {
+      var sp = u(16 + hash(i * 5 + 1) * 22), span = W + u(700);
+      var x = -u(350) + frac(hash(i * 5 + 2) + (t * sp - par * (0.4 + hash(i) * 0.5)) / span) * span;
+      var y = H * (i % 2 ? 0.08 + hash(i * 5 + 3) * 0.2 : 0.62 + hash(i * 5 + 3) * 0.3) + Math.sin(t * 0.5 + i) * u(8);
+      var R = u(110 + hash(i * 5 + 4) * 110);
+      for (var k = 0; k < 3; k++) {
+        var px = x + (k - 1) * R * 0.75, py = y + (k === 1 ? -R * 0.22 : 0), rr = R * (k === 1 ? 0.95 : 0.7);
+        var g = ctx.createRadialGradient(px, py, 0, px, py, rr);
+        g.addColorStop(0, "rgba(" + col + "," + base + ")"); g.addColorStop(0.55, "rgba(" + col + "," + base * 0.6 + ")"); g.addColorStop(1, "rgba(" + col + ",0)");
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, rr, 0, 2 * PI); ctx.fill();
+      }
+    }
   }
   function tq(w, x0, y0, x1, y1, z) { return [w.P(x0, y0, z), w.P(x1, y0, z), w.P(x1, y1, z), w.P(x0, y1, z)]; }
   function drawSlab(w, s, t) {
@@ -1294,12 +1366,17 @@
     return { x: x, y: cl.y, z: cl.z + Math.sin(t * 0.6 + cl.x0) * 0.08, a: a * 0.92 };
   }
   function drawClouds(w, t) {
-    var ctx = w.ctx, c = w.cur;
+    var ctx = w.ctx, c = w.cur, obst = obstaclesFor(w);
     w.cloudList.forEach(function (cl) {
       var s = cloudPos(w, cl, t);
       if (s.a <= 0) return;
+      var col = w.pal.cloud, R = cl.size * c.K, sc = w.P(s.x, s.y, s.z);
+      // clouds thin out where they pass behind a headline, caption or badge, so the text stays clean
+      obst.forEach(function (r) {
+        var dx = Math.max(r.x - sc[0], 0, sc[0] - r.x - r.w), dy = Math.max(r.y - sc[1], 0, sc[1] - r.y - r.h);
+        s.a *= 0.12 + 0.88 * clamp(Math.hypot(dx, dy) / Math.max(1, R * 1.2), 0, 1);
+      });
       ctx.globalAlpha = s.a;
-      var col = w.pal.cloud, R = cl.size * c.K;
       [[0, 0, 0, 0.62], [-0.62, 0.12, -0.12, 0.44], [0.6, -0.08, -0.1, 0.48], [0.2, 0.34, -0.16, 0.4]].forEach(function (b) {
         var p = w.P(s.x + b[0] * cl.size, s.y + b[1] * cl.size, s.z + b[2] * cl.size), r = b[3] * R;
         ctx.beginPath(); ctx.arc(p[0], p[1] + r * 0.12, r, 0, 2 * PI); ctx.fillStyle = shade(col, 0.9); ctx.fill();
@@ -1331,8 +1408,26 @@
     ctx.lineTo(x + ww, y + hh - r); ctx.quadraticCurveTo(x + ww, y + hh, x + ww - r, y + hh); ctx.lineTo(x + r, y + hh);
     ctx.quadraticCurveTo(x, y + hh, x, y + hh - r); ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
   }
+  // A card never grows wider than the safe area: a long text first shrinks (to 80 %), then its last line is cut with "...".
   function cardOf(w, L, t) {
-    var size = L.size || u(PORT ? 34 : 29), bigS = size * 1.7;
+    var sa0 = safeRect(), room = sa0.x1 - sa0.x0, cd = null, size0 = L.size || u(PORT ? 44 : 29);
+    for (var k = 0; k < 5; k++) {
+      cd = cardAt(w, L, t, size0 * (1 - 0.05 * k));
+      if (cd.w <= room) return cd;
+    }
+    var ln = cd.lines;
+    while (ln.length && cd.w > room) {
+      var last = ln[ln.length - 1].replace(/\.\.\.$/, "").split(" ");
+      if (last.length <= 1) break;
+      last.pop(); ln[ln.length - 1] = last.join(" ") + "...";
+      var tw = 0;
+      ln.forEach(function (l) { tw = Math.max(tw, textW(l, cd.size, 800)); });
+      cd.w = Math.max(tw, cd.bw || 0) + (cd.plain ? cd.size * 0.4 : cd.lead + cd.padX * 2);
+    }
+    return cd;
+  }
+  function cardAt(w, L, t, size) {
+    var bigS = size * 1.6;
     var bigNow = L.big, bigFinal = L.big;
     if (L.value) {
       var v = L.value, from = num(v.from, 0), to = num(v.to, 0), dec = num(v.decimals, 0);
@@ -1340,21 +1435,21 @@
       bigNow = fmtNum(from + (to - from) * p, dec, v.prefix, v.suffix);
       bigFinal = fmtNum(Math.abs(from) > Math.abs(to) ? from : to, dec, v.prefix, v.suffix);
     }
-    var maxW = L.maxW || u(PORT ? 440 : 400);
+    var maxW = L.maxW || u(PORT ? 560 : 400);
     var lines = L.text ? wrapLines(L.text, size, 800, maxW, 2) : [];
     var tw = 0;
     lines.forEach(function (l) { tw = Math.max(tw, textW(l, size, 800)); });
     var bw = bigFinal ? Math.max(textW(bigFinal, bigS, 900), textW(bigNow, bigS, 900)) : 0;
     if (L.plain) {
       var ph = (bigFinal ? bigS * 1.05 : 0) + lines.length * size * 1.15;
-      return { size: size, bigS: bigS, lines: lines, bigNow: bigNow, bw: Math.max(tw, bw), h: ph, w: Math.max(tw, bw) + size * 0.4, plain: true };
+      return { size: size, bigS: bigS, lines: lines, bigNow: bigNow, bw: bw, h: ph, w: Math.max(tw, bw) + size * 0.4, plain: true };
     }
     var padX = size * 0.6, padY = size * 0.4, lead = 0;
     if (L.badge) lead = size * 1.25 + size * 0.4;
     else if (!bigFinal && lines.length) lead = size * 0.5 + size * 0.32;
     var inner = Math.max(tw, bw) + lead;
     var hh = padY * 2 + (bigFinal ? bigS * 1.0 : 0) + (lines.length ? lines.length * size * 1.16 - size * 0.16 : 0);
-    return { size: size, bigS: bigS, lines: lines, bigNow: bigNow, hasBig: !!bigFinal, w: inner + padX * 2, h: hh, padX: padX, padY: padY, lead: lead };
+    return { size: size, bigS: bigS, lines: lines, bigNow: bigNow, hasBig: !!bigFinal, bw: bw, w: inner + padX * 2, h: hh, padX: padX, padY: padY, lead: lead };
   }
   function drawLabels(w, t) {
     var ctx = w.ctx, cards = [], sa = safeRect();
@@ -1371,7 +1466,7 @@
       if (off > u(40)) return;
       if (off > 0) fade *= 1 - off / u(40);
       var cd = cardOf(w, L, t), pin = prog(t, L.at, 0.4);
-      var lift = L.lift != null ? L.lift : cd.plain ? 0 : u(PORT ? 58 : 50), x, y;
+      var lift = L.lift != null ? L.lift : cd.plain ? 0 : u(PORT ? 64 : 50), x, y;
       if (cd.plain) { x = a[0] - cd.w / 2; y = a[1] - lift - cd.h / 2; }
       else if (L.side === "left") { x = a[0] - u(34) - cd.w; y = a[1] - lift * 0.3 - cd.h / 2; }
       else if (L.side === "right") { x = a[0] + u(34); y = a[1] - lift * 0.3 - cd.h / 2; }
@@ -1618,9 +1713,11 @@
     w.clouds = function (n, o) {
       o = obj(o);
       n = clamp(Math.round(num(n, 2)), 0, 8);
+      var k0 = w.cloudList.length;
       for (var i = 0; i < n; i++) {
         var sd = w.uid * 3 + i * 17 + 1;
-        w.cloudList.push({ x0: hash(sd) * (w.cols + 8), y: lerp(-1.5, w.rows * 0.4, hash(sd + 1)), z: num(o.z, 4.4) + hash(sd + 2) * 0.8, speed: 0.22 + hash(sd + 3) * 0.14, size: 0.85 + hash(sd + 4) * 0.45 });
+        // spread evenly over the island so frame 0 already has drifting clouds (and their shadows) in view
+        w.cloudList.push({ x0: (4 + ((k0 + i + 0.35 + hash(sd) * 0.3) / Math.max(1, k0 + n)) * w.cols) % (w.cols + 8), y: lerp(-1.5, w.rows * 0.4, hash(sd + 1)), z: num(o.z, 4.4) + hash(sd + 2) * 0.8, speed: 0.22 + hash(sd + 3) * 0.14, size: 0.85 + hash(sd + 4) * 0.45 });
       }
       w.uid++;
       return w.cloudList;
@@ -2242,10 +2339,10 @@
     var dark = wrapTheme(wrap) === "night";
     el.style.textShadow = dark ? "0 0 18px rgba(10,14,40,0.85)" : "0 0 18px rgba(255,255,255,0.85)";
     if (o.plate) el.style.background = dark ? "rgba(18,24,58,0.86)" : "rgba(255,255,255,0.9)";
-    var maxW = PORT ? W * 0.88 : pos === "bottom" ? W * 0.82 : W * 0.84;
+    var maxW = PORT ? W * 0.82 : pos === "bottom" ? W * 0.82 : W * 0.84;
     el.style.maxWidth = maxW + "px";
-    var kS = u(PORT ? 28 : 23), tS = u(PORT ? 70 : 60), sS = u(PORT ? 36 : 30);
-    if (pos === "bottom") tS = u(PORT ? 74 : 66);
+    var kS = u(PORT ? 34 : 23), tS = u(PORT ? 76 : 60), sS = u(PORT ? 44 : 30);
+    if (pos === "bottom") tS = u(PORT ? 78 : 66);
     var kick = null, ttl = null, sub = null;
     if (str(o.kicker)) {
       kick = doc.createElement("div"); kick.className = "iso-kicker"; kick.textContent = plainText(o.kicker);
@@ -2267,21 +2364,32 @@
     }
     if (!kick && !ttl && !sub) return null;
     wrap.appendChild(el);
+    var scrim = null;
+    if (o.scrim !== false && !o.plate && pos === "top") {
+      var bg = pal.bg[0], q = rgb(bg);
+      scrim = doc.createElement("div");
+      scrim.className = "iso-scrim";
+      scrim.style.background = "linear-gradient(180deg, " + css(q[0], q[1], q[2], 0.94) + " 0%, " + css(q[0], q[1], q[2], 0.82) + " 62%, " + css(q[0], q[1], q[2], 0) + " 100%)";
+      wrap.insertBefore(scrim, el);
+    }
     function shrink(node, size, lines, min) {
       if (!node) return;
       for (var i = 0; i < 14 && node.offsetHeight > lines * size * 1.16 + 2 && size > min; i++) { size *= 0.93; node.style.fontSize = size + "px"; }
     }
-    shrink(ttl, tS, PORT ? 3 : 2, u(34));
-    shrink(sub, sS, 2, u(22));
+    shrink(ttl, tS, PORT ? 3 : 2, u(PORT ? 48 : 34));
+    shrink(sub, sS, 2, u(PORT ? 40 : 22));
     var hh = el.offsetHeight, ww = el.offsetWidth, left, top;
-    if (PORT) { left = (W - ww) / 2; top = pos === "bottom" ? 1440 - hh : 262; }
+    if (PORT) { left = (W * 0.946 - ww) / 2; top = pos === "bottom" ? H * 0.828 - hh : H * 0.136; }
     else if (pos === "bottom") { left = (W - ww) / 2; top = H * 0.925 - hh; }
     else { left = W * 0.07; top = H * 0.075; }
     el.style.left = Math.round(left) + "px"; el.style.top = Math.round(top) + "px";
-    var hd = { wrap: wrap, el: el, rect: { x: left, y: top, w: ww, h: hh }, pos: pos };
+    if (scrim) scrim.style.height = Math.round(top + hh + u(PORT ? 70 : 50)) + "px";
+    var hd = { wrap: wrap, el: el, rect: { x: left, y: top, w: ww, h: hh }, pos: pos, scrim: scrim };
     heads.push(hd);
     var tl = V.timeline(), at = Math.max(0, num(o.at, 0.1));
     tl.fromTo(el, { opacity: 0, y: u(26) }, { opacity: 1, y: 0 }, { at: at, dur: 0.6, ease: "outCubic" });
+    if (scrim) tl.fromTo(scrim, { opacity: 0 }, { opacity: 1 }, { at: at, dur: 0.6 });
+    if (o.until != null) { tl.to(el, { opacity: 0 }, { at: Math.max(at + 0.6, +o.until), dur: 0.35 }); if (scrim) tl.to(scrim, { opacity: 0 }, { at: Math.max(at + 0.6, +o.until), dur: 0.35 }); }
     return el;
   }
   function caption(root, text, at, tl, o) {
@@ -2291,11 +2399,11 @@
     var el = doc.createElement("div");
     el.className = "iso-caption";
     el.textContent = plainText(text);
-    el.style.fontSize = u(PORT ? 34 : 30) + "px";
-    el.style.maxWidth = (PORT ? W * 0.86 : W * 0.7) + "px";
+    el.style.fontSize = u(PORT ? 46 : 30) + "px";
+    el.style.maxWidth = (PORT ? W * 0.8 : W * 0.7) + "px";
     el.style.color = pal.cardInk;
     wrap.appendChild(el);
-    var hh = el.offsetHeight, ww = el.offsetWidth, left = (W - ww) / 2, top = PORT ? 1440 - hh : H * 0.925 - hh;
+    var hh = el.offsetHeight, ww = el.offsetWidth, left = ((PORT ? W * 0.946 : W) - ww) / 2, top = PORT ? H * 0.828 - hh : H * 0.925 - hh;
     el.style.left = Math.round(left) + "px"; el.style.top = Math.round(top) + "px";
     domBoxes.push({ wrap: wrap, el: el, rect: { x: left, y: top, w: ww, h: hh }, kind: "caption", label: plainText(text) });
     tl = tl && tl.fromTo ? tl : V.timeline();
@@ -2318,7 +2426,16 @@
     V.timeline().fromTo(el, { opacity: 0, scale: 0.3 }, { opacity: 1, scale: 1 }, { at: Math.max(0, num(at, 0.3)), dur: 0.5, ease: "outBack" });
     return el;
   }
-  function breathe(w, o) { o = obj(o); if (w) w.breath = { sway: num(o.sway, 6), zoom: num(o.zoom, 0.05), t0: num(o.from, 0), t1: num(o.to, D) }; return w; }
+  // Camera drift at a constant speed from `from` to `to` (default the whole scene): yaw swings by +-sway degrees (default
+  // 1.5 degrees per second, a slow turntable) and the zoom grows by `zoom` (default 3 % per second, at most 0.35), a slow
+  // push-in. It adds to camera keyframes. sway 0 and zoom 0 switch the drift off. Constant speed is what keeps the picture
+  // alive between word cues: the kit's motion check needs some change in every 0.3 s.
+  function breathe(w, o) {
+    o = obj(o);
+    var t0 = num(o.from, 0), t1 = num(o.to, D);
+    if (w) w.breath = { sway: num(o.sway, 1.5 * Math.max(0.1, t1 - t0)), zoom: num(o.zoom, Math.min(0.35, 0.03 * Math.max(0.1, t1 - t0))), t0: t0, t1: t1 };
+    return w;
+  }
   function appear(o, at, style, dur) {
     if (Array.isArray(o)) { o.forEach(function (x) { appear(x, at, style, dur); }); return o; }
     if (!o) return o;

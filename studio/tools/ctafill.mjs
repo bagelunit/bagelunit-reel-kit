@@ -9,7 +9,6 @@
 //
 //   brandCta(brand)                    -> { keyword, text } read from brand.json, '' for anything missing or unusable
 //   applyBrandCta(reel, brand)         -> notes (plain words); sets reel.cta.keyword / reel.cta.text, moves a depth tile key along
-//   ctaScene(templateDefs, cta)        -> one scene ({template, props, narration}) for the end of a scene-style plan, or null
 //
 // kit start calls applyBrandCta(reel, brand) next to applyBrandLook. With no tested keyword the starter's sample keyword stays
 // (existing behaviour) and the note says so. Pure functions, no files touched.
@@ -51,28 +50,4 @@ export function applyBrandCta(reel, brand) {
   if (old && old !== keyword && reel.tiles && Array.isArray(reel.tiles.keys)) reel.tiles.keys = reel.tiles.keys.map((k) => (cleanKeyword(k) === old ? keyword : k));
   notes.push(`the brand's keyword ${keyword} is in reel.json cta${text ? ` with the line "${text}"` : ''}; the closing scene shows it large, and the last sentence of script.txt must say it (kit lint warns when it does not)`);
   return notes;
-}
-
-// a scene-style plan ends on one scene: the style's own title-like template with the keyword as its big word. Which template and
-// which props differ per style, so this looks for the first template of an ordered list that has a short big-text prop.
-const TEMPLATES = ['title-card', 'headline-title', 'splash-title', 'big-reveal', 'eyecatch-title', 'chapter-title', 'headline-thumb', 'dramatic-reveal', 'title-screen'];
-const BIG = ['title', 'headline', 'reveal', 'kicker', 'caption', 'text'];
-const SMALL = ['subtitle', 'kicker', 'caption', 'setup', 'tagline'];
-
-export function ctaScene(templateDefs, cta) {
-  const keyword = cleanKeyword(cta && cta.keyword);
-  if (!keyword || !Array.isArray(templateDefs)) return null;
-  const text = cleanText(cta && (cta.text || cta.sub));
-  const props = (t) => (t.propsSchema && t.propsSchema.properties) || {};
-  const isString = (t, k) => props(t)[k] && props(t)[k].type === 'string';
-  const pick = TEMPLATES.map((id) => templateDefs.find((t) => t.id === id)).find((t) => t && BIG.some((k) => isString(t, k)));
-  const tpl = pick || templateDefs.find((t) => BIG.some((k) => isString(t, k)));
-  if (!tpl) return null;
-  const big = BIG.find((k) => isString(tpl, k));
-  const small = SMALL.find((k) => k !== big && isString(tpl, k));
-  const out = { ...(tpl.exampleProps || {}), [big]: keyword };
-  if (small) out[small] = text || 'Comment below';
-  if (isString(tpl, 'keyword')) out.keyword = keyword.toLowerCase();   // the narration word the scene lands on
-  const narration = `Comment ${keyword} and I'll send it to you.`;
-  return { template: tpl.id, props: out, narration };
 }

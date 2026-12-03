@@ -225,6 +225,15 @@ def licensed_bed(bed, voice, length):
     return np.frombuffer(raw.stdout, np.float32).astype(np.float64)[:length]
 
 
+def _merged(project):
+    """the engine's cues plus the cues planned on words (kit soundplan); only the engine's when soundplan.py is not there"""
+    try:
+        from soundplan import merged_cues
+        return merged_cues(project)
+    except ImportError:
+        return read_json(project / 'build' / 'sfx.json', []) or []
+
+
 def main():
     flags = Flags()
     args = flags.positional()
@@ -240,7 +249,7 @@ def main():
     video = project / 'build' / 'video.mp4'
     length = int(RATE * max(len(voice) / RATE + 0.6, media_length(video) if video.exists() else 0))
 
-    cues = [] if flags.on('no-sfx') else (read_json(project / 'build' / 'sfx.json', []) or [])
+    cues = [] if flags.on('no-sfx') else (_merged(project))
     offset = float(flags.get('sfx-gain', reel.get('sfx_gain', 0)))
     track = np.zeros(length)
     kept = thin_out(cues)

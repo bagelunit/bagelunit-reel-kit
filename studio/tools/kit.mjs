@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // kit.mjs · the one command for making a reel. `node tools/kit.mjs` alone prints the verbs (from the COMMANDS table below).
-// What a mode's page has to publish is in tools/session.mjs and modes/MODE-RULES.md. Renders queue: one at a time per machine.
+// What a style's page has to publish is in tools/session.mjs and styles/STYLE-RULES.md. Renders queue: one at a time per machine.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -14,14 +14,17 @@ import * as ontext from './ontext.mjs';
 import * as licensed from './licensed.mjs';
 import { applyBrandCta } from './ctafill.mjs';
 import * as suggest from './suggest.mjs';
+import * as connectors from './connectors.mjs';
 import { printTip } from './tips.mjs';
 
-const MODES_DIR = path.join(SKILL, 'modes');
-const MODES = fs.readdirSync(MODES_DIR).filter((m) => fs.existsSync(path.join(MODES_DIR, m, 'starter')));
-// local addition: scene styles come from styles/STYLES.json (synced from the styles repo), not from modes/; tools/scenes.mjs
-const SCENE_STYLES = scenes.sceneStyleIds(), STYLES = [...MODES, ...SCENE_STYLES];
+import * as styleLib from './styles.mjs';
+import { animatic as animaticRun } from './animatic.mjs';
+import * as aspects from './aspects.mjs';
+
+// one list of styles: print, depth, talking (hand-written shot code) and the template styles (a scenes.json) are all styles in styles/
+const STYLES = styleLib.ids(), SCENE_STYLES = STYLES.filter((id) => styleLib.kindOf(id) === 'scenes');
 const isScene = (reel) => SCENE_STYLES.includes(reel.cfg.style);
-const styleList = () => `${MODES.join(', ')}${SCENE_STYLES.length ? `, or a scene style (${SCENE_STYLES.length}: ${SCENE_STYLES.join(', ')}; kit scene list)` : ''}`;
+const styleList = () => `${STYLES.join(', ')} (kit styles lists them with what each is for)`;
 const PY = os.platform() === 'win32' ? 'python' : 'python3';
 const NUMBER = /^-?\d+(\.\d+)?$/;
 
@@ -107,9 +110,9 @@ function applyBrandLook(reel, style, home, dir) {
   if (Object.keys(voice).length) reel.voice = voice;
   notes.push(...applyBrandCta(reel, brand));     // the brand's tested comment keyword and short line, for the closing scene and the script check
   const h = brand.host || {};
+  if ((style === 'print' || style === 'depth') && h.type === 'none' && h.enabled !== true) { reel.presenter = false; notes.push('brand.json host.type is none: the presenter is off'); }
   if (style === 'print') {
-    if (h.type === 'none' && h.enabled !== true) { reel.presenter = false; notes.push('brand.json host.type is none: the presenter is off'); }
-    else if (h.type === 'stickers' && s(h.poses_dir)) {
+    if (h.type === 'stickers' && s(h.poses_dir)) {
       const posesDir = path.isAbsolute(s(h.poses_dir)) ? s(h.poses_dir) : path.resolve(home, s(h.poses_dir).replace(/^~(?=$|[\\/])/, os.homedir()));
       const linked = linkHost(dir, posesDir, reel);
       notes.push(linked.ok ? `the brand's sticker host is linked (${linked.poses} poses); cue them in reel.json, then kit host ${dir} --check`
@@ -120,8 +123,22 @@ function applyBrandLook(reel, style, home, dir) {
 }
 
 /* ── verbs ──────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+// kit start without --style but with --topic "what the reel is about": the kit picks the style (tools/stylepick.py): the best fit for the topic, the
+// brand and the format. The choice and its reason are printed; --style always wins.
+function pickStyleFor(topic, dirHint) {
+  const brand = folders.findBrand(path.dirname(path.resolve(dirHint || '.')));
+  const args = [path.join(SKILL, 'tools', 'stylepick.py'), '--topic', topic, '--json', ...(brand ? ['--brand', brand] : [])];
+  const r = spawnSync(process.platform === 'win32' ? 'python' : 'python3', args, { encoding: 'utf8' });
+  try {
+    const j = JSON.parse(r.stdout);
+    const top = j.picks && j.picks[0];
+    if (!top) return null;
+    console.log(`style: ${top.id} (${j.confidence.split(' ')[0].toLowerCase()}): ${top.reasons[0] || top.best_for}` + (j.picks[1] && j.confidence !== 'CLEAR' ? `; runner-up ${j.picks[1].id}` : '') + `. Change it with --style <id> (kit pick shows the others).`);
+    return top.id;
+  } catch { return null; }
+}
 function start() {
-  const style = text('style') ?? 'print';
+  const style = text('style') ?? (text('topic') ? pickStyleFor(text('topic'), target) : null) ?? 'print';
   if (!STYLES.includes(style)) die(`--style takes one of: ${styleList()}`);
   if (!target) die('usage: kit start <dir> --style <style>');
   let dir = path.resolve(target);
@@ -149,7 +166,7 @@ function start() {
   }
   if (SCENE_STYLES.includes(style)) { startScene(dir, style); return; }
   // local addition: never overwrite a file already in the folder (a script written before Gate A must survive)
-  const starter = path.join(MODES_DIR, style, 'starter');
+  const starter = path.join(styleLib.dirOf(style), 'starter');
   const kept = fs.readdirSync(starter).filter(f => fs.existsSync(path.join(dir, f)));
   fs.cpSync(starter, dir, { recursive: true, force: false, errorOnExist: false });
   for (const sub of ['build', 'audio', 'stills', 'out', 'assets']) fs.mkdirSync(path.join(dir, sub), { recursive: true });
@@ -166,19 +183,19 @@ function start() {
   console.log(`next: ${next}`);
 }
 
-// local addition: a scene-style reel starts from a sample plan (the style's first three templates), never over files already there
+// a scenes-style reel starts from the style's own starter (one custom shot and a script), never over files already there
 function startScene(dir, style) {
   fs.mkdirSync(dir, { recursive: true });
   const files = scenes.starterFiles(style), kept = Object.keys(files).filter((f) => fs.existsSync(path.join(dir, f)));
-  for (const [f, body] of Object.entries(files)) if (!kept.includes(f)) fs.writeFileSync(path.join(dir, f), typeof body === 'string' ? body : JSON.stringify(body, null, 2) + '\n');
+  for (const [f, body] of Object.entries(files)) if (!kept.includes(f)) { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), typeof body === 'string' ? body : JSON.stringify(body, null, 2) + '\n'); }
   for (const sub of ['build', 'audio', 'stills', 'out', 'assets']) fs.mkdirSync(path.join(dir, sub), { recursive: true });
   const reel = applySavedLook({ ...readJSON(path.join(dir, 'reel.json'), {}), style, name: text('name') ?? path.basename(dir) }, style);
   const notes = applyBrandLook(reel, style, brandFolderOf(dir), dir);
   fs.writeFileSync(path.join(dir, 'reel.json'), JSON.stringify(reel, null, 2));
   for (const n of notes) console.log(`brand: ${n}`);
-  console.log(`new ${style} reel (scene style): ${dir}`);
+  console.log(`new ${style} reel: ${dir}`);
   if (kept.length) console.log(`kept what was already there (not replaced by the sample): ${kept.join(', ')}`);
-  console.log(`next: ${kept.includes('script.txt') ? 'check' : 'write'} script.txt, plan scenes.json (templates: kit scene list ${style}), then  ${PY} ${path.join(SKILL, 'tools', 'voice.py')} ${dir}  and  kit scene ${dir} plan`);
+  console.log(`next: ${kept.includes('script.txt') ? 'check' : 'write'} script.txt, write one custom shot per idea in scenes/ and list them in scenes.json (read styles/${style}/docs.md and SKILL.md first), then  ${PY} ${path.join(SKILL, 'tools', 'voice.py')} ${dir}  and  kit scene ${dir} plan`);
 }
 // scene-style work stops with the plain-words reason instead of a stack trace
 const sceneStep = async (job) => { try { return await job(); } catch (err) { die(err.message); } };
@@ -264,11 +281,14 @@ function sound() { runPython('sound.py', [reelAt(target).dir, ...rest], true); }
 
 function exportReel() {
   const reel = reelAt(target);
+  // --placement 4:5|1:1|all: after the 9:16 export, cut those feed placements from it (tools/placements.py, studio/aspects.json)
+  let feed = null;
+  if ('placement' in flags) { try { feed = aspects.parseArg(flags.placement, reel.cfg); } catch (e) { die(e.message); } }
   const picture = ['build/video.mp4', 'build/draft.mp4'].map((f) => path.join(reel.dir, f)).find((f) => fs.existsSync(f));
   if (!picture) die('nothing rendered yet: run  kit render <dir> --final');
   const mix = path.join(reel.dir, 'build', 'mix.wav');
   // a mix older than the voice take, the word timings or the sound cues is stale (a new take changes the length): mix again, never reuse it
-  const newer = fs.existsSync(mix) ? ['audio/vo.mp3', 'build/words.json', 'build/sfx.json'].find((f) => { const p = path.join(reel.dir, f); return fs.existsSync(p) && fs.statSync(p).mtimeMs > fs.statSync(mix).mtimeMs + 1000; }) : null;
+  const newer = fs.existsSync(mix) ? ['audio/vo.mp3', 'build/words.json', 'build/sfx.json', 'build/sfx.plan.json'].find((f) => { const p = path.join(reel.dir, f); return fs.existsSync(p) && fs.statSync(p).mtimeMs > fs.statSync(mix).mtimeMs + 1000; }) : null;
   if (newer) console.log(`build/mix.wav is older than ${newer}: mixing the sound again (a new voice take changes the length)`);
   if (flags.remix || !fs.existsSync(mix) || newer) sound();
   const out = path.join(reel.dir, 'out', `${reel.name}.mp4`);
@@ -280,6 +300,8 @@ function exportReel() {
   ffmpeg(['-i', picture, '-i', mix, ...(grade ? ['-filter_complex', grade.filter, '-map', '[v]'] : ['-map', '0:v']), '-map', '1:a', '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-maxrate', '12M', '-bufsize', '24M',
     '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-r', '30', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest', '-movflags', '+faststart', out]);
   console.log('export:', path.relative(process.cwd(), out));
+  if (feed) runPython('placements.py', [reel.dir, 'crop', '--placement', feed.join(','), '--video', out, ...(flags.force ? ['--force'] : [])]);
+  else if (aspects.isMulti(reel.cfg)) console.log(`placements: this reel is also delivered as ${aspects.placementsOf(reel.cfg).slice(1).join(', ')}: cut them with  kit export ${target} --placement all`);
 }
 
 // local addition: link the brand's sticker host into a reel, list every pose in reel.json, and report poses a reel needs
@@ -445,11 +467,26 @@ async function live() {
   console.log(`live: ${url}/index.html?play     one frame: ${url}/index.html?t=3.5     (Ctrl+C to stop)`);
 }
 
-// local addition: kit scene list [<style>] · kit scene <dir> plan|check|stand-in (tools/scenes.mjs)
+// kit styles [<style>]: every bagelunit style in one list (print, depth, talking and the template styles are all styles)
+async function stylesVerb() {
+  if (target) {
+    const st = styleLib.info(target);
+    if (!st) die(`no style "${target}". The kit has: ${styleList()}`);
+    const ex = fs.existsSync(path.join(styleLib.dirOf(st.id), 'examples')) ? `, styles/${st.id}/examples/ (worked shots to learn techniques from)` : '';
+    const guide = (st.kind === 'scenes' ? `styles/${st.id}/SKILL.md (art direction), styles/${st.id}/docs.md (the drawing API), styles/${st.id}/starter/ (a working first shot)` : `styles/${st.id}/GUIDE.md (the manual), styles/${st.id}/starter/`) + ex;
+    console.log(`${st.id} · ${st.name}\n${st.description}\nread: ${guide}\nstart: kit start reels/<slug> --style ${st.id}`);
+    return;
+  }
+  console.log(`bagelunit styles (${STYLES.length}), each written as custom shot code:`);
+  for (const st of styleLib.all()) console.log(`  ${st.id.padEnd(17)} ${st.name}: ${String(st.description).split('. ')[0].slice(0, 120)}`);
+  console.log('\nstart one:  kit start reels/<slug> --style <id>      details:  kit styles <id>');
+}
+
+// kit scene list [<style>] · kit scene <dir> plan|check|stand-in (tools/scenes.mjs)
 async function scene() {
   if (target === 'list') return sceneStep(() => scenes.listStyles(loose[0]));
   const reel = reelAt(target), action = loose[0] ?? 'plan';
-  if (!isScene(reel)) die(`${reel.name} is a ${reel.cfg.style} reel; kit scene works on scene-style reels (see kit scene list)`);
+  if (!isScene(reel)) die(`${reel.name} is a ${reel.cfg.style} reel; kit scene works on template-style reels (see kit styles)`);
   if (action === 'plan') return sceneStep(() => scenes.printPlan(reel));
   if (action === 'check') return exclusive(() => sceneStep(() => scenes.checkScenes(reel, { only: text('only'), times: text('times')?.split(',') ?? null })));
   if (action === 'stand-in') return sceneStep(() => scenes.standIn(reel, { pace: num('pace', 0.38), force: Boolean(flags.force) }));
@@ -457,36 +494,63 @@ async function scene() {
 }
 
 // the brand's licensed assets (any source): kit licensed add|list|check|remove (tools/licensed.mjs)
+async function connectorsVerb() { process.exitCode = await connectors.cli(argv.slice(1).filter((a) => a !== '--anywhere'), { resolveReel: (a) => reelAt(a).dir }); }
 async function suggestVerb() { process.exitCode = await suggest.cli(argv.slice(1)); }
 async function licensedVerb() { process.exitCode = await licensed.cli(target, loose, flags); }
 
 const COMMANDS = {
-  start: [start, '<dir> --style print|depth|talking|<scene style> [--name n]', 'a new reel from that mode\'s starter (a scene style: a sample scenes.json; kit scene list)'],
+  styles: [stylesVerb, '[<style>]', 'every bagelunit style, with what it is for; with a style name, its details (template styles: their templates)'],
+  start: [start, '<dir> --style <style> [--name n]', 'a new reel from that style\'s starter (a template style: a sample scenes.json; kit styles lists them all)'],
   frames: [frames, '<dir> 1.2 3.4 … [--scale 0.5] [--only <shot>] [--out <folder>] [--page other.html]',
     'stills → <dir>/stills[/<folder>]/ + sheet.jpg (--only presenter: the print presenter sheet)'],
   render: [render, '<dir> [--final] [--from s --to s] [--fps 30] [--blur 2] [--out file]  |  scene style: <dir> [--scene n] [--force]', 'half-size draft → build/draft.mp4 · --final (1080x1920) → build/video.mp4 · a scene style renders each changed scene, joins them and writes both'],
   pace: [() => runPython('pace.py', [reelAt(target).dir, ...rest]), '<dir>', 'does it keep moving? a score and the still stretches'],
+  verify: [() => runPython('verify.py', [reelAt(target).dir, ...rest.filter((a) => a !== '--anywhere')]), '<dir> [--final | --draft | <video.mp4>] [--json] [--no-write] [--verbose]', 'one table, one verdict for a built reel: render freshness, plan check, pace, effort, lint, scene check, trace, picture checks (+ spec, loudness, sync on a final); writes build/verify.json, never build/qa.json'],
+  soundplan: [() => runPython('soundplan.py', [reelAt(target).dir, ...rest.filter((a) => a !== '--anywhere')]), '<dir> [--json] [--no-write]', 'the sound plan: turns the visual plan\'s sound lines ("pop @ten", "whoosh @cut") into cues on those words, checks them, writes build/sfx.plan.json that the mixers add to the engine\'s cues'],
+  trace: [() => runPython('tracecheck.py', [reelAt(target).dir, ...rest.filter((a) => a !== '--anywhere')]), '<dir> [video.mp4] [--json] [--no-write]', 'plan vs render: after a build, does the picture change on every beat word, at every cut and in the hook, is any shot still, is the action in its zone, and does it beat what random moments would score; writes build/trace.json, exit 1 on FAIL'],
+  plan: [() => runPython('plan.py', [reelAt(target).dir, ...rest]), '<dir> init [--force] [--refresh-times] | <dir> check [--json] | <dir> scaffold | <dir> brief [--shots 01-hook,02-x] [--solo] [--out file]', 'the visual plan (Gate B): init drafts visual-plan.json from the script, the words and script-plan.json (structure only); check runs every rule and writes build/plan-check.json; scaffold writes code stubs for the style, never over a file; brief writes a builder brief per shot (or --solo for all)'],
+  animatic: [async () => { try { await animaticRun(reelAt(target), flags); } catch (e) { die(e.message); } }, '<dir> [--scale 0.5] [--out build/animatic.mp4] [--no-audio] [--fps 30]', 'the visual plan as a wireframe video with the voice, for Gate B: build/animatic.mp4, build/animatic-sheet.jpg and build/animatic.json; only for a plan that passed kit plan check'],
+  direct: [() => runPython('direction.py', [reelAt(target).dir, ...rest]), '<dir> [--check] [--json]', 'voice direction: lists every marker in the script (*stress*, {pause 0.3}, {slow}..{/slow}, {say "BAY-gul"}Bagel{/say}), flags problems and prints the text each voice provider gets'],
+  hook: [() => runPython('hook.py', target && !target.startsWith('--') ? [folders.resolveReelArg(target), ...rest] : argv.slice(1)), '<hooks.txt | reel folder> [--topic "words"] [--pace 3] [--facts file] [--out file] [--json]  |  --hook "line" ...', 'take a batch of hooks apart and rank them: the ladder (steps, problem, outcome, time frame), the 5 s window, tension, the viewer, weak openers, claims not in the facts; says the next rung to add'],
   script: [() => runPython('scriptlint.py', [reelAt(target).dir, ...rest]), '<dir> [--seconds 45]', 'does the script make sense heard once? count vs items, loops, long sentences, jargon, spoken menu paths, seconds; writes build/script-lint.md'],
-  score: [() => runPython('score.py', [scoreArg(), ...rest]), '<script.md or reel folder> [--seconds 45] [--facts file] [--json]', 'Gate A on a draft, no Claude Code: lint, human floor (default 70), fact structure, retention score out of 100 (bar 90: hook 25, open loop and payoff 20, pace 15, payoff 15, one viewer 10, clear aloud 10, call to action 5). Exit 1 on fail'],
+  score: [() => runPython('score.py', [scoreArg(), ...rest]), '<script.md or reel folder> [--seconds 45] [--facts file] [--plan file] [--brief file] [--coldread file] [--judgment file] [--no-write] [--json]', 'Gate A on a draft, no Claude Code: lint, human floor (default 70), fact structure, retention score out of 100 (bar 90: hook 25, open loop and payoff 20, pace 15, payoff 15, one viewer 10, clear aloud 10, call to action 5). Exit 1 on fail'],
   effort: [() => runPython('effort.py', [reelAt(target).dir]), '<dir>', 'built for THIS script, or from ready-made pieces?'],
   lint: [() => runPython('lint.py', [reelAt(target).dir, ...rest]), '<dir> [video.mp4]', 'shot grammar: lengths, adjacent layouts, cuts on words, rhythm, first-frame motion'],
-  qa: [() => runPython('qa.py', [reelAt(target).dir, ...rest]), '<dir> [video.mp4]', 'final file checks: spec, loudness, black/frozen frames, text safe zone, A/V sync; writes build/qa.json'],
+  qa: [() => runPython('qa.py', [reelAt(target).dir, ...rest]), '<dir> [video.mp4] [--placement 4:5|1:1]', 'final file checks: spec, loudness, black/frozen frames, text safe zone, A/V sync; writes build/qa.json (a placement file: build/qa-4x5.json or qa-1x1.json)'],
+  sources: [() => runPython('sources.py', target === 'schema' ? ['schema'] : [reelAt(target).dir, ...rest]), '<dir> [check] [--stale-days 3] [--today yyyy-mm-dd] [--json]  |  <dir> init|pack|promote|render  |  schema', 'research evidence: check reels/<slug>/sources.json and map every number, price, date, name and superlative in script.txt to a verified entry or a cleared facts row; pack writes evidence-pack.md for /script-plan; promote proposes facts.md rows (never edits it)'],
   facts: [() => runPython('facts.py', [reelAt(target).dir, ...rest]), '<dir> [check] [--scope script|final]  |  <dir> record --scope script|final --result PASS|FAIL', 'fact check: mechanical check of the reel against brand/facts.md (writes build/factcheck.md), then record the fresh re-read verdict (/reel-factcheck)'],
-  gate: [() => runPython('gate.py', [reelAt(target).dir, ...rest]), '<dir> record|check|hash [--gate A|B|C] [--note "text"] [--skip-facts|--skip-script-review|--skip-review|--skip-qa|--skip-order "reason"]', 'record an approval in order A, B, C (gate C needs kit qa PASS and a review of this exact file, and hashes the final mp4), check it is unchanged, or print the final\'s fingerprint for the review line'],
+  present: [() => runPython('present.py', [reelAt(target).dir, ...rest.filter((a) => a !== '--anywhere')]), '<dir> [--json] [--no-write]', 'the one final card the owner reads before Gate C: video, gates (by hand or autopilot, overrides with reasons), scores, verify, visual review, trace, sound cues, spend, files, format and style with why, and the honest still-under-the-bar list; writes PRESENT.md; never records a gate'],
+  named: [() => runPython('named.py', [reelAt(target).dir, ...rest]), '<dir> [--json] [--no-write]', 'the real names the reel mentions (a tool, a brand, a place, a book, a person), which are cleared in brand/facts.md, and a proposed facts row for each that is not; names show as plain text, never a logo'],
+  gaps: [() => runPython('gaps.py', target && target.startsWith('--') ? [target, ...rest] : rest), '[--brand <folder>] [--json] [--write] [--min-reels 2]', 'the ranked queue of what to build or fix next: capability-map GAP and PART rows, the brand\'s learnings, and checks that fail in 2 or more reels; --write puts it in brand/gaps.md (studio/GAPS.md outside a brand folder)'],
+  gate: [() => runPython('gate.py', [reelAt(target).dir, ...rest]), '<dir> record|check|hash|auto [--gate A|B|C] [--note "text"] [--skip-facts|--skip-script-review|--skip-review|--skip-qa|--skip-order "reason"]', 'record an approval in order A, B, C (gate C needs kit qa PASS and a review of this exact file, and hashes the final mp4), check it is unchanged, or print the final\'s fingerprint for the review line'],
   budget: [() => runPython('budget.py', target ? [path.join(reelAt(target).dir, 'script.txt'), ...rest] : rest), '<dir> [--takes 2]  |  --left [--json]', 'will the script fit in the ElevenLabs credits left? (before Gate A; --left: just the account)'],
   measure: [() => runPython('measure.py', [reelAt(target).dir, ...rest]), '<dir> [video]', 'facts only: cuts, words, loudness, silence, still stretches; contact sheets in build/measure'],
   calibrate: [() => runPython('calibrate.py', [target, ...rest]), '<insights.csv> [--project-root <reels>]', 'fit the estimator on this brand\'s own Instagram Insights (needs 8+ measured reels)'],
   predict: [() => runPython('predict.py', [reelAt(target).dir, ...rest]), '<dir>', 'measured facts, plus a watch-time and skip-rate estimate once calibrated'],
   sound: [sound, '<dir>', 'voice + effects (+ music) → build/mix.wav'],
-  export: [exportReel, '<dir> [--remix]', 'picture + sound → out/<name>.mp4, ready for Instagram'],
+  export: [exportReel, '<dir> [--remix] [--placement 4:5|1:1|all [--force]]', 'picture + sound → out/<name>.mp4, ready for Instagram; --placement also cuts the feed placements from it into out/placements/ (refused while a text would be cut)'],
   live: [live, '<dir> [--port n]', 'serve the reel and print a link to watch it play'],
   cover: [cover, '<dir> [--page cover.html] [--at <seconds>] [--image <file> [--fit cover|contain]]', 'the reel cover (--image: a picture you made, inside the brand folder, as the base): out/cover.jpg (1080x1920 JPEG to Meta\'s cover rules) and build/cover-crops.jpg showing what the grid and a feed post crop'],
   organize: [organize, '[--layout dated|flat] [--apply]', 'file the brand\'s reel folders by post date (reels/2026/11 November/November 12/<slug>) or back to reels/<slug>; shows the moves first, --apply does them. Nothing else changes: plans, logs and numbers use the slug'],
   tidy: [tidy, '<reel>|--all [--audio] [--force] [--apply]', 'free disk space in finished (posted) reels: removes build/, stills/ and unapproved files in out/; keeps the script, approvals, caption, reel.json and the approved video and cover. --audio also removes the voice take (re-voicing costs credits). Shows the list first'],
   scene: [scene, 'list [<style>]  |  <dir> plan|check|stand-in [--only n] [--times 20%,end] [--pace 0.38] [--force]',
-    'scene styles: list them and their templates; the plan with each scene\'s time from build/words.json; check every scene (errors, safe area, seeking) with stills in build/scenes/check/; a stand-in voice (a tone, fake word times, no key) for previews'],
+    'template styles: list them and their templates; the plan with each scene\'s time from build/words.json; check every scene (errors, safe area, seeking) with stills in build/scenes/check/; a stand-in voice (a tone, fake word times, no key) for previews'],
   licensed: [licensedVerb, 'add <file> --type music|sfx|stock-video|motion-graphic|lut|generated-image|generated-video --title "..." [--artist --url --channels a,b --credit --id --notes --licence --move]  (generated: --tool "..." [--prompt ".." --onscreen-label ".." --no-label "reason"])  |  list [--type T]  |  check [<reel>]  |  remove <id> [--keep-file]',
     'the brand\'s recorded assets (licensed or AI-generated, from any source): record a file with its hash, credit and, for generated media, the tool and the on-screen label; list them, check that every asset a reel uses exists, is unchanged and (generated) shows its label (Gate C refuses a reel that fails), remove one. Your own renders need no record: a scene\'s {"file": ...}'],
+  learn: [() => runPython('learn.py', rest.filter((a) => a !== '--anywhere')), '[--brand <folder>] [--json] [--no-write]', 'the feedback loop: joins what each posted reel was made with (hook, style, pace, plan, sound, score) to its numbers in brand/insights.csv and writes brand/learnings.md for the hook, script and plan stages; says too few to conclude under 8 reels'],
+  format: [() => runPython('formatpick.py', target && !target.startsWith('--') ? [target, ...rest.filter((a) => a !== '--anywhere')] : (target ? [target, ...rest] : rest)), '<dir> | --topic "the brief" [--format paid-ad] [--length 30] [--json]', 'what the reel is FOR (organic explainer, paid ad, UGC-style, product promo, motion design, static post): picks the format from the brief, prints the section timeline for the length, the rules, the compliance notes and what builds it in code, Blender or from outside; for a reel writes format-brief.md'],
+  pick: [() => runPython('stylepick.py', target ? [target, ...rest.filter((a) => a !== '--anywhere')] : rest), '<dir | script.txt> | --topic "what it is about" [--json] [--top 3]', 'which style fits this reel: reads the topic, the script shape, the brand and the format (no face, constant motion) and its own numbers, prints the best three with reasons, why the others are out, and how sure it is'],
+  fix: [() => runPython('fixloop.py', [reelAt(target).dir, ...rest.filter((a) => a !== '--anywhere')]), '<dir> status [--max 6] [--json] | restore-best | build [--max 6] [--json] | build restore-best | final | candidates init [N] | status | pick', 'the self-fixing loop. Script stage (status): scores the script, writes build/fix-brief.md, snapshots every round, tracks the best version, next step lint, cold read, blind judge or rewrite. Build stage (build): runs verify --draft and reads the visual review, writes build/fix-brief-build.md, snapshots the shot files, tracks the best round, next step render, verify, look, review, record or edit; final: the mechanical checks of the finished video checks and the fresh review as one work order (build/fix-brief-final.md); all end PASS, NEXT or CONVERGED (restore the best and go on); never hands the problem back to the owner'],
+  radar: [() => runPython('radar.py', argv.slice(1).filter((a) => a !== '--anywhere')), 'scan [--posts 25] [--winner 2] [--breakout 5] [--min-posts 8] [--json]  |  brief --format <id>  |  formats', 'the content format radar: scores each reel of the tracked accounts against its own account\'s median (2x a winner, 5x a breakout), sorts the winners by format, lists the formats that win while few accounts use them, and turns one into a brief for the hook and script stages; reads brand/research only, never calls anything, never posts'],
+  blender: [() => runPython('blender.py', target === 'recipes' ? ['recipes', ...rest] : [reelAt(target).dir, ...rest.filter((a) => a !== '--anywhere')]), '<dir> plan|clay|still|test|render|check [--shot <id>] [--recipe <id>] [--fps 30] [--size WxH] [--frame N] [--cut wide] [--clip webm|mov|none] [--no-measure] [--force] [--json]  |  recipes [--json]', 'a Blender shot for a visual-plan shot with tool blender, staged and proven by numbers: plan maps each beat word to a frame (cues.json) and measures one test frame; clay, still and test write 00-clay, 01-still, 02-test; render writes the RGBA frames and the clip, then check (frame count, none missing, empty, black or too dark, alpha band, safe area, edges, every beat within 1 frame); local Blender only, refuses politely without it'],
+  'blender-fit': [() => runPython('blenderfit.py', [reelAt(target).dir, ...rest.filter((a) => a !== '--anywhere')]), '<dir> [--apply] [--json]', 'which shots earn Blender: rates every visual-plan shot BLENDER, CODE or EITHER with reasons, warns when Blender does what code does better or code fakes a plainly 3D hero, suggests a recipe and a subject; --apply sets the high-confidence shots (backup visual-plan.json.bak), never an author-set shot, nothing without Blender; writes build/blender-fit.json'],
+  canva: [() => runPython('canva.py', [target, ...rest.filter((a) => a !== '--anywhere')].map((a, i) => (i === 1 && !a.startsWith('--') ? reelAt(a).dir : a)).filter((a) => a !== undefined)), 'brief|import|status <reel> [--kind cover|slide|ad-4x5|ad-1x1] [--text "a|b"] [--file <png>] [--design-id D...] [--no-cover]', 'the kit side of the Canva connector: brief writes the exact Canva format, size, safe area, brand and words; import validates the exported file (size, not blank, under 8 MB), copies it into build/canva/, records its provenance and for a cover runs kit cover --image; status lists what is on record. Claude makes and exports the design itself with the /canva-design skill'],
+  variants: [() => runPython('variants.py', target && !target.startsWith('--') ? [folders.resolveReelArg(target), ...rest] : argv.slice(1)), '<reel> --hooks <file> [--opening 1] [--from-script-first-line] [--seconds 30] [--json]', 'the hook multiplier: 2 to 5 openings over one ad body, each a sibling reel (<slug>-a, -b, -c) with only the opening sentence(s) changed, ranked in <reel>/variants.md (hook score, ladder rungs, window words, lint, near duplicates, a body that no longer follows its hook) with the next commands; never voices or renders, never overwrites'],
+  resize: [() => runPython('resize.py', target && !target.startsWith('--') ? [folders.resolveReelArg(target), ...rest] : argv.slice(1)), '<reel> --aspect 4:5|1:1|9:16 [--json] [--declare] [--render [--force]]', 'the ad resizer: a 4:5 or 1:1 placement is the middle of the 9:16 picture (text inside y 345..1575 or 500..1400); says which shots and texts fit the crop or would be cut, with the band to build each hero in; writes resize-report.md; --declare adds the placement to reel.json so every check holds the shots to it; --render cuts it from the final (kit export --placement does the same)'],
+  localize: [() => runPython('localize.py', argv.slice(1)), 'prepare <reel> --to es[,de,...]  |  check <reel-or-variant> --from <slug> [--lang es] [--json]', 'the ad localizer: prepare makes <slug>-<lang> with reel.json language, the plans and a translation-brief.md (numbered sentences, protected items, beat and cue words, length budget, glyphs, voice note); check compares the translation (sentences, numbers, protected items, cues, length, glyphs, leftover source-language sentences, em dashes), PASS, WARN or FAIL; it never translates'],
+  look: [() => runPython('look.py', [reelAt(target).dir, ...rest.filter((a) => a !== '--anywhere')]), '<dir> prepare [--video f] [--per-sheet 6] | record --findings <file.json> | status [--video f] [--json]', 'the visual critic: prepare = contact sheets of every cut, beat and quarter point plus a checklist brief for a FRESH image-reading agent and the objective checks (text contrast, crowding, margins, pops, stutter); record = validate and store that agent\'s findings (build/look.json, tied to the video sha256); status = what is open and the first thing to fix; kit verify gets a look row'],
+  connectors: [connectorsVerb, '[<dir>] [--json]', 'which outside tool does which job at each stage (or the kit\'s own code), and for a reel: its planned non-code shots against what is connected and its spend against the ceiling; exit 1 on a problem'],
+  spend: [() => runPython('spend.py', [reelAt(target).dir, ...rest.filter((a) => a !== '--anywhere')]), '<dir> list | check --tool T --credits N | add --tool T --credits N --what "..." [--quote]', 'the reel\'s money ledger for paid connector jobs: record a quote or a real cost, and check a job against the brand\'s per-reel ceiling (GO or ASK); never buys anything'],
   suggest: [suggestVerb, '[<tool id>] [--have a,b | --none | --other "text"] [--dismiss <id>] [--undismiss <id>] [--json]', 'optional outside tools (none are required): the catalog with what each adds, what you have, how to connect one; saves your answers in brand/brand.json; nothing is sent anywhere'],
   host: [host, '<dir> [--dir <poses folder>] [--check]', 'sticker host: link the brand\'s pose set into the reel, list every pose in reel.json, and name any pose the cues need that the set lacks'],
 };

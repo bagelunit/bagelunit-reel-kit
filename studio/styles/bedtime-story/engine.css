@@ -11,7 +11,9 @@ html, body { background: #F4EAD5; }
 .sb-grain { opacity: 1; }
 .sb-layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .sb-painting { position: absolute; overflow: hidden; }
-.sb-pt-inner, .sb-pt-far, .sb-amb { position: absolute; left: 0; top: 0; }
+.sb-pt-inner, .sb-pt-far, .sb-amb, .sb-pt-cam { position: absolute; left: 0; top: 0; }
+.sb-pagecam { position: absolute; left: 0; top: 0; }
+.sb-pagecam, .sb-pt-cam, .sb-mid, .sb-cast, .sb-front, .sb-fx { transform-origin: 0 0; }
 .sb-pt-layer, .sb-edge { position: absolute; left: 0; top: 0; }
 .sb-sprite { position: absolute; left: 0; top: 0; transform-origin: 50% 50%; }
 .sb-amb-svg { position: absolute; left: 0; top: 0; overflow: visible; }

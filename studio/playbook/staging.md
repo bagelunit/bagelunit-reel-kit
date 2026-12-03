@@ -1,6 +1,6 @@
 # Staging: one hero at a time, a set that keeps filling
 
-The rules below apply to every mode; `modes/<mode>/GUIDE.md` adds that mode's own numbers on top.
+The rules below apply to every mode; `styles/<style>/GUIDE.md` adds that mode's own numbers on top.
 
 ## Building a shot
 

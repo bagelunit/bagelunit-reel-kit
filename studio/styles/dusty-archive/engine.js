@@ -218,17 +218,21 @@
   // ------------------------- layout areas -------------------------
   function safe() {
     var x0, y0, x1, y1;
-    if (TALL) { x0 = W * 0.0556; x1 = W * 0.9444; y0 = H * 0.13; y1 = H * 0.755; }
+    // tall: the kit's safe zone is x 60..960, y 250..1620 on 1080x1920 (the right ~120 px and the bottom ~300 px sit
+    // under the platform buttons and caption); keep a little air above the bottom edge
+    if (TALL) { x0 = W * 0.0556; x1 = W * 0.8889; y0 = H * 0.13; y1 = H * 0.82; }
     else if (SQUARE) { x0 = W * 0.07; x1 = W * 0.93; y0 = H * 0.07; y1 = H * 0.93; }
     else { x0 = W * 0.07; x1 = W * 0.93; y0 = H * 0.07; y1 = H * 0.93; }
     return { x0: x0, y0: y0, x1: x1, y1: y1, w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
   }
   // Screen rect where the camera puts the thing it looks at (above the lower-third band when there is one).
+  // default widths of the big materials: on a tall frame never wider than the safe area
+  function tallW(v) { return TALL ? Math.min(v, safe().w * 0.98) : v; }
   function contentRect(o) {
     o = o || {};
     var s = safe(), x0 = s.x0 + u(10), x1 = s.x1 - u(10), y0 = s.y0 + u(10), y1 = s.y1 - u(10);
     if (o.lower) y1 -= TALL ? u(230) : SQUARE ? u(170) : u(150);
-    if (o.top) y0 += TALL ? u(70) : u(56);
+    if (o.top) y0 += TALL ? u(130) : u(56); // room for a date stamp at tl / tr
     return { x0: x0, y0: y0, x1: x1, y1: y1, w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
   }
 
@@ -905,7 +909,7 @@
     o = o || {};
     var b = boxOf(itemOrRect);
     if (!b) return null;
-    var T = o.target || contentRect({ lower: o.lower });
+    var T = o.target || contentRect({ lower: o.lower, top: o.top });
     var straight = o.straighten !== false && Math.abs(b.rot) < 12;
     var rot = straight ? b.rot : 0, bw = b.w, bh = b.h;
     if (!straight) { var a = b.rot * PI / 180; bw = Math.abs(b.w * Math.cos(a)) + Math.abs(b.h * Math.sin(a)); bh = Math.abs(b.w * Math.sin(a)) + Math.abs(b.h * Math.cos(a)); }
@@ -979,8 +983,11 @@
     var s = ensure();
     o = o || {};
     var w = Math.max(4, num(o.w, W * 0.3)), h = Math.max(4, num(o.h, w * 0.75));
-    var x = o.cx != null ? num(o.cx, 0) - w / 2 : num(o.x, (s.worldW - w) / 2);
-    var y = o.cy != null ? num(o.cy, 0) - h / 2 : num(o.y, (s.worldH - h) / 2);
+    // no position given: centre it on the safe area (on a tall frame that is left of the frame centre, clear of the
+    // platform buttons) for the default world, on the world centre for a bigger world
+    var dflt = s.worldW === W && s.worldH === H ? safe() : { cx: s.worldW / 2, cy: s.worldH / 2 };
+    var x = o.cx != null ? num(o.cx, 0) - w / 2 : num(o.x, dflt.cx - w / 2);
+    var y = o.cy != null ? num(o.cy, 0) - h / 2 : num(o.y, dflt.cy - h / 2);
     var rot = num(o.rot, 0);
     var layer = o.layer && o.layer.nodeType ? o.layer : s.layers[o.layer || "mid"] || s.layers.mid;
     var holder = div("ad-item" + (o.cls ? " " + o.cls : ""), layer);
@@ -1869,7 +1876,8 @@
   };
   function aspectFor(subject, fmtHint) {
     if (subject === "portrait" || subject === "portrait-woman") return 0.8;
-    if (fmtHint === "tall") return 0.8;
+    // a tall print of a ship or a bridge is mostly empty sky: wide subjects stay a little landscape on a tall frame
+    if (fmtHint === "tall") return /^(ship|train|aircraft|bridge|factory|city)$/.test(subject) ? 1.1 : 0.8;
     if (fmtHint === "square") return 1.25;
     return 1.5;
   }
@@ -2040,7 +2048,7 @@
     var s = ensure();
     var subject = subjectId(o.subject) || "portrait", tone = toneId(o.tone) || "sepia";
     var aspect = num(o.aspect, defaultAspect(subject));
-    var w = Math.max(u(60), num(o.w, TALL ? W * 0.8 : W * 0.5));
+    var w = Math.max(u(60), num(o.w, tallW(TALL ? W * 0.8 : W * 0.5)));
     var border = str(o.border) || BORDER_FOR[tone] || "cream";
     var bpx = border === "none" ? 0 : border === "mount" ? w * 0.08 : border === "deckle" ? w * 0.05 : w * 0.045;
     var cap = ascii(o.caption);
@@ -2128,7 +2136,7 @@
   }
   function documentItem(o) {
     o = obj(o);
-    var w = num(o.w, TALL ? W * 0.84 : SQUARE ? W * 0.62 : W * 0.44), h = num(o.h, w * 1.3);
+    var w = num(o.w, tallW(TALL ? W * 0.84 : SQUARE ? W * 0.62 : W * 0.44)), h = num(o.h, w * 1.3);
     var seed = num(o.seed, nextSeed()), R = rng(seed);
     var it = makeItem({ x: o.x, y: o.y, cx: o.cx, cy: o.cy, w: w, h: h, rot: num(o.rot, 0), kind: "document", label: str(o.title) || "document", layer: o.layer });
     var pc = paperCanvas(w, h, { kind: o.paper || "memo", seed: seed, res: num(o.res, 1.7), age: num(o.age, 1) });
@@ -2220,25 +2228,44 @@
       return { x: lp[0], y: lp[1], line: idx, ly: ln.cy };
     };
     // redaction bars over phrases of the body
+    // Character ranges of a phrase in the body, split per line when it wraps (the body is matched as one run of
+    // text, so a phrase that breaks across lines is found whole and nothing else on the page is touched).
+    function phraseRanges(ph) {
+      ph = ascii(ph).toLowerCase().replace(/\s+/g, " ").trim();
+      var out = [];
+      if (!ph) return out;
+      var joined = "", offs = [];
+      api.bodyLines.forEach(function (ln, i) { if (i) joined += " "; offs.push(joined.length); joined += ln.text.toLowerCase(); });
+      var from = 0, idx;
+      while ((idx = joined.indexOf(ph, from)) >= 0) {
+        var end = idx + ph.length, hit = [];
+        api.bodyLines.forEach(function (ln, i) {
+          var a0 = Math.max(idx, offs[i]), a1 = Math.min(end, offs[i] + ln.text.length);
+          if (a1 <= a0) return;
+          var c0 = a0 - offs[i], c1 = a1 - offs[i];
+          while (c0 < c1 && ln.text[c0] === " ") c0++;
+          while (c1 > c0 && ln.text[c1 - 1] === " ") c1--;
+          if (c1 > c0) hit.push({ line: ln, c0: c0, c1: c1 });
+        });
+        if (hit.length) out.push(hit);
+        from = end;
+      }
+      return out;
+    }
     var bars = [];
     arr(o.redact).forEach(function (ph, pi) {
-      ph = ascii(ph).toLowerCase();
-      if (!ph) return;
-      var found = false;
-      api.bodyLines.forEach(function (ln) {
-        var lt = ln.text.toLowerCase(), from = 0, idx;
-        while ((idx = lt.indexOf(ph, from)) >= 0) {
-          bars.push({ line: ln, c0: idx, c1: idx + ph.length, pi: pi });
-          from = idx + ph.length; found = true;
-        }
-      });
-      if (!found) {
-        // phrase broken across lines: black out each of its words
-        ph.split(/\s+/).forEach(function (wd) {
-          api.bodyLines.forEach(function (ln) { var j = ln.text.toLowerCase().indexOf(wd); if (j >= 0 && wd.length > 2) bars.push({ line: ln, c0: j, c1: j + wd.length, pi: pi }); });
-        });
-      }
+      phraseRanges(ph).forEach(function (hit) { hit.forEach(function (h) { bars.push({ line: h.line, c0: h.c0, c1: h.c1, pi: pi }); }); });
     });
+    // Local rects (item px) of every place a phrase is typed in the body: [{ x, y, w, h, line }] per line piece,
+    // the first match only unless { all: true }. Feed them to S.underline / S.inkCircle or the camera.
+    api.find = function (ph, fo) {
+      var res = [];
+      phraseRanges(ph).forEach(function (hit, k) {
+        if (k && !(fo && fo.all)) return;
+        hit.forEach(function (h) { res.push({ x: h.line.x + h.c0 * adv, y: h.line.y - size * 0.95, w: (h.c1 - h.c0) * adv, h: size * 1.25, line: h.line, start: h.line.start + h.line.dur * h.c0 / Math.max(1, h.line.text.length) }); });
+      });
+      return res;
+    };
     bars.forEach(function (bar, bi) {
       var ln = bar.line, bx = ln.x + bar.c0 * adv - adv * 0.25, bw = (bar.c1 - bar.c0) * adv + adv * 0.5, by = ln.y - size * 0.92, bh = size * 1.18;
       var bc = itemCanvas(it, bx - u(3), by - u(3), bw + u(6), bh + u(6), pc.res, "ad-redact"), bctx = bc.ctx, BR = rng(seed + 300 + bi);
@@ -2363,7 +2390,7 @@
   }
   function newspaper(o) {
     o = obj(o);
-    var w = num(o.w, TALL ? W * 0.9 : SQUARE ? W * 0.7 : H * 0.88), h = num(o.h, w * 1.36);
+    var w = num(o.w, tallW(TALL ? W * 0.9 : SQUARE ? W * 0.7 : H * 0.88)), h = num(o.h, w * 1.36);
     var seed = num(o.seed, nextSeed()), R = rng(seed);
     var it = makeItem({ x: o.x, y: o.y, cx: o.cx, cy: o.cy, w: w, h: h, rot: num(o.rot, 0), kind: "newspaper", label: str(o.headline) || "newspaper", layer: o.layer });
     var pc = paperCanvas(w, h, { kind: "news", seed: seed, res: num(o.res, 1.8), age: num(o.age, 0.9), creases: 1 });
@@ -2478,7 +2505,7 @@
   var SEA_NAMES = ["Mare Quietum", "The Western Sea", "Gulf of Storms", "The Narrow Water", "Bay of Lanterns"];
   function mapItem(o) {
     o = obj(o);
-    var w = num(o.w, TALL ? W * 0.9 : SQUARE ? W * 0.84 : W * 0.86), h = num(o.h, TALL ? H * 0.6 : SQUARE ? H * 0.8 : H * 0.84);
+    var w = num(o.w, tallW(TALL ? W * 0.9 : SQUARE ? W * 0.84 : W * 0.86)), h = num(o.h, TALL ? H * 0.6 : SQUARE ? H * 0.8 : H * 0.84);
     var seed = num(o.seed, nextSeed()), R = rng(seed), terrain = str(o.terrain) || "continent";
     var it = makeItem({ x: o.x, y: o.y, cx: o.cx, cy: o.cy, w: w, h: h, rot: num(o.rot, 0), kind: "map", label: str(o.title) || "map", layer: o.layer });
     var pc = paperCanvas(w, h, { kind: "parchment", seed: seed, res: num(o.res, 1.5), age: 1, creases: 2, edge: "deckle" });
@@ -2834,7 +2861,7 @@
   // ------------------------- handwritten letter -------------------------
   function letter(o) {
     o = obj(o);
-    var w = num(o.w, TALL ? W * 0.86 : SQUARE ? W * 0.7 : W * 0.5), h = num(o.h, w * 1.25);
+    var w = num(o.w, tallW(TALL ? W * 0.86 : SQUARE ? W * 0.7 : W * 0.5)), h = num(o.h, w * 1.25);
     var seed = num(o.seed, nextSeed()), R = rng(seed);
     var it = makeItem({ x: o.x, y: o.y, cx: o.cx, cy: o.cy, w: w, h: h, rot: num(o.rot, 0), kind: "letter", label: "letter", layer: o.layer });
     var pc = paperCanvas(w, h, { kind: "letter", seed: seed, res: num(o.res, 1.7), age: num(o.age, 1), creases: 2 });
@@ -2935,7 +2962,7 @@
   // ------------------------- ledger -------------------------
   function ledger(o) {
     o = obj(o);
-    var w = num(o.w, TALL ? W * 0.88 : SQUARE ? W * 0.8 : W * 0.66), h = num(o.h, TALL ? w * 1.3 : w * 0.66);
+    var w = num(o.w, tallW(TALL ? W * 0.88 : SQUARE ? W * 0.8 : W * 0.66)), h = num(o.h, TALL ? w * 1.3 : w * 0.66);
     var seed = num(o.seed, nextSeed()), R = rng(seed);
     var it = makeItem({ x: o.x, y: o.y, cx: o.cx, cy: o.cy, w: w, h: h, rot: num(o.rot, 0), kind: "ledger", label: str(o.title) || "ledger", layer: o.layer });
     var pc = paperCanvas(w, h, { kind: "ledger", seed: seed, res: num(o.res, 1.6), age: 1, creases: false });
@@ -3029,6 +3056,10 @@
   }
   // Red ink circle drawn around a part of an item (fx, fy centre, fw, fh size as fractions of the item).
   function inkCircle(item, fx, fy, fw, fh, at, o) {
+    if (fx && typeof fx === "object" && item && item.w) { // inkCircle(item, rect, at, o): a local rect, e.g. from doc.find()
+      var rr = fx; o = fw; at = fy;
+      fx = (rr.x + rr.w / 2) / item.w; fy = (rr.y + rr.h / 2) / item.h; fw = rr.w / item.w; fh = rr.h / item.h;
+    }
     o = obj(o);
     if (!item || !item.el) return null;
     var cx = item.w * num(fx, 0.5), cy = item.h * num(fy, 0.5), rx = item.w * num(fw, 0.3) / 2 * 1.12, ry = item.h * num(fh, 0.2) / 2 * 1.18;
@@ -3264,25 +3295,37 @@
 
   // ------------------------- screen overlays -------------------------
   function overBox(kind, label, el, from, to, fn) { ensure().boxes.push({ kind: kind, label: label, el: el, from: from, to: to, fn: fn }); }
+  // Bottom overlays (date stamps at bl/br, subtitles) step up above a lower-third that is on screen at t,
+  // whichever was called first, so two bottom texts never sit on top of each other.
+  function lowerLift(t, bottom) {
+    var lts = (st && st.lts) || [], top = null;
+    for (var i = 0; i < lts.length; i++) if (t >= lts[i].at - 0.2 && t < lts[i].end + 0.6) top = top == null ? lts[i].y : Math.min(top, lts[i].y);
+    if (top == null || bottom <= top - u(20)) return 0;
+    return top - u(24) - bottom;
+  }
   function lowerThird(title, o) {
     o = obj(o);
     var s = ensure(), sf = safe(), at = Math.max(0, num(o.at, 0.8)), end = o.end != null ? num(o.end, D) : D + 1;
     title = ascii(title); var sub = ascii(o.sub), kick = ascii(o.kicker).toUpperCase();
     if (!title && !sub) return null;
     var align = o.align === "center" || o.align === "right" ? o.align : "left";
-    var maxW = sf.w - u(20), ts = num(o.size, TALL ? u(62) : u(56)), ss = ts * 0.52;
+    var maxW = sf.w - u(20), ts = num(o.size, TALL ? u(66) : u(56)), ss = TALL ? Math.max(ts * 0.68, u(44)) : ts * 0.52;
     var tf = fitText(title, ts, FONT.serif, maxW, ts * 2.4, { style: "normal small-caps", maxLines: 2, lh: 1.05 });
     var sfit = fitText(sub, ss, FONT.serif, maxW, ss * 2.5, { style: "italic", maxLines: 2, lh: 1.2 });
     var tw = 0; tf.lines.forEach(function (l) { tw = Math.max(tw, textW(l, tf.size, FONT.serif, "normal small-caps")); });
     var sw = 0; sfit.lines.forEach(function (l) { sw = Math.max(sw, textW(l, sfit.size, FONT.serif, "italic")); });
-    var bw = Math.max(tw, sw, u(120)), kh = kick ? u(30) : 0;
+    var ks = TALL ? u(44) : u(20), ksp = ks * (TALL ? 0.14 : 0.25);   // reel text floor: 44 px
+    while (kick && ks > (TALL ? u(36) : u(14)) && kick.length * (textW("M", ks, FONT.type, null, "bold") + ksp) > maxW) { ks *= 0.92; ksp = ks * 0.25; }
+    var kw = kick ? kick.length * (textW("M", ks, FONT.type, null, "bold") + ksp) : 0;
+    var bw = Math.max(tw, sw, kw, u(120)), kh = kick ? ks * 1.5 : 0;
     var bh = kh + u(14) + tf.size * (1 + (tf.lines.length - 1) * 1.05) + (sub ? u(10) + sfit.size * (1.15 + (sfit.lines.length - 1) * 1.2) : 0);
     var x0 = align === "left" ? sf.x0 + u(10) : align === "right" ? sf.x1 - u(10) - bw : sf.cx - bw / 2, y0 = sf.y1 - u(14) - bh;
+    (s.lts || (s.lts = [])).push({ at: at, end: end, y: y0 - (kick ? 0 : u(6)) });
     var wrap = div("ad-lt", s.overEl, "position:absolute;left:0;top:0;width:" + W + "px;height:" + H + "px");
     var scrim = div("ad-scrim", wrap, "position:absolute;left:" + f1(x0 - u(160)) + "px;top:" + f1(y0 - u(120)) + "px;width:" + f1(bw + u(420)) + "px;height:" + f1(bh + u(240)) + "px;background:radial-gradient(ellipse at " + (align === "left" ? "30%" : align === "right" ? "70%" : "50%") + " 55%, rgba(0,0,0,0.62) 0%, rgba(0,0,0,0.38) 45%, rgba(0,0,0,0) 72%)");
     var box = div("ad-lt-box", wrap, "position:absolute;left:" + f1(x0) + "px;top:" + f1(y0) + "px;width:" + f1(bw) + "px;text-align:" + align);
     var kEl = null;
-    if (kick) kEl = div("ad-lt-kick", box, "font:bold " + f1(u(20)) + "px " + FONT.type + ";letter-spacing:" + f1(u(5)) + "px;color:#C8963E;height:" + f1(kh) + "px;white-space:nowrap");
+    if (kick) kEl = div("ad-lt-kick", box, "font:bold " + f1(ks) + "px " + FONT.type + ";letter-spacing:" + f1(ksp) + "px;color:#C8963E;height:" + f1(kh) + "px;white-space:nowrap");
     if (kEl) kEl.textContent = kick;
     var rule = div("ad-lt-rule", box, "height:" + f1(u(3)) + "px;width:" + f1(Math.min(bw, tw + u(40))) + "px;background:#C8963E;margin:" + (align === "center" ? "0 auto " : align === "right" ? "0 0 0 auto;margin-bottom:" : "0 0 ") + f1(u(11)) + "px");
     if (align === "right") rule.style.marginLeft = "auto";
@@ -3317,13 +3360,17 @@
     text = ascii(text).toUpperCase(); var sub = ascii(o.sub).toUpperCase();
     if (!text) return null;
     var pos = ["tl", "tr", "bl", "br"].indexOf(o.pos) >= 0 ? o.pos : "tl";
-    var size = num(o.size, TALL ? u(32) : u(28)), adv = textW("M", size, FONT.type, null, "bold") + size * 0.08;
-    var maxC = Math.floor((sf.w * 0.6) / adv);
+    var size = num(o.size, TALL ? u(46) : u(28)), adv = textW("M", size, FONT.type, null, "bold") + size * 0.08;
+    var maxC = Math.floor((sf.w * (TALL ? 0.92 : 0.6)) / adv);
     if (text.length > maxC) size *= maxC / text.length, adv = textW("M", size, FONT.type, null, "bold") + size * 0.08;
-    var ss = size * 0.8, sadv = textW("M", ss, FONT.type, null, "bold") + ss * 0.08;
+    var ss = TALL ? Math.max(size * 0.86, u(44)) : size * 0.8;   // reel text floor: 44 px
+    if (sub && sub.length * (textW("M", ss, FONT.type, null, "bold") + ss * 0.08) > sf.w * 0.92) ss *= sf.w * 0.92 / (sub.length * (textW("M", ss, FONT.type, null, "bold") + ss * 0.08));
+    var sadv = textW("M", ss, FONT.type, null, "bold") + ss * 0.08;
     var bw = Math.max(text.length * adv, sub.length * sadv), bh = size * 1.25 + (sub ? ss * 1.4 : 0);
     var x0 = pos[1] === "l" ? sf.x0 + u(10) : sf.x1 - u(10) - bw, y0 = pos[0] === "t" ? sf.y0 + u(10) : sf.y1 - u(10) - bh;
-    var box = div("ad-ds", s.overEl, "position:absolute;left:" + f1(x0) + "px;top:" + f1(y0) + "px;width:" + f1(bw + 4) + "px;text-align:" + (pos[1] === "l" ? "left" : "right"));
+    var box = div("ad-ds", s.overEl, "position:absolute;left:" + f1(x0) + "px;top:" + f1(y0) + "px;width:" + f1(bw + 4) + "px;z-index:0;text-align:" + (pos[1] === "l" ? "left" : "right"));
+    // a soft dark pool behind the type so it reads over a busy print
+    if (o.scrim !== false) div("ad-scrim", box, "position:absolute;left:" + f1(-u(70)) + "px;top:" + f1(-u(50)) + "px;width:" + f1(bw + u(140)) + "px;height:" + f1(bh + u(100)) + "px;z-index:-1;background:radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.28) 50%, rgba(0,0,0,0) 72%)");
     var l1 = div("ad-ds-1", box, "font:bold " + f1(size) + "px " + FONT.type + ";letter-spacing:" + f2(size * 0.08) + "px;color:#EDE3D0;white-space:pre;height:" + f1(size * 1.25) + "px;text-shadow:0 1px 6px rgba(0,0,0,0.9)");
     l1.textContent = text;
     var l2 = null;
@@ -3334,8 +3381,9 @@
       var on = t >= at && t < end + 0.6;
       show(box, on);
       if (!on) return;
-      var out = 1 - smooth(prog(t, end, 0.5));
+      var out = 1 - smooth(prog(t, end, 0.5)), lift = pos[0] === "b" ? lowerLift(t, y0 + bh) : 0;
       setS(box, "opacity", String(f3(out)));
+      setS(box, "transform", lift ? "translateY(" + f1(lift) + "px)" : "none");
       var k = Math.floor(text.length * prog(t, at, d1) + 1e-6), cw1 = text.length * adv;
       setS(l1, "clipPath", k >= text.length ? "none" : "inset(0 " + f1(pos[1] === "l" ? bw + 4 - k * adv : (text.length - k) * adv) + "px 0 0)");
       if (l2) {
@@ -3344,7 +3392,7 @@
         setS(l2, "visibility", k2 > 0 ? "visible" : "hidden");
       }
     }, 10);
-    overBox("datestamp", text, box, at, end, function (t) { return { x: x0, y: y0, w: bw, h: bh, moving: false }; });
+    overBox("datestamp", text, box, at, end, function (t) { return { x: x0, y: y0 + (pos[0] === "b" ? lowerLift(t, y0 + bh) : 0), w: bw, h: bh, moving: false }; });
     return { el: box, at: at, end: end, rect: { x: x0, y: y0, w: bw, h: bh } };
   }
   function subtitle(text, o) {
@@ -3352,8 +3400,8 @@
     var s = ensure(), sf = safe(), at = Math.max(0, num(o.at, 0.5)), end = o.end != null ? num(o.end, D) : D + 1;
     text = ascii(text);
     if (!text) return null;
-    var size = num(o.size, TALL ? u(46) : u(42)), maxW = sf.w * (TALL ? 0.96 : 0.8);
-    var f = fitText(text, size, FONT.serif, maxW, size * 2.6, { style: "italic", maxLines: 2, lh: 1.2 });
+    var size = num(o.size, TALL ? u(50) : u(42)), maxW = sf.w * (TALL ? 0.96 : 0.8), nl = TALL ? 3 : 2;
+    var f = fitText(text, size, FONT.serif, maxW, size * (1 + (nl - 1) * 1.2) + 1, { style: "italic", maxLines: nl, lh: 1.2, min: TALL ? u(40) : u(28) });
     var bw = 0; f.lines.forEach(function (l) { bw = Math.max(bw, textW(l, f.size, FONT.serif, "italic")); });
     var bh = f.size * (1.2 + (f.lines.length - 1) * 1.2);
     var yb = o.y != null ? num(o.y, 0) : sf.y1 - u(20) - bh, x0 = sf.cx - bw / 2;
@@ -3366,10 +3414,11 @@
       var on = t >= at && t < end + 0.4;
       show(wrap, on);
       if (!on) return;
-      var a = smooth(prog(t, at, 0.4)) * (1 - smooth(prog(t, end, 0.35)));
+      var a = smooth(prog(t, at, 0.4)) * (1 - smooth(prog(t, end, 0.35))), lift = o.y == null ? lowerLift(t, yb + bh) : 0;
       setS(wrap, "opacity", String(f3(a)));
+      setS(wrap, "transform", lift ? "translateY(" + f1(lift) + "px)" : "none");
     }, 10);
-    overBox("subtitle", text, el, at, end, function (t) { return { x: x0, y: yb, w: bw, h: bh, moving: t < at + 0.4 || t > end }; });
+    overBox("subtitle", text, el, at, end, function (t) { return { x: x0, y: yb + (o.y == null ? lowerLift(t, yb + bh) : 0), w: bw, h: bh, moving: t < at + 0.4 || t > end }; });
     return { el: wrap, at: at, end: end };
   }
   function titleCard(title, o) {
@@ -3378,8 +3427,10 @@
     title = ascii(title); var kick = ascii(o.kicker).toUpperCase(), sub = ascii(o.sub), date = ascii(o.date).toUpperCase();
     var maxW = sf.w * 0.94, ts = TALL ? u(104) : u(112);
     var tf = fitText(title, ts, FONT.serif, maxW, ts * 3.3, { maxLines: 3, lh: 1.05 });
-    var subF = sub ? fitText(sub, ts * 0.36, FONT.serif, maxW * 0.9, ts * 1.0, { style: "italic", maxLines: 2, lh: 1.25 }) : null;
-    var ks = u(26), ds = u(25);
+    var subF = sub ? fitText(sub, ts * (TALL ? 0.44 : 0.36), FONT.serif, maxW * 0.9, ts * 1.0, { style: "italic", maxLines: 2, lh: 1.25 }) : null;
+    var ks = TALL ? u(34) : u(26), ds = TALL ? u(40) : u(25);
+    while (kick && ks > u(16) && kick.length * (textW("M", ks, FONT.type, null, "bold") + ks * 0.5) > maxW) ks *= 0.92;
+    while (date && ds > u(16) && date.length * (textW("M", ds, FONT.type, null, "bold") + ds * 0.3) > maxW) ds *= 0.92;
     var hTot = (kick ? ks * 2.2 : 0) + tf.size * (1 + (tf.lines.length - 1) * 1.05) + u(36) + (subF ? subF.size * (1.25 + (subF.lines.length - 1) * 1.25) + u(16) : 0) + (date ? ds * 2.6 : 0);
     var cy = TALL ? sf.y0 + sf.h * 0.44 : sf.cy, y0 = cy - hTot / 2;
     var wrap = div("ad-title", s.overEl, "position:absolute;left:0;top:0;width:" + W + "px;height:" + H + "px");
@@ -3435,6 +3486,171 @@
     });
     return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   }
+  // ------------------------- authoring helpers (portrait-first) -------------------------
+  // Slow push on an item: glide to it at `from` fill, then creep to `to` fill until the end, so the frame never
+  // settles. Unlike panZoom (which covers the whole 9:16 frame and zooms very far into a landscape print), the
+  // fills here are relative to the safe content area.
+  camera.push = function (it, at, dur, o) {
+    o = obj(o);
+    var f0 = num(o.from, 0.84), fz = num(o.to, f0 * 1.14);
+    var an0 = arr(o.anchor).length ? o.anchor : [0.5, 0.5], an1 = arr(o.anchorTo).length ? o.anchorTo : an0;
+    var a = focusState(it, { fill: f0, anchor: an0, lower: o.lower, top: o.top, cover: o.cover });
+    var b = focusState(it, { fill: fz, anchor: an1, lower: o.lower, top: o.top, cover: o.cover });
+    if (!a || !b) return null;
+    at = Math.max(0, num(at, 0));
+    dur = dur == null ? Math.max(0.6, D - at) : Math.max(0.3, num(dur, 2));
+    if (o.cut) { addMove(at, 0.01, a, "linear"); return addMove(at + 0.01, dur, b, o.ease || "inOutSine"); }
+    var g = clamp(num(o.glide, 1.3), 0.01, dur * 0.6);
+    addMove(at, g, a, "inOutSine");
+    return addMove(at + g, Math.max(0.3, dur - g), b, o.ease || "outSine");
+  };
+  // Follow a moving point (a route head, a typing head) with the point kept inside the safe content area. With
+  // `within: item` the safe area never leaves that item (no bare desk at the edge of a close-up); the point then
+  // slides off centre near the item's edges instead.
+  camera.follow = function (fn, at, o) {
+    o = obj(o);
+    if (typeof fn !== "function") return null;
+    var T = contentRect({ lower: o.lower, top: o.top }), wb = o.within ? boxOf(o.within) : null;
+    var z0 = num(o.zoom, wb ? focusState(o.within, { fill: 1, lower: o.lower, top: o.top }).zoom * 1.6 : 1.5);
+    return camera.track(function (t) {
+      var p = fn(t);
+      if (!p) return null;
+      var z = num(p.zoom, z0), c = camFor(num(p.x, 0), num(p.y, 0), T.cx, T.cy, z, 0);
+      if (wb) {
+        var bx0 = wb.cx - wb.w / 2, bx1 = wb.cx + wb.w / 2, by0 = wb.cy - wb.h / 2, by1 = wb.cy + wb.h / 2;
+        var lo = bx0 - (T.x0 - W / 2) / z, hi = bx1 - (T.x1 - W / 2) / z;
+        c.x = lo <= hi ? clamp(c.x, lo, hi) : wb.cx - (T.cx - W / 2) / z;
+        lo = by0 - (T.y0 - H / 2) / z; hi = by1 - (T.y1 - H / 2) / z;
+        c.y = lo <= hi ? clamp(c.y, lo, hi) : wb.cy - (T.cy - H / 2) / z;
+      }
+      return { x: c.x, y: c.y, zoom: z, rot: 0 };
+    }, at, o.blend == null ? 1 : o.blend);
+  };
+  // n rects that share the safe content area (stacked in a column on a tall frame, a row on a wide one), in world
+  // px for the default world and camera; give an item cx/cy/w from a slot.
+  function slots(n, o) {
+    o = obj(o);
+    n = Math.max(1, Math.round(num(n, 1)));
+    var R0 = contentRect({ lower: o.lower, top: o.top }), gap = num(o.gap, u(36));
+    var dir = o.dir === "row" || o.dir === "column" ? o.dir : TALL ? "column" : "row", out = [];
+    var weights = arr(o.weights).length === n ? o.weights.map(function (v) { return Math.max(0.05, num(v, 1)); }) : null;
+    var tot = weights ? weights.reduce(function (a, b) { return a + b; }, 0) : n, acc = 0;
+    for (var i = 0; i < n; i++) {
+      var wt = weights ? weights[i] : 1, span = (dir === "column" ? R0.h : R0.w) - gap * (n - 1), len = span * wt / tot, st0 = acc;
+      acc += len + gap;
+      var r = dir === "column" ? { x: R0.x0, y: R0.y0 + st0, w: R0.w, h: len } : { x: R0.x0 + st0, y: R0.y0, w: len, h: R0.h };
+      r.cx = r.x + r.w / 2; r.cy = r.y + r.h / 2;
+      out.push(r);
+    }
+    return out;
+  }
+  // Red pencil underline across an item (fractions of the item), drawn on at `at`.
+  function underline(item, fx0, fx1, fy, at, o) {
+    if (fx0 && typeof fx0 === "object" && item && item.w) { // underline(item, rect, at, o): a local rect, e.g. from doc.find()
+      var rr = fx0; o = fy; at = fx1;
+      fx0 = rr.x / item.w; fx1 = (rr.x + rr.w) / item.w; fy = (rr.y + rr.h * 0.92) / item.h;
+    }
+    o = obj(o);
+    if (!item || !item.el) return null;
+    var x0 = item.w * num(fx0, 0.1), x1 = item.w * num(fx1, 0.9), y = item.h * num(fy, 0.5);
+    var R = rng(num(o.seed, nextSeed())), sv = itemSvg(item), paths = [], n = o.double ? 2 : 1;
+    var t0 = Math.max(0, num(at, 1)), dur = num(o.dur, 0.45);
+    for (var k = 0; k < n; k++) {
+      var yy = y + k * u(9), pts = [];
+      for (var i = 0; i <= 24; i++) { var p = i / 24; pts.push([lerp(x0, x1, p), yy + Math.sin(p * 5 + R() * 2) * u(1.6) + (p - 0.5) * u(4) * (R() - 0.3)]); }
+      var d = pts.map(function (pt, i) { return (i ? "L" : "M") + f1(pt[0]) + " " + f1(pt[1]); }).join("");
+      var len = Math.abs(x1 - x0) * 1.04 + 6;
+      var path = svgEl("path", { d: d, fill: "none", stroke: o.color || "#A3261E", "stroke-width": f2(num(o.width, u(4))), "stroke-linecap": "round", opacity: "0.86" }, sv);
+      path.style.strokeDasharray = f1(len) + " " + f1(len + 10);
+      paths.push({ el: path, len: len, at: t0 + k * (dur * 0.7) });
+    }
+    onUpd(function (t) {
+      paths.forEach(function (q) {
+        var p = prog(t, q.at, dur);
+        q.el.setAttribute("display", p > 0 ? "inline" : "none");
+        setS(q.el, "strokeDashoffset", f1(q.len * (1 - inOutS(p))));
+      });
+    });
+    return { at: t0, end: t0 + dur * (n > 1 ? 1.7 : 1) };
+  }
+  // A big pull quote on screen (not under the camera): the words appear as they are spoken (or one by one from
+  // `at`), *starred* words are set in gold, `by` is an attribution line. pos: top | center | bottom.
+  function pullQuote(text, o) {
+    o = obj(o);
+    var s = ensure(), sf = safe(), raw = ascii(text);
+    if (!raw) return null;
+    var at = Math.max(0, num(o.at, 0.4)), end = o.end != null ? num(o.end, D) : D + 1;
+    var toks = raw.split(/\s+/).filter(Boolean), gold = toks.map(function (w) { return /\*/.test(w); });
+    var plain = toks.map(function (w) { return w.replace(/\*/g, ""); });
+    var maxW = sf.w * 0.94, nl = num(o.maxLines, TALL ? 6 : 4), size0 = num(o.size, TALL ? u(78) : u(64));
+    var fam = FONT.serif, sty = o.italic === false ? "normal" : "italic";
+    var f = fitText(plain.join(" "), size0, fam, maxW, size0 * (1 + (nl - 1) * 1.16) + 1, { style: sty, maxLines: nl, lh: 1.16, min: TALL ? u(48) : u(34) });
+    var by = ascii(o.by), bys = Math.max(TALL ? u(44) : u(32), f.size * 0.5);
+    var qh = f.size * (1 + (f.lines.length - 1) * 1.16), bh = qh + (by ? u(26) + bys * 1.2 : 0);
+    var pos = o.pos === "top" || o.pos === "bottom" ? o.pos : "center";
+    var y0 = o.y != null ? num(o.y, 0) : pos === "top" ? sf.y0 + u(30) : pos === "bottom" ? sf.y1 - u(30) - bh : sf.y0 + (sf.h - bh) * 0.46;
+    var bw = 0; f.lines.forEach(function (l) { bw = Math.max(bw, textW(l, f.size, fam, sty)); });
+    // word times: spoken words land as they are said; the rest are spread between their neighbours
+    var wt = o.words === false ? toks.map(function () { return null; }) : wordTimes(plain.join(" "), Math.max(0, at - 0.6));
+    var tl = [], prev = at;
+    for (var i = 0; i < toks.length; i++) {
+      var tt = wt[i];
+      if (tt == null || tt < prev) {
+        var nx = null, j;
+        for (j = i + 1; j < toks.length; j++) if (wt[j] != null && wt[j] >= prev) { nx = wt[j]; break; }
+        tt = nx == null ? prev + num(o.step, 0.16) : prev + (nx - prev) / (j - i + 1);
+      }
+      tl.push(Math.max(at, tt)); prev = tl[i];
+    }
+    var wrap = div("ad-quote", s.overEl, "position:absolute;left:0;top:0;width:" + W + "px;height:" + H + "px;transform-origin:50% " + f1(y0 + bh / 2) + "px");
+    div("ad-scrim", wrap, "position:absolute;left:" + f1(sf.cx - bw / 2 - u(200)) + "px;top:" + f1(y0 - u(150)) + "px;width:" + f1(bw + u(400)) + "px;height:" + f1(bh + u(300)) + "px;background:radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0.66) 0%, rgba(0,0,0,0.36) 48%, rgba(0,0,0,0) 72%)");
+    var col = div("ad-quote-col", wrap, "position:absolute;left:" + f1(sf.cx - maxW / 2) + "px;top:" + f1(y0) + "px;width:" + f1(maxW) + "px;text-align:center");
+    var spans = [], wi = 0;
+    f.lines.forEach(function (ln) {
+      var row = div("ad-quote-l", col, "font:" + sty + " normal " + f1(f.size) + "px " + fam + ";line-height:" + f1(f.size * 1.16) + "px;white-space:nowrap;color:#F2EAD8;text-shadow:0 3px 14px rgba(0,0,0,0.85)");
+      ln.split(/\s+/).forEach(function (w, k) {
+        if (k) row.appendChild(doc.createTextNode(" "));
+        var sp = doc.createElement("span");
+        sp.textContent = w;
+        sp.style.cssText = "display:inline-block;opacity:0" + (gold[wi] ? ";color:#D9AE5E" : "");
+        row.appendChild(sp);
+        spans.push({ el: sp, at: tl[Math.min(wi, tl.length - 1)] });
+        wi++;
+      });
+    });
+    var byEl = null, byAt = (tl.length ? tl[tl.length - 1] : at) + 0.35;
+    if (by) { byEl = div("ad-quote-by", col, "margin-top:" + f1(u(26)) + "px;font:normal small-caps normal " + f1(bys) + "px " + fam + ";letter-spacing:" + f1(bys * 0.06) + "px;color:#D9AE5E;white-space:nowrap;text-shadow:0 2px 10px rgba(0,0,0,0.85)"); byEl.textContent = "- " + by; }
+    show(wrap, false);
+    onUpd(function (t) {
+      var on = t >= at - 0.3 && t < end + 0.6;
+      show(wrap, on);
+      if (!on) return;
+      var out = 1 - smooth(prog(t, end, 0.5));
+      setS(wrap, "opacity", String(f3(smooth(prog(t, at - 0.3, 0.4)) * out)));
+      // idle life: the quote breathes in very slowly while it is up
+      setS(wrap, "transform", "scale(" + f3(1 + 0.025 * smooth(prog(t, at, Math.max(1, end - at)))) + ")");
+      spans.forEach(function (sp) {
+        var p = prog(t, sp.at - 0.05, 0.3);
+        setS(sp.el, "opacity", String(f3(smooth(p))));
+        setS(sp.el, "transform", p >= 1 ? "none" : "translateY(" + f1((1 - outC(p)) * u(12)) + "px)");
+      });
+      if (byEl) setS(byEl, "opacity", String(f3(smooth(prog(t, byAt, 0.6)))));
+    }, 10);
+    var last = spans.length ? spans[spans.length - 1].at + 0.3 : at;
+    overBox("quote", plain.join(" ").slice(0, 40), col, at, end, function (t) { return { x: sf.cx - bw / 2, y: y0, w: bw, h: bh, moving: t < last || t > end }; });
+    return { el: wrap, at: at, end: end, times: tl, rect: { x: sf.cx - bw / 2, y: y0, w: bw, h: bh } };
+  }
+  // One world rect around several items or rects (for the camera: S.camera.focus(S.bounds(photo, card), ...)).
+  S.bounds = function () {
+    var list = [].concat.apply([], [].slice.call(arguments)).filter(function (r) { return r && r.w != null; });
+    if (!list.length) return null;
+    var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    list.forEach(function (r) { x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y); x1 = Math.max(x1, r.x + r.w); y1 = Math.max(y1, r.y + r.h); });
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  };
+  S.slots = slots;
+  S.underline = underline;
+  S.pullQuote = pullQuote;
   S.labelStrip = labelStrip;
   S.inspect = function (t) {
     if (!st) return [];

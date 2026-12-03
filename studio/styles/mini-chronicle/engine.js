@@ -40,6 +40,10 @@
 
   // ------------------------- small utils -------------------------
   function u(px) { return V.s(px); }
+  // Idle clock: on a scene that opens built ("enter": "none"), the runtime plays the first 2 x enter seconds at half
+  // speed. Idle motion (camera drift, map breath, backdrop) runs on the reel's own clock instead, so the opening of a
+  // reel keeps full motion.
+  function idleT(t) { var e = num(V.enter, 0); return e > 0 && t < 2 * e ? Math.max(0, 2 * (t - e)) : t; }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function lerp(a, b, p) { return a + (b - a) * p; }
   function num(v, d) { var n = typeof v === "number" ? v : parseFloat(v); return isFinite(n) ? n : d; }
@@ -580,9 +584,10 @@
   VP.onFrame = function (fn) { if (typeof fn === "function") this.userFrames.push(fn); return this; };
   VP.frame = function (kind, side) {
     var v = this, k = str(kind) || "medium";
-    var sc = { wide: 0.62, medium: v.portrait ? 0.92 : v.square ? 0.9 : 1.05, close: v.portrait ? 1.25 : 1.6, small: 0.45 }[k] || 0.9;
+    var hz = v.split === "horizontal";
+    var sc = { wide: 0.62, medium: v.portrait ? 1.0 : hz ? 1.12 : v.square ? 0.9 : 1.05, close: v.portrait ? 1.3 : 1.6, small: 0.45 }[k] || 0.9;
     var fx = typeof side === "number" ? clamp(side, 0, 1) : side === "right" ? (v.portrait ? 0.68 : 0.73) : side === "center" ? 0.5 : side === "left" ? (v.portrait ? 0.32 : 0.27) : 0.5;
-    var y = k === "close" ? (v.portrait ? 600 : 600) : v.groundY - 278 * sc;
+    var y = k === "close" ? (v.portrait ? 470 : 600) : v.groundY - 278 * sc;
     return { x: v.Ww * fx, y: y, scale: sc };
   };
   VP.toScreen = function (x, y, t) { var c = camAt(this, t == null ? V.time() : t); return toScr(this, c, x, y); };
@@ -639,9 +644,12 @@
       if (g.dur > 0.05 && p < 1) moving = true;
     }
     c.z = clamp(c.z, 0.5, 4);
-    var dr = cm.drift;
-    c.x += dr * (2.2 * Math.sin(t * 0.55 + 0.3) + 1.0 * Math.sin(t * 1.21));
-    c.y += dr * 1.5 * Math.sin(t * 0.77 + 1.1);
+    // idle drift: a slow elliptical orbit (its speed never drops to zero, so a held shot never reads as a still frame)
+    // plus a gentle zoom breath. cam.drift scales it: 0 stops it, 1 is the default, 2 is a handheld feel.
+    var it = idleT(t), dr = num(cm.drift, 1) * clamp(H / 1000 / v.k, 1, 3), ph = it * 0.62 + v.shot.idx * 1.7;
+    c.x += dr * (9 * Math.cos(ph) + 1.6 * Math.sin(it * 1.21));
+    c.y += dr * (6 * Math.sin(ph) + 1.0 * Math.sin(it * 0.77 + 1.1));
+    c.z *= 1 + num(cm.drift, 1) * 0.012 * Math.sin(it * 0.41 + 0.6);
     var sk = shakeAt(cm.shakes, t);
     c.sx = sk.x; c.sy = sk.y; c.moving = moving || sk.moving;
     v._ct = t; v._c = c;
@@ -670,7 +678,7 @@
   // ------------------------- safe area (screen px) -------------------------
   function safe() {
     var x0, y0, x1, y1;
-    if (V.isPortrait) { x0 = W * (60 / 1080); x1 = W * (1020 / 1080); y0 = H * (250 / 1920); y1 = H * (1450 / 1920); }
+    if (V.isPortrait) { x0 = W * (60 / 1080); x1 = W * (960 / 1080); y0 = H * (250 / 1920); y1 = H * (1600 / 1920); }
     else { x0 = W * 0.07; x1 = W * 0.93; y0 = H * 0.07; y1 = H * 0.93; }
     return { x0: x0, y0: y0, x1: x1, y1: y1, w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
   }
@@ -1279,14 +1287,16 @@
     if (ex.name === "scared" || ex.name === "nervous") jx += 1.2 * Math.sin(t * 47);
     // breathing and talk bob
     var breath = Math.sin(t * 2.2 + a.seed);
-    pv.tilt += 1.2 * Math.sin(t * 0.9 + a.seed) + 2.2 * Math.sin(t * 1.9 + a.seed) * m.env;
+    pv.tilt += 2.0 * Math.sin(t * 0.9 + a.seed) + 2.6 * Math.sin(t * 1.9 + a.seed) * m.env;
+    // a speaking character bounces lightly on the syllables, so a talking shot never reads as a still frame
+    if (m.env > 0 && !walking) bob += (1.5 + 3.5 * m.amp) * m.env;
     pv.nod += 1.6 * m.amp + ex.nod;
     if (m.env > 0 && !PD.osc && !walking) { pv.ax += 4 * Math.sin(t * 2.8 + a.seed) * m.env; pv.ay += 5 * Math.sin(t * 3.6 + a.seed * 2) * m.env; }
     // squash on landing / gesture change
     var sq = 0;
     if (since > 0 && since < 0.3) sq = 0.035 * Math.sin((since / 0.3) * PI);
     a.hops.forEach(function (h) { var e = t - (h.at + h.dur); if (e > 0 && e < 0.22) sq += 0.07 * Math.sin((e / 0.22) * PI); });
-    var sqy = 1 - sq + 0.008 * breath, sqx = 1 + sq * 0.7;
+    var sqy = 1 - sq + 0.014 * breath, sqx = 1 + sq * 0.7;
     // arms (body units, facing +x)
     var sA = [50, 106 + pv.sh], sB = [-50, 106 + pv.sh];
     var armA = ik(sA[0], sA[1], pv.ax, pv.ay, pv.ab > 0.5, 1), armB = ik(sB[0], sB[1], pv.bx, pv.by, pv.bb > 0.5, -1);
@@ -1559,7 +1569,7 @@
       var after = num(o.after, 0);
       arr(list).forEach(function (b) {
         b = obj(b);
-        var t = b.at != null ? num(b.at, 0) : kwFind(b.word, after);
+        var t = b.at != null ? num(b.at, 0) : kwFind(b.word, b.after != null ? num(b.after, 0) : after);
         if (t == null) return;
         t = tc(t);
         after = t + 0.01;
@@ -1819,15 +1829,31 @@
   LOCATIONS.map = function (v, o) {
     addHTML(v.L.back, R(X0(), -50, X1(v) - X0(), 1100, "#E9DCBD"));
     var mg = v.portrait ? 30 : 50, sh = obj(o.mapShift);
-    v.map0 = v.map({ x: mg, y: mg, w: v.Ww - mg * 2, h: 1000 - mg * 2, view: o.view, names: o.names, shiftX: num(sh.x, 0), shiftY: num(sh.y, 0) });
+    v.map0 = v.map({ x: mg, y: mg, w: v.Ww - mg * 2, h: 1000 - mg * 2, view: o.view, names: o.names, band: o.band, breathe: o.breathe, shiftX: num(sh.x, 0), shiftY: num(sh.y, 0) });
   };
   LOCATIONS.plain = function (v, o) {
     var Ww = v.Ww, m = "";
     if (o.nation) {
       var b = natOf(o.nation).b, c1 = b.field, c2 = b.c2;
       m += R(X0(), -50, X1(v) - X0(), 1100, tint(c1, 0.15));
-      for (var x = -1400, i = 0; x < Ww + 1400; x += 160, i++) m += P("M" + f1(x) + " -60L" + f1(x + 80) + " -60L" + f1(x + 80 + 1200) + " 1100L" + f1(x + 1200) + " 1100Z", i % 2 ? tint(c2, 0.25) : tint(c1, 0.3));
-    } else m += R(X0(), -50, X1(v) - X0(), 1100, isColor(o.color) ? hex6(o.color) : BG);
+      var st = "";
+      for (var x = -1400, i = 0; x < Ww + 1400; x += 160, i++) st += P("M" + f1(x) + " -60L" + f1(x + 80) + " -60L" + f1(x + 80 + 1200) + " 1100L" + f1(x + 1200) + " 1100Z", i % 2 ? tint(c2, 0.25) : tint(c1, 0.3));
+      addHTML(v.L.sky, m); m = "";
+      // the stripes slide slowly (one stripe pair is 320 units, so the loop is seamless); o.still stops them
+      var sg = addHTML(v.L.sky, st);
+      if (!o.still) v.anims.push(function (t) { setA(sg, "transform", "translate(" + f1(-((idleT(t) * 22) % 320)) + " 0)"); });
+    } else {
+      var bgc = isColor(o.color) ? hex6(o.color) : BG;
+      addHTML(v.L.sky, R(X0(), -50, X1(v) - X0(), 1100, bgc));
+      // faint sunburst rays turning slowly behind everything: the flat paper never sits still (o.rays = false or o.still removes it)
+      if (o.rays !== false && !o.still) {
+        var ry = "", RR = 1600;
+        for (var q = 0; q < 24; q += 2) { var a0 = (q / 24) * 2 * PI, a1 = ((q + 1) / 24) * 2 * PI; ry += "M0 0L" + f1(RR * Math.cos(a0)) + " " + f1(RR * Math.sin(a0)) + "L" + f1(RR * Math.cos(a1)) + " " + f1(RR * Math.sin(a1)) + "Z"; }
+        var rg = addHTML(v.L.sky, P(ry, lum(bgc) > 0.5 ? shade(bgc, 0.95) : tint(bgc, 0.07)));
+        var rcx = Ww / 2, rcy = num(o.raysY, 420);
+        v.anims.push(function (t) { setA(rg, "transform", "translate(" + f1(rcx) + " " + f1(rcy) + ") rotate(" + f2(idleT(t) * 4) + ")"); });
+      }
+    }
     var rnd = V.makeRand(3);
     for (var k = 0; k < 120; k++) m += C(X0() + rnd() * (X1(v) - X0()), rnd() * 1000, 1.5 + rnd() * 2, "rgba(43,42,51,0.06)");
     addHTML(v.L.sky, m);
@@ -1933,9 +1959,11 @@
     if (nk && MAP_PTS[nk]) return nk;
     return null;
   }
+  var badPt = {};
   function mapPt(n) {
     if (n && typeof n === "object") { if (n.lon != null) return proj(num(n.lon, 10), num(n.lat, 50)); return [num(n.x, 500), num(n.y, 500)]; }
     var k = ptKey(n);
+    if (!k && !badPt[str(n)]) { badPt[str(n)] = 1; V.error("[map] unknown place \"" + str(n) + "\": use a name from S.mapPoints or { lon, lat }"); }
     var ll = MAP_PTS[k || "germany"];
     return proj(ll[0], ll[1]);
   }
@@ -1981,8 +2009,13 @@
     } else win = proj(-11, 62).concat(proj(30, 35.5)), win = { x0: win[0], y0: win[1], x1: win[2], y1: win[3] };
     // grow to at least 420 map units wide, then match the box aspect
     var cxw = (win.x0 + win.x1) / 2 + num(o.shiftX, 0) * 300, cyw = (win.y0 + win.y1) / 2 + num(o.shiftY, 0) * 300, ww = Math.max(420, win.x1 - win.x0), wh = Math.max(380, win.y1 - win.y0);
-    var asp = bw / bh;
+    // focus band: the named places land in this part of the box height (fractions), leaving room for lettering
+    // above and the platform buttons below. Default in a tall frame [0.26, 0.84]; o.band = [0, 1] fills the box.
+    var band = Array.isArray(o.band) ? o.band : names.length && v.portrait && bh > v.Ww * 1.2 ? [0.26, 0.84] : [0, 1];
+    var b0 = clamp(num(band[0], 0), 0, 0.9), b1 = clamp(num(band[1], 1), b0 + 0.1, 1), asp = bw / (bh * (b1 - b0));
     if (ww / wh < asp) ww = wh * asp; else wh = ww / asp;
+    wh /= b1 - b0;
+    cyw -= ((b0 + b1) / 2 - 0.5) * wh;
     win = { x0: cxw - ww / 2, x1: cxw + ww / 2, y0: cyw - wh / 2, y1: cyw + wh / 2 };
     var sc = bw / ww, iu = 1 / sc; // world unit expressed in map units
     var outer = svg("g", { class: "ch-map" }, layer), cid = fuid("mc");
@@ -2002,7 +2035,7 @@
     var over = svg("g", null, g), labels = svg("g", null, g), top = svg("g", null, g);
     if (o.border !== false) svg("rect", { x: f1(bx), y: f1(by), width: f1(bw), height: f1(bh), rx: 18, fill: "none", stroke: INK, "stroke-width": 7 }, outer);
     var ms = Math.sqrt(1.08 / v.k), mu = iu * ms; // mark size: smaller marks where a world unit is bigger on screen
-    var MV = { view: v, box: { x: bx, y: by, w: bw, h: bh }, win: win, sc: sc, iu: iu, mu: mu, g: g, layer: over, top: top, boxes: [], items: [], placed: [], zsegs: [] };
+    var MV = { view: v, box: { x: bx, y: by, w: bw, h: bh }, win: win, sc: sc, iu: iu, mu: mu, g: g, layer: over, top: top, boxes: [], items: [], placed: [], zsegs: [], breathe: o.breathe != null ? num(o.breathe, 1) : muted ? 0.3 : 1 };
     // zoom inside the map frame: the box stays put, the content scales around a focus point
     MV.zoomTo = function (name, at, dur, zoom, pan) {
       var wpt = typeof name === "string" || (name && name.lon != null) ? MV.world(name) : obj(name);
@@ -2014,12 +2047,15 @@
       var s = { fx: bx + bw / 2, fy: by + bh / 2, z: 1, pan: 0 };
       MV.zsegs.forEach(function (q) { if (t < q.at) return; var e = CE.soft((t - q.at) / q.dur); s = { fx: lerp(s.fx, q.fx, e), fy: lerp(s.fy, q.fy, e), z: lerp(s.z, q.z, e), pan: lerp(s.pan, q.pan, e) }; });
       var cx = bx + bw / 2, cy = by + bh / 2;
+      // idle life: the paper map slowly breathes and slides inside its frame (MV.breathe = 0 stops it)
+      var br = num(MV.breathe, 1);
+      if (br) { var it = idleT(t); s.z *= 1 + br * (0.035 + 0.035 * Math.sin(it * 0.37 - 1.2)); s.fx += br * 14 * Math.sin(it * 0.29); s.fy += br * 10 * Math.cos(it * 0.23); }
       s.tx = cx + (s.fx - cx) * (1 - s.pan); s.ty = cy + (s.fy - cy) * (1 - s.pan);
       s.moving = MV.zsegs.some(function (q) { return t > q.at && t < q.at + q.dur; });
       return s;
     };
     MV.toWorld = function (wx, wy, t) { var s = MV.zoomAt(t); return [s.tx + (wx - s.fx) * s.z, s.ty + (wy - s.fy) * s.z]; };
-    v.anims.push(function (t) { if (!MV.zsegs.length) return; var s = MV.zoomAt(t); setA(zoomG, "transform", "translate(" + f1(s.tx) + " " + f1(s.ty) + ") scale(" + s.z.toFixed(4) + ") translate(" + f1(-s.fx) + " " + f1(-s.fy) + ")"); });
+    v.anims.push(function (t) { if (!MV.zsegs.length && !num(MV.breathe, 1)) return; var s = MV.zoomAt(t); setA(zoomG, "transform", "translate(" + f1(s.tx) + " " + f1(s.ty) + ") scale(" + s.z.toFixed(4) + ") translate(" + f1(-s.fx) + " " + f1(-s.fy) + ")"); });
     function overlaps(r) { for (var i = 0; i < MV.placed.length; i++) { var q = MV.placed[i]; var ox = Math.min(r.x + r.w, q.x + q.w) - Math.max(r.x, q.x), oy = Math.min(r.y + r.h, q.y + q.h) - Math.max(r.y, q.y); if (ox > 0 && oy > 0) return true; } return false; }
     MV.overlaps = overlaps;
     MV.pt = function (n) { return mapPt(n); };
@@ -2062,7 +2098,7 @@
     };
     MV.label = function (text, at, o2) {
       o2 = obj(o2);
-      var t0 = tc0(at), pn = o2.at || text, p = mapPt(pn), size = clamp(num(o2.size, 30), 16, 60), dy = num(o2.dy, 0);
+      var t0 = tc0(at), pn = o2.at || text, p = mapPt(pn), size = clamp(num(o2.size, v.portrait ? 38 : 30), 16, 70), dy = num(o2.dy, 0);
       var txt = plain(clean(text)).toUpperCase(), w_ = measure(txt, size, 900), lg = svg("g", null, labels), pos = { x: p[0], y: p[1] + (dy + size * 0.35) * mu };
       lg.innerHTML = '<text x="0" y="0" text-anchor="middle" font-size="' + size + '" font-weight="900" font-family=\'' + FONT + '\' fill="' + (o2.color || INK) + '" stroke="#FFF7E6" stroke-width="' + f1(size * 0.28) + '" paint-order="stroke" stroke-linejoin="round">' + esc(txt) + "</text>";
       var bx_ = { at: t0, kind: "map-label", label: txt, mx: 0, my: 0, mw: w_ * mu, mh: size * 1.1 * mu };
@@ -2071,9 +2107,15 @@
         for (var kk = 1; kk < 9; kk++) cands.push([0, dy + kk * size * 0.75], [0, -78 - size * 0.9 - (kk - 1) * size * 0.75]);
         for (var i = 0; i < cands.length; i++) {
           var cx = p[0] + cands[i][0] * mu, cy = p[1] + (cands[i][1] + size * 0.35) * mu, r = { x: cx - hw, y: cy - hh * 1.6, w: hw * 2, h: hh * 2 };
-          if (!overlaps(r)) { pick = cands[i]; break; }
+          // a candidate must also sit inside the visible map window (with a margin), so a label is never cut by the frame
+          var mg = 12 * mu, inside = r.x > win.x0 + mg && r.x + r.w < win.x1 - mg && r.y > win.y0 + mg && r.y + r.h < win.y1 - mg;
+          if (!overlaps(r) && inside) { pick = cands[i]; break; }
         }
         pos.x = p[0] + pick[0] * mu; pos.y = p[1] + (pick[1] + size * 0.35) * mu;
+        // last resort: slide the label back inside the window
+        var m2 = 12 * mu;
+        pos.x = clamp(pos.x, win.x0 + m2 + hw, Math.max(win.x0 + m2 + hw, win.x1 - m2 - hw));
+        pos.y = clamp(pos.y, win.y0 + m2 + hh * 1.6, Math.max(win.y0 + m2 + hh * 1.6, win.y1 - m2 + hh * 1.6 - hh * 2));
         bx_.mx = pos.x - hw; bx_.my = pos.y - hh * 1.6; bx_.mw = hw * 2; bx_.mh = hh * 2;
         MV.placed.push({ x: bx_.mx, y: bx_.my, w: bx_.mw, h: bx_.mh });
       });
@@ -2375,7 +2417,7 @@
     var v = this;
     o = obj(o);
     n = clamp(Math.round(num(n, 12)), 1, 40);
-    var rows = clamp(Math.round(num(o.rows, n > 10 ? 3 : n > 5 ? 2 : 1)), 1, 5), x0 = num(o.x, v.Ww / 2), w = num(o.w, v.Ww * 0.9), y = num(o.y, v.groundY);
+    var rows = clamp(Math.round(num(o.rows, n > 10 ? 3 : n > 5 ? 2 : 1)), 1, 5), x0 = num(o.x, v.Ww / 2), w = num(o.w, v.Ww * (v.portrait ? 0.62 : 0.9)), y = num(o.y, v.groundY);
     var roles = arr(o.roles).map(function (r) { return roleKey(r, "civilian"); }), nat = nationKey(o.nation), sc0 = num(o.scale, v.portrait ? 0.32 : 0.36);
     if (!roles.length) roles = ["civilian", "civilian", "soldier", "nurse"];
     var out = [], perRow = Math.ceil(n / rows), k = 0, rnd = V.makeRand(num(o.seed, 29) + n);
@@ -2420,7 +2462,7 @@
   function splitVertical(o) { o = obj(o); return o.dir ? o.dir !== "horizontal" : !V.isPortrait; }
   function jagScreen(o) {
     o = obj(o);
-    if (!splitVertical(o)) { var y = H * num(o.at, 0.44); return jagPts(W + 20, y, -20, y, 12, u(26), 4); }
+    if (!splitVertical(o)) { var y = H * num(o.at, V.isPortrait ? 0.47 : 0.44); return jagPts(W + 20, y, -20, y, 12, u(26), 4); }
     var x = W * num(o.at, 0.5);
     return jagPts(x, -20, x, H + 20, V.isPortrait ? 16 : 12, u(V.isPortrait ? 20 : 26), 4);
   }
@@ -2431,7 +2473,7 @@
     if (!sh) { shot = makeShot("plain", 0, 1e9); sh = shot.shot; }
     var first = side !== "right" && side !== "bottom", pts = jagScreen(o), rect, poly, vert = splitVertical(o), ov = u(40);
     if (!vert) {
-      var yd = H * num(o.at, 0.44);
+      var yd = H * num(o.at, V.isPortrait ? 0.47 : 0.44);
       rect = first ? { x: 0, y: 0, w: W, h: yd + ov } : { x: 0, y: yd - ov, w: W, h: H - yd + ov };
       var ptsL = pts.map(function (p) { return [p[0] - rect.x, p[1] - rect.y]; });
       poly = first ? [[0, 0], [W, 0]].concat(ptsL) : ptsL.concat([[0, rect.h], [W, rect.h]]);
@@ -2442,9 +2484,12 @@
       poly = first ? [[0, 0]].concat(ptsR).concat([[0, H]]) : ptsR.concat([[rect.w, H], [rect.w, 0]]);
     }
     var clip = "polygon(" + poly.map(function (p) { return f1(p[0]) + "px " + f1(p[1]) + "px"; }).join(",") + ")";
-    var gy = num(o.groundY, !vert ? (first ? 880 : 560) : V.isPortrait ? 760 : 870);
+    // floor line: top half just above the divider; bottom half with the feet at 80% of the frame height (inside
+    // the safe area, above the platform buttons)
+    var gy = num(o.groundY, !vert ? (first ? clamp(((rect.h - ov - u(30)) / rect.h) * 1000, 700, 960) : clamp(((H * 0.8 - rect.y) / rect.h) * 1000, 450, 900)) : V.isPortrait ? 760 : 870);
     var hv = new View(sh, rect, { clip: clip, groundY: gy });
     hv.half = first ? "first" : "second";
+    hv.split = vert ? "vertical" : "horizontal";
     if (!sh.divider) {
       var dv = svg("svg", { class: "chs-div", width: W, height: H, viewBox: "0 0 " + W + " " + H }, null), d = S.jaggedD(o);
       svg("path", { d: d, fill: "none", stroke: INK, "stroke-width": f1(u(22)), "stroke-linejoin": "round" }, dv);
@@ -2463,6 +2508,7 @@
     var F = film_();
     o = obj(o);
     var t0 = tc0(at), x = num(o.x, 0.5) * W, y = num(o.y, 0.5) * H, r0 = num(o.r, u(170)), word = str(o.text) || "BOOM";
+    var cb = clampBox(x, y, r0 * 2, r0 * 2); x = cb.x + r0; y = cb.y + r0; // the whole star stays inside the safe area
     var g = svg("g", null, F.fxG), fs = r0 * 0.4, tw = measure(word, fs, 900);
     if (tw > r0 * 1.2) fs *= (r0 * 1.2) / tw;
     g.innerHTML = P(starD(0, 0, r0, r0 * 0.62, 13, -90), "#FFB23E", SK(INK, u(7))) + P(starD(0, 0, r0 * 0.72, r0 * 0.44, 11, -70), "#FFE066") +
@@ -2486,6 +2532,7 @@
     var el = div("ch-stamp", F.over), inner = div("ch-stamp-in", el);
     fillRich(inner, lay, "ch-sw");
     var bw = lay.w + u(70), bh = lay.h + u(48), x = num(o.x, 0.5) * W, y = num(o.y, 0.5) * H;
+    var sb = clampBox(x, y, bw * 1.06, bh * 1.25); x = sb.x + sb.w / 2; y = sb.y + sb.h / 2; // keep the tilted stamp inside the safe area
     el.style.width = f1(bw) + "px"; el.style.height = f1(bh) + "px"; el.style.left = f1(x - bw / 2) + "px"; el.style.top = f1(y - bh / 2) + "px";
     el.style.color = col; el.style.borderColor = col; el.style.borderWidth = f1(u(10)) + "px"; el.style.borderRadius = f1(u(22)) + "px";
     inner.style.outlineColor = col;
@@ -2527,7 +2574,7 @@
     var t0 = tc0(at == null ? 0.3 : at), until = o.until == null ? 1e9 : num(o.until, 1e9), Pt = V.isPortrait, sa = safe();
     var size = u(THUMB_SIZE[o.size] || num(o.size, 0) || THUMB_SIZE.lg), maxW = num(o.width, Pt ? 0.86 : 0.46) * W;
     maxW = Math.min(maxW, sa.w - u(20));
-    var lay = layoutRich(text || narrationTitle(), { size: size, minSize: size * 0.4, maxWidth: maxW, maxLines: num(o.maxLines, 3), weight: 900, lh: 1.02, upper: o.upper !== false });
+    var lay = layoutRich(text || narrationTitle(), { size: size, minSize: Math.max(size * 0.4, u(V.isPortrait ? 48 : 32)), maxWidth: maxW, maxLines: num(o.maxLines, 3), weight: 900, lh: 1.02, upper: o.upper !== false });
     var el = div("ch-thumb", F.over), sh = div("ch-thumb-t ch-thumb-sh", el), fr = div("ch-thumb-t ch-thumb-fr", el);
     fillRich(sh, lay, "ch-tw"); fillRich(fr, lay, "ch-tw");
     if (o.color) fr.style.color = o.color;
@@ -2535,7 +2582,7 @@
     [sh, fr].forEach(function (e) { e.style.setProperty("--st", f1(st * 2) + "px"); });
     sh.style.top = f1(st * 0.9) + "px";
     var kick = null, kh = 0;
-    if (str(o.kicker)) { kick = div("ch-kicker", el, plain(clean(o.kicker)).toUpperCase()); kick.style.fontSize = f1(Math.max(u(24), lay.size * 0.3)) + "px"; kh = Math.max(u(24), lay.size * 0.3) * 1.5 + u(10); }
+    if (str(o.kicker)) { kick = div("ch-kicker", el, plain(clean(o.kicker)).toUpperCase()); var ks = Math.max(u(V.isPortrait ? 44 : 30), lay.size * 0.3); kick.style.fontSize = f1(ks) + "px"; kh = ks * 1.5 + u(10); }
     var bw = lay.w + st * 2, bh = lay.h + st * 2 + kh;
     var bx = clampBox(num(o.x, 0.5) * W, num(o.y, Pt ? 0.22 : 0.3) * H, bw, bh);
     el.style.left = f1(bx.x) + "px"; el.style.top = f1(bx.y) + "px"; el.style.width = f1(bw) + "px"; el.style.height = f1(bh) + "px";
@@ -2555,11 +2602,12 @@
     F.boxes.push(function (t) { return t >= t0 && t < until ? [{ kind: "thumb", label: plain(text), x: bx.x, y: bx.y, w: bw, h: bh, moving: t < t0 + 0.3 }] : []; });
     return { el: el, box: bx, at: t0 };
   };
-  var TAG_SIZE = { lg: 76, md: 52, sm: 38 };
+  var TAG_SIZE = { lg: 76, md: 56, sm: 46 };
   S.dateTag = function (text, at, o) {
     var F = film_();
     o = obj(o);
-    var t0 = tc0(at == null ? 0.2 : at), until = o.until == null ? 1e9 : num(o.until, 1e9), txt = plain(clean(text)).toUpperCase() || "1939";
+    var t0 = tc0(at == null ? 0.2 : at), until = o.until == null ? 1e9 : num(o.until, 1e9), txt = plain(clean(text)).toUpperCase();
+    if (!txt) return null;
     var fs = u(TAG_SIZE[o.size] || num(o.size, 0) || TAG_SIZE.md), maxW = safe().w * 0.9;
     var tw = measure(txt, fs, 900);
     if (tw > maxW - fs) { fs *= (maxW - fs) / tw; tw = measure(txt, fs, 900); }
@@ -2587,7 +2635,8 @@
     o = obj(o);
     var t0 = tc0(at == null ? 0.3 : at), until = o.until == null ? 1e9 : num(o.until, 1e9), txt = plain(clean(text)).toUpperCase();
     if (!txt) return null;
-    var fs = u(num(o.size, 32)), tw = measure(txt, fs, 900), bw = tw + fs * 1.2, bh = fs * 1.6;
+    var fs = u(num(o.size, V.isPortrait ? 46 : 34)), tw = measure(txt, fs, 900), bw = tw + fs * 1.2, bh = fs * 1.6;
+    if (bw > safe().w) { fs *= safe().w / bw; tw = measure(txt, fs, 900); bw = tw + fs * 1.2; bh = fs * 1.6; }
     var el = div("ch-tag" + (o.dark ? " ch-tag-dark" : ""), F.over, txt);
     el.style.fontSize = f1(fs) + "px"; el.style.lineHeight = f1(bh) + "px"; el.style.width = f1(bw) + "px"; el.style.height = f1(bh) + "px";
     if (o.color) el.style.background = o.color;
@@ -2603,7 +2652,7 @@
     o = obj(o);
     if (!actor || !actor.__actor) return null;
     var t0 = tc0(at == null ? 0.3 : at), until = o.until == null ? 1e9 : num(o.until, 1e9), txt = plain(clean(text)).toUpperCase() || natName(actor.nation).toUpperCase();
-    var v = actor.view, fs = u(num(o.size, V.isPortrait ? 30 : 30)), tw = measure(txt, fs, 900), bw = tw + fs * 1.2, bh = fs * 1.6;
+    var v = actor.view, fs = u(num(o.size, V.isPortrait ? 44 : 32)), tw = measure(txt, fs, 900), bw = tw + fs * 1.2, bh = fs * 1.6;
     var el = div("ch-tag ch-name", F.over, txt);
     el.style.fontSize = f1(fs) + "px"; el.style.lineHeight = f1(bh) + "px"; el.style.width = f1(bw) + "px"; el.style.height = f1(bh) + "px";
     el.style.background = o.color || natColor(actor.nation);
@@ -2627,8 +2676,9 @@
   S.caption = function (text, at, o) {
     var F = film_();
     o = obj(o);
+    if (!plain(clean(text)).trim()) return null;
     var t0 = tc0(at == null ? 0.5 : at), until = o.until == null ? 1e9 : num(o.until, 1e9), sa = safe();
-    var lay = layoutRich(text, { size: u(num(o.size, V.isPortrait ? 50 : 46)), minSize: u(26), maxWidth: num(o.width, 0) ? num(o.width, 0.7) * W - u(56) : sa.w * (V.isPortrait ? 0.9 : 0.7), maxLines: 2, weight: 900, lh: 1.12 });
+    var lay = layoutRich(text, { size: u(num(o.size, V.isPortrait ? 54 : 46)), minSize: u(V.isPortrait ? 40 : 28), maxWidth: num(o.width, 0) ? num(o.width, 0.7) * W - u(56) : sa.w * (V.isPortrait ? 0.9 : 0.7), maxLines: 2, weight: 900, lh: 1.12 });
     var el = div("ch-cap", F.over);
     fillRich(el, lay, "ch-cw");
     var bw = lay.w + u(56), bh = lay.h + u(30);
@@ -2685,12 +2735,12 @@
   S.stat = function (value, at, o) {
     var F = film_();
     o = obj(o);
-    var t0 = tc0(at == null ? 0.4 : at), val = num(value, 0), dec = Math.max(0, Math.round(num(o.decimals, 0))), pre = str(o.prefix), suf = str(o.suffix);
+    var t0 = tc0(at == null ? 0.4 : at), val = num(value, 0), dec = Math.max(0, Math.round(num(o.decimals, 0))), pre = o.prefix == null ? "" : String(o.prefix), suf = o.suffix == null ? "" : String(o.suffix);
     var fs = u(num(o.size, 130)), label = plain(clean(o.label)).toUpperCase();
-    var full = pre + V.format(val, dec) + suf, tw = measure(full, fs, 900), lw = label ? measure(label, fs * 0.3, 900) : 0, bw = Math.max(tw, lw) + u(40), bh = fs * 1.15 + (label ? fs * 0.45 : 0);
+    var full = pre + V.format(val, dec) + suf, tw = measure(full, fs, 900), lw = label ? measure(label, Math.max(fs * 0.3, u(44)), 900) : 0, bw = Math.max(tw, lw) + u(40), bh = fs * 1.15 + (label ? Math.max(fs * 0.3, u(44)) * 1.5 : 0);
     var el = div("ch-stat", F.over), nv = div("ch-statn", el), lb = label ? div("ch-statl", el, label) : null;
     nv.style.fontSize = f1(fs) + "px"; nv.style.color = o.color || CREAM;
-    if (lb) lb.style.fontSize = f1(fs * 0.3) + "px";
+    if (lb) lb.style.fontSize = f1(Math.max(fs * 0.3, u(44))) + "px";
     var bx = clampBox(num(o.x, 0.5) * W, num(o.y, 0.4) * H, bw, bh);
     el.style.left = f1(bx.x) + "px"; el.style.top = f1(bx.y) + "px"; el.style.width = f1(bw) + "px"; el.style.height = f1(bh) + "px";
     var until = o.until == null ? 1e9 : num(o.until, 1e9), cd = num(o.dur, 1.0);
@@ -2711,7 +2761,7 @@
     o = obj(o);
     var t0 = tc0(from), t1 = to == null ? 1e9 : num(to, 1e9), sa = safe(), Pt = V.isPortrait;
     var maxW = num(o.width, Pt ? 0.62 : 0.3) * W, fs = u(num(o.size, Pt ? 50 : 46));
-    var lay = layoutRich(text || "...", { size: fs, minSize: fs * 0.55, maxWidth: maxW - u(50), maxLines: num(o.maxLines, 3), weight: 900, lh: 1.1 });
+    var lay = layoutRich(text || "...", { size: fs, minSize: Math.max(fs * 0.55, u(V.isPortrait ? 40 : 28)), maxWidth: maxW - u(50), maxLines: num(o.maxLines, 3), weight: 900, lh: 1.1 });
     var bw = lay.w + u(56), bh = lay.h + u(40);
     var el = div("ch-bub", F.over), sv = svg("svg", { class: "ch-bubsvg", width: W, height: H, viewBox: "0 0 " + W + " " + H }, null);
     F.over.insertBefore(sv, el);
@@ -2773,7 +2823,7 @@
     var F = film_();
     o = obj(o);
     var t0 = tc0(at == null ? 0.3 : at), until = o.until == null ? 1e9 : num(o.until, 1e9), sa = safe();
-    var lay = layoutRich(text, { size: u(V.isPortrait ? 64 : 70), minSize: u(30), maxWidth: sa.w * 0.82, maxLines: 1, weight: 900, upper: true });
+    var lay = layoutRich(text, { size: u(V.isPortrait ? 64 : 70), minSize: u(V.isPortrait ? 46 : 30), maxWidth: sa.w * 0.82, maxLines: V.isPortrait ? 2 : 1, weight: 900, upper: true, lh: 1.04 });
     var el = div("ch-banner", F.over), tx = div("ch-bant", el);
     fillRich(tx, lay, "ch-bnw");
     var bh = lay.h + u(36), bw = Math.min(sa.w, lay.w + u(140));
@@ -3424,6 +3474,16 @@
   S.safe = safe;
   S.u = u;
   S.find = kwFind;
+  // V.at with a warning: a cue word that is not in this scene's spoken words is reported to the scene check
+  // (only once there are word times), instead of silently landing on an estimate.
+  var badCue = {};
+  S.at = function (word, after) {
+    var t = V.find(word, after || 0);
+    if (t != null) return t;
+    if (V.words && V.words.length && !badCue[word]) { badCue[word] = 1; V.error("[cue] \"" + word + "\" is not spoken in this scene" + (after ? " after " + f2(after) + " s" : "") + ": check the word, or the scene's narration"); }
+    var e = kwFind(word, after);
+    return e != null ? e : clamp(num(after, 0), 0, D);
+  };
   S.lines = function (lines, after) { return findLines(arr(lines).map(str), after); };
   S.syncTimes = function (keys, o) { return syncTimes(keys, o); };
   S.ease = CE;

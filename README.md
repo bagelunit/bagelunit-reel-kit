@@ -6,7 +6,7 @@ Each person runs the kit on their own computer with their own Claude Code accoun
 
 > **Quick start** (when Node.js 22 or newer, Claude Code and, on a Mac, Homebrew are already installed; new to all this? begin at [Start here](#start-here-if-you-have-never-done-this-before)). 1) Download this kit. 2) In its folder run **`bash setup/install.sh`** (Windows: `node setup/install.mjs`), or let Claude Code run it with Message 1 below. 3) Open Claude Code there and type **`/brand-setup`** to make your brand's folder. 4) Open that folder and type **`/bagelunit-reels`** with your topic. Step by step: [Start here](#start-here-if-you-have-never-done-this-before).
 
-> **See what it makes:** [23 sample clips, 10 seconds each](docs/samples/README.md), one for every look: Print, 3D, Talking head and 20 scene styles.
+> **See what it makes:** [23 sample clips, 10 seconds each](docs/samples/README.md), one for every style: Print, 3D, Talking head and 20 more.
 
 > **Every command in one place:** [COMMANDS.md](COMMANDS.md), also as a [PDF](docs/commands.pdf) and a [spreadsheet](docs/commands.csv).
 
@@ -14,7 +14,7 @@ Each person runs the kit on their own computer with their own Claude Code accoun
 
 ## What you get
 
-**Three main styles and 20 scene styles.** Claude always asks which one before it starts a reel.
+**23 styles, one list.** Print, 3D, Talking head and 20 more (`kit styles`). Claude always asks which one before it starts a reel.
 
 | Style | Best for | Look |
 |---|---|---|
@@ -152,7 +152,7 @@ The full process, with its three approval gates, is in [docs/process.md](docs/pr
 
 | Path | What it is |
 |---|---|
-| `studio/` | The reel engine, installed as the Claude Code skill `bagelunit-reels` (`/bagelunit-reels`): three main styles plus 20 scene styles, the always-ask-the-style rule, the sticker host and the real-sound step. Changes are logged in `studio/LOCAL-CHANGES.md`. |
+| `studio/` | The reel engine, installed as the Claude Code skill `bagelunit-reels` (`/bagelunit-reels`): 23 styles in one folder (`studio/styles/`), the always-ask-the-style rule, the sticker host and the real-sound step. Changes are logged in `studio/LOCAL-CHANGES.md`. |
 | `template/` | The generic brand workspace. `/brand-setup` (or `node setup/new-brand.mjs <folder>`) copies it once per brand or project; start Claude Code inside the copy. It is self-contained and carries the licence: `CLAUDE.md` (house rules and first-run setup), `brand/`, `reels/`, `docs/`, and the skills in `.claude/skills/`. |
 | `template/docs/` | `first-reel.md` (your first reel, step by step), `prompts.md` (messages to copy and fill in), `after-posting.md` (your numbers), `connect.md` (connect Instagram, Facebook, Threads and the publisher, step by step), `dashboard.md` (the content dashboard), `auto-reply.md` (comment auto-reply and DMs), `auto-post.md` (posting on a schedule), `hook-and-review-playbook.md`, `craft-playbook.md` (what is on screen) and `style-ideas.md` (ideas for future scene styles). |
 | `template/publisher/` | The brand's own publisher: a Cloudflare Worker (free tier) that posts approved reels on Instagram, the Facebook Page, Threads, YouTube Shorts and TikTok at the approved time, runs keyword replies, and reports back to the dashboard. Dry run first; set up by the owner with `node publisher/scripts/setup.mjs`. |

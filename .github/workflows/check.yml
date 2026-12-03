@@ -89,6 +89,86 @@ jobs:
       - name: Score bar works (Gate C refuses a review under 90 out of 100, accepts 90 or more, records the owner's override)
         run: node setup/test-score-bar.mjs
 
+      - name: Hook workbench and plan checks
+        run: node setup/test-hook.mjs
+
+      - name: Verify gives one verdict (every check for the style kind, a draft is not failed on spec, build/qa.json untouched, the builder brief per style)
+        shell: bash
+        run: |
+          python -m pip install --quiet numpy
+          node setup/test-verify.mjs
+
+      - name: Cold-read counting works (none is zero, one bullet is one complaint)
+        run: |
+          python -m pip install --quiet numpy
+          node setup/test-coldread-count.mjs
+
+      - name: Format picker works (paid ad, UGC, product promo, explainer; timelines add up; reel files written)
+        run: node setup/test-format.mjs
+
+      - name: Visual critic and build fix loop (kit look, the verify look row, kit fix build)
+        run: |
+          python -m pip install --quiet numpy
+          node setup/test-look.mjs
+
+      - name: Blender hybrid layer works (word-to-frame contract, blender-fit verdicts and apply, refusals, check on synthetic frames, the Print and depth layers; real renders only where Blender is installed)
+        run: node setup/test-blender-hybrid.mjs
+
+      - name: Content format radar works (tiers against the account's own median, thin accounts, format tags, gaps, brief)
+        run: node setup/test-radar.mjs
+
+      - name: Canva import works (brief, size and blank checks, provenance, cover; needs ffmpeg)
+        run: node setup/test-canva.mjs
+
+      - name: Placements (4:5 and 1:1 crops of the 9:16 final, the safe box, refusal of a crop that cuts text, qa and verify rows; needs ffmpeg)
+        run: |
+          python -m pip install --quiet numpy
+          node setup/test-placements.mjs
+
+      - name: Paid-ad tools (kit variants, kit resize, kit localize)
+        run: node setup/test-ads-tools.mjs
+
+      - name: Autopilot (gate auto, present, gaps)
+        run: node setup/test-autopilot.mjs
+
+      - name: Style recommender works (topics to styles, no-face and constant-motion limits, the brand pool, learned nudge, kit start --topic)
+        run: node setup/test-stylepick.mjs
+
+      - name: Self-fixing script loop works (rounds, best version, next step, converged, restore-best)
+        run: node setup/test-fixloop.mjs
+
+      - name: Connectors layer and feedback loop work (spend ledger GO or ASK, connectors per stage and per reel, kit learn too few vs patterns)
+        run: |
+          node setup/test-spend-connectors.mjs
+          node setup/test-learn.mjs
+
+      - name: Sound plan works (plan sound lines become cues on words, #2 and object cues, unknown names and bad gains fail, the warnings, planned cues replace automatic ones)
+        run: node setup/test-soundplan.mjs
+
+      - name: Plan vs render trace works (beats on their words, late beats, drift is not a hit, grain is still, a cut with no change, the hero zone; skips without ffmpeg)
+        shell: bash
+        run: |
+          python -m pip install --quiet numpy
+          python3 studio/tools/tracecheck.py --selftest
+          node setup/test-trace.mjs
+
+      - name: Visual plan works (init cuts 1.5 to 5 s shots on the words, check rules and plan-check.json, refresh keeps author fields, scaffold stubs load for print, depth and a scenes style)
+        shell: bash
+        run: |
+          python3 studio/tools/plan.py --selftest
+          node setup/test-plan.mjs
+
+      - name: Animatic draws the checked plan (refusals, length, sheet, plan sha, actions on their words, red state, deterministic frames; renders need a browser)
+        run: node setup/test-animatic.mjs
+
+      - name: Voice direction works (markers parsed, per-provider text, clean words and timings, the Gate A fingerprint unchanged, no paid call)
+        run: node setup/test-direction.mjs
+
+      - name: Research sources work (sources.json, every claim mapped, stale volatile claims, promote never edits facts.md, evidence pack)
+        run: |
+          python3 studio/tools/sources.py --selftest
+          node setup/test-sources.mjs
+
       - name: Gates and audit fixes work (A, B, C in order; Gate C needs kit qa PASS and a review of this exact file; kit gate hash; brand settings in kit start; per-brand model; real-sound names and final name; talking words in the fact check; end hold in kit qa)
         shell: bash
         run: |
@@ -105,6 +185,10 @@ jobs:
         run: node setup/test-own-media.mjs
       - name: Suggested tools (catalog, detection, tips, checkup section)
         run: node setup/test-suggest.mjs
+      - name: Named examples (kit named lists real names and proposes facts rows)
+        run: node setup/test-named.mjs
+      - name: Kit defaults (decor counters, voice speed, handle position, gap check)
+        run: node setup/test-defaults.mjs
       - name: Free built-in voice works (provider choice, command splitting with no shell, word timing, pieces made once, Gate A still guards a paid voice; fake engines, no network)
         shell: bash
         run: node setup/test-localvoice.mjs

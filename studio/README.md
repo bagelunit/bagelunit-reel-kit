@@ -26,7 +26,6 @@ The engine room of the kit. It is installed once as the `bagelunit-reels` skill 
 |---|---|
 | `KIT.md` | the workflow your AI follows, start to finish |
 | `playbook/` | the craft that applies to every style: writing, staging, ideas, self-review, host, delivery |
-| `modes/<mode>/` | one self-contained mode each (print, depth, talking): its GUIDE.md, runtime, parts, starter and example shots (listed in each `examples/SHOTS.md`) |
-| `styles/` | the scene styles, synced from the styles repo |
+| `styles/` | every style, one folder each: print, depth and talking (GUIDE.md, runtime, parts, starter, example shots) and the 20 template styles (engine, art direction, templates). `kit styles` lists them; `STYLES.json` is the one registry |
 | `tools/` | voice, render, checks, gates, mixing, export |
 | `SETUP.md` | what each line of the checkup means, and how to fix it |

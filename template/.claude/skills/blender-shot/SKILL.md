@@ -19,6 +19,9 @@ Blender renders almost anything. This skill makes one 3-to-5 second shot per use
 transparent clip. A shot is only worth it when it earns its place in the reel (list it in the "Tools per scene" line of the reel's `STORYBOARD.md` at Gate B, for example "Scene 4: 3D (Blender) box with label").
 The owner sees each new subject (a mascot, a product, an object) before its first use in a reel.
 
+## The engine's Blender tools (use these first)
+For a shot in the visual plan, `kit blender-fit reels/<slug>` says which shots earn Blender and which stay code, and `kit blender reels/<slug> plan|clay|still|test|render|check --shot <id>` builds it staged (a grey clay still first, then colour, one test frame, then the full RGBA sequence) and proves it by numbers, with every beat on its spoken word. The engine ships 13 recipes (`kit blender recipes`). `playbook/blender-hybrid.md` is the architecture. The flow below is the older, by-hand route, still valid for a one-off.
+
 ## Before you start
 Inputs: the brief and the reel folder. Output: a transparent clip in `reels/<slug>/build/3d/`. Next step: join it to the scene, then `/reel-review`.
 - The shell scripts need bash (Mac, Linux). On Windows, use Git Bash or WSL, or run the ffmpeg and Blender commands directly (see `brand/library/3d/blender_shot.sh` for the exact arguments).

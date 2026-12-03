@@ -1,111 +1,180 @@
-# Pixel World - custom-mode API (`S` additions)
+# Pixel World - the drawing API for shot code
 
-Everything is drawn on ONE low-res canvas. Coordinates are **logical pixels** (not CSS px):
-`g.W × g.H` is about 320×180 (16:9), 180×320 (9:16) or 180×180 (1:1). Use `g.W`, `g.H`,
-`g.groundY` for layout; never `V.width`. All drawing is a pure function of time - schedule
-behaviour with times (`V.at("word")`), never mutate state inside draw callbacks.
+A shot is the body of `function scene(V, S, root)`. You write it fresh for every scene with the calls below; there are
+no ready-made scenes to pick. Start from `starter/01-intro.js` and borrow techniques from `examples/` (see
+`examples/README.md`).
+
+Everything is drawn on ONE low-res canvas that the page scales up by a whole number with hard pixel edges. All
+coordinates are **logical pixels**: `g.W x g.H` is 180 x 320 on a 1080 x 1920 reel (one logical pixel is 6 screen
+pixels), 320 x 180 in 16:9, 180 x 180 in 1:1. Lay out with `g.W`, `g.H`, `g.safe` and `g.groundY`, never `V.width`.
+Every frame is drawn from `t` alone: you only SCHEDULE things with times (from `S.cue("word")`), you never change
+state inside a draw callback.
+
+## Skeleton
+
+```js
+const g = S.game(root, { world: "castle", intro: "iris" });
+const sa = g.safe, gy = g.groundY;
+g.hud({ level: "WORLD 1-1 SLEEP", hearts: 3 });
+
+const tStart = S.cue("start"), tGrab = S.cue("screens");
+const kit = g.actor("kit", { x: sa.x0 + 22 });
+kit.emote("!", tStart - 0.15).walkTo(sa.cx + 36, tStart + 0.25, 1.2);
+kit.jump(tGrab - 0.28, { h: 16, dur: 0.5 });
+g.item("clock", { x: sa.cx + 38, y: gy - 36, at: tGrab, label: "No screens 1 hour before bed" });
+```
+
+## Timing: cue on spoken words
+
+- `S.cue(word, after?, fallback?)` is the time `word` is spoken (the first time after `after`). A word that is not in
+  this scene's narration is **reported** in `__scene.errors` (so `kit scene check` shows it) and placed by estimate,
+  or at `fallback`. Prefer it to `V.at`, which guesses silently. `g.cue` is the same.
+- Land a grab, a hit or a tick ON the word; start the move that leads to it 0.3 to 1 s earlier (`kit.runTo(x, t - 0.3, 0.26)`).
+- `S.landTimes([{label, keyword}], { first, tail, gap })` spreads beats for a list whose words may not all be spoken.
+- The first scene of a reel opens on its built picture (frame 0 shows the scene at 1 s, then it runs at three-quarter speed
+  until 4 s): put the hook (a title, the hero, the problem) on screen by the first word.
+
+## Portrait layout (1080 x 1920 = 180 x 320 logical)
+
+```text
+y   0..42   sky only (platform top bar covers it)        g.safe.y0 = 42
+y  42..72   HUD: hearts, score, level name, XP bar        g.hudHeight() = 30 with a level name
+y  72..198  the stage: sky, backdrop, hero, items, boss   g.groundY = 198 (62 %)
+y 198..265  free ground: menus, dialog, meters, counters  g.safe.y1 = 265
+y 265..320  ground only (caption bar covers it)
+x  10..160  the safe width (the right 20 px sit under the like / share buttons)   g.safe.cx = 85
+```
+
+- The ground area under the floor is the UI shelf: put `g.dialog`, `g.menu`, `g.meter` and `g.counter` there
+  (`y: gy + 14`). The stage above the floor is for the hero, items, enemies and bosses. Toasts slide in under the HUD.
+- One hero per beat, one window per beat. Close a window (`until`) before the next one opens in the same place.
+- Text: scale 1 capitals are 42 px tall on the reel (54 px with the outline: the smallest size, for labels and
+  dialog lines); scale 2 (84 px) for headlines,
+  numbers and menus that must read at a glance; scale 3 for one title. About 25 characters fit a line at scale 1,
+  12 at scale 2, 8 at scale 3.
+
+## Never still
+
+The kit fails a reel when any 0.3 s passes without a visible change. Pixel World animates on twos (12 drawings a
+second), and every game already moves on its own:
+
+- `drift` (default 24): the backdrop layers scroll as if a camera drifted at that many px/s, each at its own parallax
+  speed. The ground, the deco and everything you add stay put. `drift: 0` stops it.
+- `ambient` (default on): each world's own life behind the shot: birds, butterflies and petals on the hills; bats,
+  glowing motes and water drips in the cave; rain and night traffic in the city; bats, embers, fog and night clouds at
+  the castle; a streaming star field and shooting stars in space; fish and bubbles under water. `"low"` halves it,
+  `false` turns it off.
+- That baseline is enough for a calm beat in the busy worlds (city, cave, space, underwater); in `grassland` and
+  `castle` keep something of your own moving too: the hero walks, runs, jumps or cheers, a window types, a cursor
+  blinks, a counter counts, an enemy patrols, or the camera follows (`g.follow`).
+- After the last beat, keep life on screen until the cut: `kit.cheer(t, 3)` hops until the end, a bubble or a banner
+  waves its letters.
 
 ## Game
 
-```js
-const g = S.game(root, { world: "cave", hud: null, intro: "iris" });
-g.hud({ level: "WORLD 2-1 DEEP ROCK" });     // hearts, score, level name, XP bar (= narration progress)
-```
-
-`S.game(root, opts)` → game. opts: `world` (`grassland|cave|city|castle|space|underwater`),
-`groundY` (default 80 % of H, 62 % in portrait), `length` (level length for decorations),
-`intro` (`iris|dither|wipe|none`), `background:false` (plain `bgColor`), `deco:false`,
-`hearts`, `maxHearts`, `score`.
+`S.game(root, opts)` returns the game `g`. opts:
+`world` (`grassland cave city castle space underwater`; aliases like `forest`, `ocean`, `dungeon` work; an unknown
+name is reported), `intro` (`iris dither wipe none`, 0.3 s), `groundY` (logical px, default 62 % of H in portrait,
+80 % in wide), `drift`, `ambient`, `background: false` (flat `bgColor`), `deco: false` (no ground props), `hearts`,
+`maxHearts`, `score`, `length`.
 
 | Member | Does |
 |---|---|
-| `g.W, g.H, g.groundY, g.portrait, g.square, g.landscape` | layout |
-| `g.follow(actor, {lead})` | camera follows an actor (side-scroll) |
-| `g.camera([[t, x], …])` / `g.camFn = t => x` | scripted camera |
-| `g.platform(x, y, w)` / `g.gap(x, w)` | floating platform / pit in the ground (world coords) |
-| `g.item(icon, {x, y, at, label, value, appear, toast, title})` | collectible floating until `at`, then pops with +value, sparkle, and an ITEM GET! toast showing `label` |
-| `g.enemy(type, {x, y, appear, defeat, label, patrol, tint})` | `slime bat spike ghost bugbot`; `label` shows a red tag; `defeat` squashes it (+200) |
-| `g.dialog([{who, text, at, end, name}], {y, h, style})` | RPG box with portrait + typewriter synced to the voice; the speaker's mouth moves |
-| `g.narrate({who:"orla", y, h})` | the whole narration in a paged dialog box |
-| `g.toast(label, at, {icon, title, style, dur, pos:"top"|"bottom"})` | slide-in notification window |
-| `g.banner(text, at, {scale, y, dur, color})` | big bouncing pixel headline (STAGE CLEAR!) |
-| `g.window(x, y, w, h, {at, until, style, title, text, draw(gg,t,x,y,w,h)})` | RPG window (`blue dark red green gold paper`) |
-| `g.label(text, x, y, {at, until, color, scale, align})` | pixel text on the UI layer |
-| `g.burst(x, y, at, {n, colors, speed, life, gravity, screen})` | particles |
-| `g.explode(x, y, at, {big})` · `g.sparkle(x, y, at)` · `g.popup("+1", x, y, at)` | game juice |
-| `g.shake(at, power, dur)` · `g.flash(at, color, dur)` | screen shake / flash |
-| `g.score(at, value)` · `g.loseHeart(at)` · `g.gainHeart(at)` | HUD counters |
-| `g.draw((ctx, t, camX) => …, z)` | custom world-layer drawing (subtract `camX` from world x) |
-| `g.overlay((ctx, t) => …, z)` | custom UI-layer drawing (screen coords) |
+| `g.W, g.H, g.groundY, g.safe, g.portrait, g.square, g.landscape` | layout; `g.safe` is `{x0, y0, x1, y1, w, h, cx, cy}` in logical px |
+| `g.hud({ level, hearts, maxHearts, score, xp })` | hearts, a 6-digit score (`score: false` hides it), the level name, an XP bar that fills with the scene (`xp: false` hides it). `g.hudHeight()` |
+| `g.follow(actor, { at, lead, min })` | the camera follows an actor (side-scroll); `at` = where the actor sits across the frame (0.35) |
+| `g.camera([[t, x], ...])` or `g.camFn = (t) => x` | a scripted camera (world x of the left edge) |
+| `g.platform(x, y, w)` / `g.gap(x, w)` | a floating platform / a pit in the ground (world coords) |
+| `g.shake(at, power, dur)` / `g.flash(at, color, dur)` | screen shake / a full-screen flash |
+| `g.score(at, value)` / `g.loseHeart(at)` / `g.gainHeart(at)` | HUD counters |
+| `g.draw((ctx, t, camX) => ..., z)` | your own drawing in the world (subtract `camX` from world x) |
+| `g.overlay((ctx, t) => ..., z)` | your own drawing on the screen layer (no camera) |
 
 ## Actors (the cast)
 
-```js
-const kit = g.actor("kit", { x: 40 });       // kit | orla | bolt | vex | mo   (S.cast)
-kit.walkTo(220, V.at("forest"));              // walk (speed 55 px/s) - or walkTo(x, at, dur)
-kit.runTo(400, V.at("hurry"));
-kit.jump(V.at("leap"), { h: 20, dur: 0.55, to: g.groundY - 30, dx: 0 });  // to = new floor (land on a platform)
-kit.cheer(V.at("yes"), 1.2);  kit.hurt(V.at("ouch"));  kit.pose("think", 1, 2);
-kit.face(-1, 2.5);  kit.talk(t0, t1);  kit.hide(t);  kit.show(t);
-```
-Options: `x, y (floor), face, scale (1|2), z, shadow`. Poses (`S.poses`): idle0/1, walk0–3,
-run0–3, jump, cheer0/1, hurt, attack, talk, point, think. Mouths open on spoken words
-automatically while the actor has a dialog line.
+`g.actor(id, opts)`: `kit` (the hero), `orla` (the mentor), `bolt` (robot sidekick), `vex` (rival), `mo`
+(merchant). An unknown id is reported. opts: `x`, `y` (floor, default `g.groundY`), `face` (`1`/`"right"`,
+`-1`/`"left"`), `scale` (1 or 2), `z`, `shadow`, `hidden: true` (use `show(t)`).
 
-## Art & helpers
+| Method | Does |
+|---|---|
+| `walkTo(x, at, dur?)` / `runTo(x, at, dur?)` | walk (55 px/s) or run (110 px/s); with `dur` it takes exactly that long |
+| `jump(at, { h, dur, to, dx })` | hop `h` px; `to` = the new floor (land on a platform); `dx` = travel while in the air |
+| `pose(name, t0, t1?)` | `idle0 idle1 walk0-3 run0-3 jump cheer0 cheer1 hurt attack talk point think` (`S.poses`) |
+| `cheer(at, dur)` / `hurt(at, dur)` | hop with arms up / blink and recoil |
+| `face(dir, at)` / `talk(t0, t1)` / `hide(at)` / `show(at)` | facing, mouth, visibility (`show` blinks in) |
+| `emote(kind, at, dur)` | a pop-up symbol over the head: `! ? heart zzz star wow angry note idea sweat ...` |
+| `bubble(text, at, until?, { maxWidth, scale })` | a short speech bubble (1 to 4 words) that follows the actor and types out |
+| `xAt(t)`, `yAt(t)`, `headY(t)` | where it is (world px), for placing things on it |
 
-- `S.sprite(name, {pose, frame, tint})` → canvas: cast frames, items (`S.items`: coin gem heart star key scroll potion book sword shield bulb trophy chest crystal clock bag gear flag bomb leaf zap chip map), enemies (`S.enemies`), bosses (`S.bosses`: blob golem eye), decorations.
-- `S.portrait(id, {talking})` → 16×16 bust canvas.
-- `S.pixel.text(ctx, str, x, y, {color, scale, outline, shadow, align, n, wave, top})` - bitmap font (11 px line height); `n` = visible chars (typewriter).
-- `S.pixel.measure(str, scale)`, `S.pixel.wrap(str, maxW, scale)`, `S.pixel.window(ctx, x, y, w, h, {style, open})`, `S.pixel.dither(ctx, x, y, w, h, color, coverage)`, `S.pixel.gradient(ctx, x, y, w, h, colors)`, `S.pixel.textClock(text, t0, t1)` → `{n(t), speaking(t)}`.
-- `S.palette` - named colours (`ink white yellow red blue green …`).
-- `S.render(templateId, root, props)` also works inside custom code.
+Mouths move by themselves while the actor has a dialog line on screen.
 
-Sizes: hero sprite ≈ 24×28 px, items 10–12 px, font cap height 7 px. Keep 4 px margins.
+## Things in the level
 
-## Added by the engine (2026-11-12)
+- `g.item(icon, { x, y, at, label, value, title, appear, toast, toastDur, toastPos })` floats and bobs until `at`,
+  then pops with `+value` (default 100), a sparkle and a toast (`ITEM GET!` or `title`) showing `label`.
+  Icons (`S.items`): `coin gem heart star key scroll potion book sword shield bulb trophy chest crystal clock bag gear
+  flag bomb leaf zap chip map`; an unknown icon is picked from the label (`S.iconFor(label)`).
+- `g.enemy(type, { x, y, appear, defeat, label, labelAt, patrol, value, tint })`: `slime bat spike ghost bugbot`
+  (`S.enemies`). `label` shows a red tag (the problem it stands for); `defeat` squashes it (`value: 0` = no points).
+- `g.boss(type, { x, y, name, appear, hits: [t...], defeat, hp, scale, value })`: `blob golem eye` (`S.bosses`).
+  It rises in at `appear`, flashes and recoils on every hit, its HP window (`hp: false` hides it, or
+  `{x, y, w}`) drains hit by hit, and it explodes at `defeat`. Returns `{ x, y, w, h, top, hpAt(t) }`.
 
-Everything above works as written. These are the extra options and helpers the engine adds.
+## Windows and text (screen layer)
 
-**Game**
-- `S.game` options also take `groundY` (logical px) and `bgColor`. `g.safe` is the safe area in logical
-  px `{x0, y0, x1, y1, w, h, cx, cy}` (tall frames: platform buttons cover the top 13 % and bottom 25 %).
-  Keep text, windows and the hero inside it; the ground and sky may fill the rest.
-- `g.hud({ level, hearts, maxHearts, score, xp })`: `score: false` hides the counter, `xp: false` hides
-  the narration bar. `g.hudHeight()` is the HUD height, for placing windows under it.
-- `g.dialog(lines, { y, h, bottom, until, style, after })`: with no `h` the box is just tall enough for
-  the longest line (4 lines wide, 7 tall, then it pages). `until` closes it. A line's `at`/`end` pin
-  its typing; without them each word types when it is spoken. Returns `{ lines, y, h, t0, t1 }`.
-- `g.narrate({ who, y, h })` splits the narration into sentences and calls `g.dialog`.
-- `g.enemy(type, { ..., labelAt, value })`: the red tag shows from `labelAt`; `value: 0` defeats it
-  without points (a poof).
-- `g.item(icon, {...})` picks an icon from the label when `icon` is unknown (`S.iconFor(label)`).
-- `g.popup(text, x, y, at, { color, dur, scale, screen })`, `g.sparkle(x, y, at, { screen })` and
-  `g.explode(x, y, at, { big, screen })`: `screen: true` uses UI coordinates instead of world ones.
-- `g.label(text, x, y, { ..., type, cps, wave, z, outline, shadow })`: `type: true` types it out.
-- `g.window(x, y, w, h, { ..., z, type, cps })`; `g.banner(text, at, { ..., x })`.
-- `g.actor(id, { ..., hidden: true })` starts hidden (use `show(t)`); `actor.headY(t)` is the top of
-  the head in world px (for markers and bubbles).
+- `g.dialog([{ who, text, at, end, name }], { y, h, bottom, until, style, after })`: an RPG box with a portrait and
+  a name plate. Without `at` each word types when it is spoken, so **repeat the narration words** in `text`. The box
+  is as tall as the longest line (pages after 7 lines). Default place: the bottom of the safe area.
+  `g.narrate({ who })` puts the whole narration in the box, sentence by sentence.
+- `g.menu(rows, { x, y, w, h, title, at, until, picks, check, strike, dim, scale, style })`: rows are strings or
+  `{ text, icon }`. The cursor moves to row k at `picks[k]` and the row turns yellow; `check: true` draws a checkbox
+  per row that ticks at its pick (a quest log); `dim: true` greys rows not reached yet. Returns `{ x, y, w, h, rowY(k) }`.
+- `g.meter(x, y, w, { label, from, to, at, dur, open, until, color, value, scale, window, style })`: a stat bar that
+  fills from `from` to `to` (0 to 1). `value` is `false`, a fixed string shown when full, or `(p, t) => text`;
+  default a percentage.
+- `g.counter(x, y, { from, to, at, dur, decimals, prefix, suffix, scale, color, align, show, until })`: a big
+  rolling number with thousands separators; it shrinks to fit the safe width.
+- `g.banner(text, at, { scale, x, y, dur, color })`: a big bouncing headline with waving letters (STAGE CLEAR!). It
+  fits the safe width in up to 2 lines; a text too long for that is cut and reported. Keep it to about 3 words.
+- `g.toast(label, at, { icon, title, style, dur, pos: "top" | "bottom" })`: a notification that slides in.
+- `g.window(x, y, w, h, { at, until, style, title, text, type, cps, draw(ctx, t, x, y, w, h) })`: an RPG window.
+  Styles everywhere: `blue dark red green gold paper`.
+- `g.label(text, x, y, { at, until, color, scale, align, type, cps, wave, outline, shadow, maxWidth, maxLines })`:
+  pixel text. Text that would cross the safe edge wraps (and steps down a scale for a word that cannot fit).
+- `*word*` in any text draws that word in yellow.
 
-**Text**
-- `S.pixel.text` options: `y` is the top of the capitals unless `top: false` (then it is the baseline);
-  `*word*` draws in the `em` colour (default yellow); `color` may be `[top, bottom]` for a two-tone
-  logo; `depth` (rows) and `depthColor` add an extrusion; `wave` is the time `t` (letters bob by
-  `waveAmp` px, default 1); `lineHeight` (default 11). Returns `{ w, h }`.
-- `S.pixel.fit(text, maxW, maxLines, [3, 2, 1])` returns `{ scale, lines }`: the largest scale where
-  every word fits and the text wraps into `maxLines`. `S.pixel.height(lines, scale)` is the block height.
-- `S.pixel.wrap` balances lines (no lone last word). The font covers Latin letters, digits and common
-  punctuation; accents are dropped (e becomes e) and other scripts show `?`.
-- `S.pixel.textClock(text, t0)` with no `t1` aligns the typing to the spoken words after `t0`.
-- Shapes: `S.pixel.rect(ctx, x, y, w, h, color)`, `ellipse(ctx, cx, cy, rx, ry, color)`,
-  `line(ctx, x0, y0, x1, y1, color)`, `ring(ctx, cx, cy, r, color)`.
+## Juice
 
-**Art and data**
-- `S.sprite("mini-kit")` (any cast id) is the small overworld token used by `world-map`.
-- `S.worlds`, `S.castInfo` (names and colours), `S.safe()`, `S.size` (`{ W, H, scale }`),
-  `S.landTimes(list, { first, tail, gap })` (beat times for `[{label, keyword}]`, as the templates use).
-- `S.inspect(t)` returns screen boxes of what is on screen (used by `core/test-style.mjs`).
+`g.burst(x, y, at, { n, colors, speed, life, gravity, screen })`, `g.explode(x, y, at, { big, screen })`,
+`g.sparkle(x, y, at, { screen })`, `g.popup(text, x, y, at, { color, dur, scale, screen })`. World coordinates
+unless `screen: true`.
+
+## Drawing your own pixels
+
+Inside `g.draw` / `g.overlay`: `S.pixel.text(ctx, str, x, y, { color, em, scale, outline, shadow, align, n, wave,
+waveAmp, depth, depthColor, lineHeight, top })` (y is the top of the capitals; returns `{w, h}`),
+`S.pixel.measure(str, scale)`, `S.pixel.wrap(str, maxW, scale)`, `S.pixel.fit(str, maxW, maxLines, [3, 2, 1])`
+(`{scale, lines}`), `S.pixel.height(lines, scale)`, `S.pixel.window(ctx, x, y, w, h, { style, open })`,
+`S.pixel.rect / ellipse / line / ring / dither / gradient`, `S.pixel.textClock(text, t0, t1?)` (`{ n(t), speaking(t) }`,
+typing aligned to the spoken words). Art: `S.sprite(name, { pose, frame, tint })` returns a canvas for a cast frame,
+an item, an enemy, a boss or `mini-<cast id>` (a world-map token); `S.portrait(id, { talking })`; `S.palette`
+(`ink white yellow red blue green ...`). The font covers Latin letters, digits and common punctuation; accents are
+dropped and other scripts show `?`.
+
+## Checks and limits
+
+- `S.inspect(t)` returns the screen boxes the kit checks against the safe area. Keep text, windows and the hero
+  inside `g.safe`; the sky and the ground may fill the rest.
+- Never use DOM text, CSS animation, `Math.random` or the clock: all motion comes from `t` (the runtime seeds
+  `Math.random`, but placement should come from fixed numbers so a re-render is identical).
+- Never invent new named characters; the cast, enemies and bosses are the only people and creatures.
+- `S.render(id, root, props)` still runs the engine's old built-in scenes (used for the error fallback). Do not plan a
+  reel with it: every scene is shot code.
 
 ## Opening (`enter`, every style)
 
-A scene option, not a template prop. `"enter": "none"` makes the scene open on its built picture: frame 0 already shows the subject and the title instead of an empty build-in, so a reel's hook frame is never blank. Frame 0 shows the scene as it is at 1 s; it then runs at half speed until it meets the real clock at 2 s, so the opening never stands still, and after that time is untouched, so the voice and the word cues stay in sync (a cue in the first 2 s lands up to 1 s early). A number sets that start point in seconds (0 to 3). Give it to `core/build-scene.mjs --enter none`, or as `"enter"` in a scene's props (taken out before the template sees them). In custom code `V.enter` is the hold in seconds (0 for a normal build-in). Use it on the first scene of a reel; later scenes keep their build-in, which reads as the cut.
+`"enter": "none"` (the kit gives it to the first scene) makes a scene open on its built picture: frame 0 shows the
+scene as it is at 1 s, then it runs at three-quarter speed until it meets the real clock at 4 s, so the opening never stands
+still and the word cues stay in sync after 2 s (a cue in the first 4 s lands up to 1 s early). A number sets that
+start point in seconds (0 to 3). `V.enter` is the hold in seconds (0 for a normal build-in).

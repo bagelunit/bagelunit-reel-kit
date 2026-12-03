@@ -1,0 +1,66 @@
+{
+ "viewer": "a small shop owner who takes card payments",
+ "promise": "cut the card fee on your till before Friday with one phone call",
+ "announced_count": 0,
+ "beats": [
+  {
+   "id": 1,
+   "role": "context",
+   "says": "Friday deadline to cut the card fee",
+   "so_what": "",
+   "opens": [
+    "how-to-cut"
+   ],
+   "closes": [],
+   "words": 12,
+   "visual": "a till receipt with the fee circled",
+   "cue": "fee"
+  },
+  {
+   "id": 2,
+   "role": "lean",
+   "says": "the fee is forty dollars a week",
+   "so_what": "",
+   "opens": [],
+   "closes": [],
+   "words": 12,
+   "visual": "coins sliding off the counter",
+   "cue": "percent"
+  },
+  {
+   "id": 3,
+   "role": "snapback",
+   "says": "they only drop it when you ask",
+   "so_what": "",
+   "opens": [],
+   "closes": [],
+   "words": 12,
+   "visual": "a phone ringing on the counter",
+   "cue": "catch"
+  },
+  {
+   "id": 4,
+   "role": "payoff",
+   "says": "open the statement, call, ask for the shop rate",
+   "so_what": "call your card company and ask for the rate they give a shop your size",
+   "opens": [],
+   "closes": [
+    "how-to-cut"
+   ],
+   "words": 45,
+   "visual": "hands dialing with the statement beside them",
+   "cue": "statement"
+  },
+  {
+   "id": 5,
+   "role": "ask",
+   "says": "save and send",
+   "so_what": "",
+   "opens": [],
+   "closes": [],
+   "words": 12,
+   "visual": "the save icon fills in",
+   "cue": "save"
+  }
+ ]
+}

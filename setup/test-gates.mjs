@@ -30,7 +30,7 @@ const out = (r) => `${r.stdout || ''}${r.stderr || ''}`;
 const py = (args, opts = {}) => spawnSync(PY, args, { encoding: 'utf8', env, ...opts });
 const node = (args, opts = {}) => spawnSync('node', args, { encoding: 'utf8', env, ...opts });
 const has = (cmd) => spawnSync(cmd, ['-version'], { encoding: 'utf8' }).status === 0;
-const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+const fileSha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 const W = (f, body) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, body); };
 
 /* ── 1 to 3: the gates, on a reel outside any brand folder (the engine on its own is a gate user too) ───────────────── */
@@ -51,14 +51,38 @@ assert.notEqual(r.status, 0);
 assert.match(out(r), /Gate A \(script\) and Gate B \(visual plan\) are not recorded/);
 r = rec('B', '--skip-order');
 assert.notEqual(r.status, 0, '--skip-order needs a reason');
-r = rec('B', '--skip-order', 'owner approved the plan before the script');
+r = rec('B', '--skip-order', 'owner approved the plan before the script', '--skip-plan', 'test: no plan yet');
 assert.equal(r.status, 0, out(r));
-assert.match(text(), /Gate B \(visual plan\) approved \[GATE ORDER SKIPPED: owner approved the plan before the script \(missing: Gate A\)\]/);
+assert.match(text(), /Gate B \(visual plan\) approved \[.*GATE ORDER SKIPPED: owner approved the plan before the script \(missing: Gate A\)/);
 r = rec('A', '--skip-facts', 'test', '--skip-script-review', 'test');
 assert.equal(r.status, 0, out(r));
 assert.match(text(), /Gate A \(script\) approved/);
 r = rec('B');
-assert.equal(r.status, 0, `Gate B after Gate A: ${out(r)}`);
+assert.notEqual(r.status, 0, 'Gate B without a checked visual plan is refused');
+assert.match(out(r), /there is no visual-plan\.json/);
+r = rec('B', '--skip-plan');
+assert.notEqual(r.status, 0, '--skip-plan needs a reason');
+// a checked plan and an animatic drawn from it: Gate B accepts, and refuses again when the plan changes
+const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+W(path.join(reel, 'visual-plan.json'), JSON.stringify({ version: 1, style: 'print', shots: [{ id: '01' }, { id: '02' }] }));
+W(path.join(reel, 'build', 'animatic.mp4'), 'not a real video, an animatic');
+const planSha = fileSha(path.join(reel, 'visual-plan.json'));
+W(path.join(reel, 'build', 'plan-check.json'), JSON.stringify({ ok: true, result: 'PASS', plan_sha256: planSha, summary: {} }));
+r = rec('B');
+assert.notEqual(r.status, 0, 'a plan with no animatic is refused');
+assert.match(out(r), /there is no animatic/);
+W(path.join(reel, 'build', 'animatic.json'), JSON.stringify({ plan_sha256: planSha, video: 'build/animatic.mp4', video_sha256: fileSha(path.join(reel, 'build', 'animatic.mp4')), seconds: 10 }));
+W(path.join(reel, 'visual-plan.json'), JSON.stringify({ version: 1, style: 'print', shots: [{ id: '01' }, { id: '02' }, { id: '03' }] }));
+r = rec('B');
+assert.notEqual(r.status, 0, 'a plan changed after its check is refused');
+assert.match(out(r), /plan changed after it was checked/);
+W(path.join(reel, 'visual-plan.json'), JSON.stringify({ version: 1, style: 'print', shots: [{ id: '01' }, { id: '02' }] }));
+r = rec('B');
+assert.equal(r.status, 0, `Gate B with a checked plan and its animatic: ${out(r)}`);
+assert.match(text(), /Visual plan: PASS \(2 shots, animatic [0-9a-f]{12}\) \[plan [0-9a-f]{12}\]/);
+fs.rmSync(path.join(reel, 'visual-plan.json'));     // the Gate C cases below are about qa and the review: the verify rule (a reel with a plan) is tested after them
+fs.rmSync(path.join(reel, 'build', 'plan-check.json'));
+fs.rmSync(path.join(reel, 'build', 'animatic.json'));
 
 // hash: gate.py and kit gate print the first 12 hex of the newest out/*.mp4
 const video = path.join(reel, 'out', 'r.mp4');
@@ -115,7 +139,33 @@ assert.notEqual(r.status, 0, '--skip-qa needs a reason');
 r = rec('C', '--skip-facts', 'test', '--skip-qa', 'sync is off by a breath on purpose');
 assert.equal(r.status, 0, out(r));
 assert.match(text(), /QA NOT PASSED: sync is off by a breath on purpose \(kit qa says FAIL \(failed: sync\)\)/);
-console.log('gates: order, qa, review fingerprint, hash: ok');
+// a reel with a visual plan also needs a passing kit verify of THIS file at Gate C
+W(path.join(reel, 'visual-plan.json'), JSON.stringify({ version: 1, style: 'print', shots: [{ id: '01' }] }));
+W(path.join(reel, 'build', 'qa.json'), JSON.stringify({ result: 'PASS', sha256: sha(video), checks: [] }));
+const verifyFile = path.join(reel, 'build', 'verify.json');
+const withSkips = (...a) => rec('C', '--skip-facts', 'test', ...a);
+r = withSkips();
+assert.notEqual(r.status, 0, 'a planned reel without kit verify is refused at Gate C');
+assert.match(out(r), /there is no build\/verify\.json/);
+W(verifyFile, JSON.stringify({ result: 'PASS', video_sha256: 'f'.repeat(64), checks: [{ name: 'pace', status: 'PASS' }] }));
+r = withSkips();
+assert.notEqual(r.status, 0);
+assert.match(out(r), /kit verify was run on a different file/);
+W(verifyFile, JSON.stringify({ result: 'FAIL', video_sha256: sha(video), checks: [{ name: 'trace', status: 'FAIL' }, { name: 'pace', status: 'PASS' }] }));
+r = withSkips();
+assert.notEqual(r.status, 0);
+assert.match(out(r), /kit verify found a FAIL \(trace\)/);
+r = withSkips('--skip-verify');
+assert.notEqual(r.status, 0, '--skip-verify needs a reason');
+r = withSkips('--skip-verify', 'owner checked it by eye');
+assert.equal(r.status, 0, out(r));
+assert.match(text(), /VERIFY NOT PASSED: owner checked it by eye/);
+W(verifyFile, JSON.stringify({ result: 'WARN', video_sha256: sha(video), checks: [{ name: 'pace', status: 'PASS' }, { name: 'trace', status: 'WARN' }] }));
+r = withSkips();
+assert.equal(r.status, 0, out(r));
+assert.match(text(), /Verify: WARN \(2 checks, [0-9a-f]{12}\)/);
+fs.rmSync(path.join(reel, 'visual-plan.json'));
+console.log('gates: order, qa, review fingerprint, hash, verify: ok');
 
 /* ── 4: kit start takes the brand's own settings ─────────────────────────────────────────────────────────────────────── */
 const made = node([path.join(kit, 'setup', 'new-brand.mjs'), path.join(tmp, 'acme')]);

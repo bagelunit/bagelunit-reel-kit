@@ -41,26 +41,14 @@ C.applyBrandCta(reel, { cta: { tested_keywords: ['KIT'] } });
 assert.deepEqual(reel.cta, { keyword: 'KIT', counter: 12 });
 ok('applyBrandCta sets keyword and line, moves the depth tile, keeps other cta settings, leaves the sample keyword when none is tested');
 
-const sty = path.join(REPO, 'studio', 'styles');
-const ids = JSON.parse(fs.readFileSync(path.join(sty, 'STYLES.json'), 'utf8')).styles.map((s) => s.id);
-for (const id of ids) {
-  const defs = JSON.parse(fs.readFileSync(path.join(sty, id, 'templates.json'), 'utf8'));
-  const sc = C.ctaScene(defs, { keyword: 'bake', text: 'Free setup' });
-  assert.ok(sc, `${id}: no closing scene could be made`);
-  assert.ok(defs.some((t) => t.id === sc.template), `${id}: ${sc.template} is not one of its templates`);
-  assert.ok(Object.values(sc.props).includes('BAKE'), `${id}: the keyword is not in the scene`);
-  assert.match(sc.narration, /Comment BAKE/);
-}
-assert.equal(C.ctaScene([], { keyword: 'BAKE' }), null); assert.equal(C.ctaScene([{ id: 'x', propsSchema: {} }], { keyword: '' }), null);
-ok(`a closing keyword scene can be made for all ${ids.length} scene styles, from each style's own template`);
 
 for (const mode of ['print', 'depth', 'talking']) {
-  const j = JSON.parse(fs.readFileSync(path.join(REPO, 'studio', 'modes', mode, 'starter', 'reel.json'), 'utf8'));
+  const j = JSON.parse(fs.readFileSync(path.join(REPO, 'studio', 'styles', mode, 'starter', 'reel.json'), 'utf8'));
   assert.ok(j.cta && typeof j.cta.keyword === 'string' && 'text' in j.cta, `${mode} starter reel.json needs cta.keyword and cta.text`);
 }
-const printCta = fs.readFileSync(path.join(REPO, 'studio', 'modes', 'print', 'starter', 'scenes', 'cta.js'), 'utf8');
-assert.match(printCta, /REEL\.cta\.text/); assert.match(fs.readFileSync(path.join(REPO, 'studio', 'modes', 'depth', 'starter', 'shots', '05-ask.js'), 'utf8'), /cta\.text/);
-assert.match(fs.readFileSync(path.join(REPO, 'studio', 'modes', 'talking', 'starter', 'scenes.js'), 'utf8'), /REEL\.cta\.text/);
+const printCta = fs.readFileSync(path.join(REPO, 'studio', 'styles', 'print', 'starter', 'scenes', 'cta.js'), 'utf8');
+assert.match(printCta, /REEL\.cta\.text/); assert.match(fs.readFileSync(path.join(REPO, 'studio', 'styles', 'depth', 'starter', 'shots', '05-ask.js'), 'utf8'), /cta\.text/);
+assert.match(fs.readFileSync(path.join(REPO, 'studio', 'styles', 'talking', 'starter', 'scenes.js'), 'utf8'), /REEL\.cta\.text/);
 new Function(printCta);   // the scene file parses
 ok('the print, depth and talking starters carry cta.keyword and cta.text and read both');
 

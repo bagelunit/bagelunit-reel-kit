@@ -4,7 +4,7 @@
 html, body { background: #FFE3C2; }
 .ct {
   position: absolute; inset: 0; overflow: hidden; background: #FFE3C2; color: #2A2140;
-  font-family: "Baloo 2", "Fredoka", "Nunito", "Trebuchet MS", "Segoe UI", Inter, "Noto Sans", system-ui, sans-serif;
+  font-family: "Baloo 2", "Fredoka", "Nunito", "Trebuchet MS", "Segoe UI", Inter, "Noto Sans", "Fallback", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 .ct-layer { position: absolute; left: 0; top: 0; display: block; overflow: visible; }
@@ -85,3 +85,10 @@ html, body { background: #FFE3C2; }
 }
 .ct-cap .ct-said { color: #FFFFFF; }
 .ct-cap .ct-now { color: #FFE066; }
+
+/* the film layer: above every shot, so captions and the cut flash run across cuts */
+.ct-film {
+  position: absolute; inset: 0; z-index: 50; pointer-events: none; color: #2A2140;
+  font-family: "Baloo 2", "Fredoka", "Nunito", "Trebuchet MS", "Segoe UI", Inter, "Noto Sans", "Fallback", system-ui, sans-serif;
+}
+.ct-flash { position: absolute; inset: 0; background: #FFFFFF; }

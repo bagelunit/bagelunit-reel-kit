@@ -2,7 +2,7 @@
 // ordered list of scenes (scenes.json), each one a self-contained page that styles/_core/build-scene.mjs makes from the
 // shared runtime, the style's engine and one template with props. Each scene is rendered to its own mp4 (seeking the
 // page's window.__scene frame by frame), the scenes are joined without encoding the picture again, and the reel's own
-// voice goes under the whole thing. modes/MODE-RULES.md, section "Scene styles", is the agreement.
+// voice goes under the whole thing. styles/STYLE-RULES.md, section "Template styles", is the agreement.
 //
 // Everything here reads only this kit: styles/STYLES.json (the registry the styles repo's sync writes) and styles/<id>/.
 // The browser is the kit's own (tools/chromium.mjs), so no new dependency.
@@ -27,6 +27,7 @@ import { launch } from './chromium.mjs';
 import * as ontext from './ontext.mjs';
 import * as licensed from './licensed.mjs';
 import { findBrand } from './folders.mjs';
+import * as aspects from './aspects.mjs';
 
 export const STYLES_DIR = path.join(SKILL, 'styles');
 const CORE = path.join(STYLES_DIR, '_core');
@@ -95,7 +96,7 @@ export function fakeWords(text, pace = 0.38, start = 0.35) {
 //   {"clip": {"asset": "<stock-video id>", "start": 2, "duration": 5, "mute": true}, "narration": "..."}   a cutaway instead of a drawn scene:
 //        the clip is scaled and cropped to fill 1080x1920, held on its last frame if the scene outlasts it; "mute" (default true) drops its own sound
 //   any scene may add  "overlay": {"asset": "<motion-graphic id>", "blend": "normal|screen", "opacity": 0-1, "at": s, "duration": s}
-//        composited over the finished scene by ffmpeg (alpha kept for .mov/.webm; "screen" for black-background light leaks). It is picture only:
+//        composited over the finished scene by ffmpeg (alpha kept for .mov and .webm, read with libvpx-vp9; "screen" for black-background light leaks). It is picture only:
 //        it never counts as text for the safe zone or the on-screen text.
 //   "asset" may also be a generated-video id (clip or overlay) or a generated-image id (overlay): those are recorded as AI-generated and the reel
 //   must show their on-screen label (Gate C).
@@ -158,29 +159,24 @@ export function ownFileProblems(dir, scenes) {
 
 export function planOf(dir, style) {
   const file = path.join(dir, 'scenes.json');
-  if (!fs.existsSync(file)) throw new Error(`no scenes.json in ${dir}: write the scene plan first (modes/MODE-RULES.md, "Scene styles")`);
+  if (!fs.existsSync(file)) throw new Error(`no scenes.json in ${dir}: write the scene plan first (styles/STYLE-RULES.md, "Shots in a scenes style")`);
   let raw;
   try { raw = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { throw new Error(`scenes.json is not valid JSON: ${e.message}`); }
   const list = Array.isArray(raw) ? raw : raw?.scenes;
-  if (!Array.isArray(list) || !list.length) throw new Error('scenes.json has no scenes (want {"scenes": [{"template", "props", "narration"}, ...]})');
+  if (!Array.isArray(list) || !list.length) throw new Error('scenes.json has no scenes (want {"scenes": [{"code": "scenes/01-intro.js", "narration": "..."}, ...]})');
   const info = styleInfo(style);
-  const known = new Set(info?.templates || []);
   const notes = [];
   const scenes = list.map((s, k) => {
     if (!s || typeof s !== 'object') throw new Error(`scene ${k + 1} in scenes.json is not an object`);
-    if (!s.template && !s.code && s.clip == null) throw new Error(`scene ${k + 1} has no "template" (or "code", or "clip")`);
-    if (s.clip != null && (s.template || s.code)) throw new Error(`scene ${k + 1}: a "clip" scene is the cutaway itself; it cannot also have a "template" or "code"`);
+    if (s.template) throw new Error(`scene ${k + 1} uses a template ("${s.template}"). Every shot in this kit is custom code: write a file for it (see styles/${style}/docs.md and starter/01-intro.js) and give its path as "code"`);
+    if (!s.code && s.clip == null) throw new Error(`scene ${k + 1} has no "code" (the path of its shot file) or "clip"`);
+    if (s.clip != null && s.code) throw new Error(`scene ${k + 1}: a "clip" scene is the cutaway itself; it cannot also have "code"`);
     const clip = s.clip == null ? null : normClip(s.clip, k + 1), overlay = s.overlay == null ? null : normOverlay(s.overlay, k + 1);
-    if (s.template && !known.has(s.template)) throw new Error(`scene ${k + 1}: ${style} has no template "${s.template}". It has: ${[...known].join(', ')}`);
     if (s.code && !fs.existsSync(path.join(dir, s.code))) throw new Error(`scene ${k + 1}: its code file ${s.code} does not exist`);
     if (s.props != null && (typeof s.props !== 'object' || Array.isArray(s.props))) throw new Error(`scene ${k + 1}: "props" must be an object`);
-    const def = info?.templateDefs?.find((t) => t.id === s.template);
-    const allowed = Object.keys(def?.propsSchema?.properties || {});
-    const extra = allowed.length ? Object.keys(s.props || {}).filter((p) => !allowed.includes(p)) : [];
-    if (extra.length) notes.push(`scene ${k + 1} (${s.template}): props the template does not know, ignored by the engine: ${extra.join(', ')}`);
     if (!String(s.narration || '').trim()) notes.push(`scene ${k + 1}: no "narration", so its time can only be guessed (even split)`);
-    return { n: k + 1, file: pad(k + 1), id: String(s.id || `${String(k + 1).padStart(2, '0')}-${s.template || (clip ? 'clip' : 'custom')}`),
-      template: s.template || null, code: s.code || null, clip, overlay, props: s.props || {}, narration: String(s.narration || ''), seed: s.seed, sfx: s.sfx ?? null, enter: s.enter ?? null };
+    return { n: k + 1, file: pad(k + 1), id: String(s.id || `${String(k + 1).padStart(2, '0')}-${(clip ? 'clip' : 'custom')}`),
+      code: s.code || null, clip, overlay, props: s.props || {}, narration: String(s.narration || ''), seed: s.seed, sfx: s.sfx ?? null, enter: s.enter ?? null };
   });
   return { scenes, notes };
 }
@@ -234,7 +230,7 @@ export function timeScenes(scenes, words, { voLength = null, tail = 0.6, fallbac
   for (let k = 1; k <= N; k++) if (f[k] < f[k - 1] + minF) f[k] = f[k - 1] + minF;
   for (let k = N - 1; k >= 1; k--) if (f[k] > f[k + 1] - minF) f[k] = Math.max(f[k - 1] + 1, f[k + 1] - minF);
   return scenes.map((s, k) => ({
-    n: s.n, id: s.id, template: s.template, t0: f[k] / FPS, t1: f[k + 1] / FPS, frames: f[k + 1] - f[k],
+    n: s.n, id: s.id, t0: f[k] / FPS, t1: f[k + 1] / FPS, frames: f[k + 1] - f[k],
     source: anchored[k] ? 'words' : 'even', found: span[k].hits, of: counts[k],
     first: anchored[k] ? words[span[k].a].w : null, last: anchored[k] ? words[span[k].b].w : null,
   }));
@@ -288,8 +284,7 @@ function buildPages(reel, prep) {
     // "enter": the first scene opens on its finished picture (frame 0 is checked), unless it sets its own; 0 keeps the build-in
     const enter = s.enter ?? (s.n === 1 ? 'none' : null);
     if (enter != null && enter !== 0 && enter !== '0') args.push('--enter', String(enter));
-    if (s.template) { fs.writeFileSync(`${base}.props.json`, JSON.stringify(s.props)); args.push('--template', s.template, '--props', `${base}.props.json`); }
-    else args.push('--code', path.join(reel.dir, s.code));
+    args.push('--code', path.join(reel.dir, s.code));
     const b = spawnSync(process.execPath, args, { encoding: 'utf8' });
     if (b.status !== 0) throw new Error(`building scene ${s.n} failed: ${(b.stderr || b.stdout).trim().slice(0, 600)}`);
     const html = fs.readFileSync(`${base}.html`);
@@ -314,14 +309,18 @@ async function openScene(browser, html, scale = 1) {
     seek: (t) => page.evaluate((tt) => window.__scene.seek(tt), t),
     inspect: (t) => page.evaluate((tt) => (window.SceneStyle && typeof window.SceneStyle.inspect === 'function' ? window.SceneStyle.inspect(tt) : null), t),
     errors: () => page.evaluate(() => (window.__scene.errors || []).slice()),
+    warnings: () => page.evaluate(() => (window.__scene.warnings || []).slice()),
   };
 }
 
 // resting boxes only: entrances, exits and camera moves are marked moving; boxes fully off camera are there on purpose
 const resting = (boxes) => (boxes || []).filter((b) => b && !b.moving && b.w > 0 && b.h > 0 && !(b.x > W || b.y > H || b.x + b.w < 0 || b.y + b.h < 0));
 const SCENE_EDGE = 60;   // the scene styles were laid out for 60 px sides; the right 120 px strip inside that is a note, not a problem, until the styles repo is re-laid out
-const outside = (b) => b.x < SAFE_BOX[0] - TOL || b.y < SAFE_BOX[1] - TOL || b.x + b.w > W - SCENE_EDGE + TOL || b.y + b.h > SAFE_BOX[3] + TOL;
-const inStrip = (b) => !outside(b) && b.x + b.w > SAFE_BOX[2] + TOL;
+const outside = (b, box = SAFE_BOX) => b.x < box[0] - TOL || b.y < box[1] - TOL || b.x + b.w > W - SCENE_EDGE + TOL || b.y + b.h > box[3] + TOL;
+const inStrip = (b, box = SAFE_BOX) => !outside(b, box) && b.x + b.w > box[2] + TOL;
+// the box a reel's scenes are checked against: the kit's one safe zone, or for a reel that declares feed placements (reel.json
+// "placements", studio/playbook/placements.md) the safe box of all of them, so every scene survives every crop
+const safeBoxOf = (reel) => (aspects.isMulti(reel.cfg) ? aspects.safeBox(reel.cfg) : SAFE_BOX);
 
 // samples [{t, boxes}] → [{t0, t1, kind, label, x, y, w, h}]: a box that stays put (within a few px: line boil, breathing)
 // is one entry over all its samples, grown to cover every sample
@@ -398,7 +397,7 @@ function renderClip(item, vo) {
 function applyOverlay(file, item) {
   const o = item.overlay, dur = item.dur, still = IMAGE.test(o.file), end = o.duration ? Math.min(dur, o.at + o.duration) : dur;
   const fit = `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H}`;
-  const src = [...(still ? ['-loop', '1'] : []), '-i', o.file];
+  const src = [...(still ? ['-loop', '1'] : []), ...(/\.webm$/i.test(o.file) ? ['-c:v', 'libvpx-vp9'] : []), '-i', o.file];   // the built-in VP9 decoder drops a webm's alpha (a black box); libvpx-vp9 keeps it
   let graph;
   if (o.blend === 'screen') {
     const lead = o.at > 0 ? `,tpad=start_mode=add:start_duration=${o.at.toFixed(6)}:color=black` : '';
@@ -441,7 +440,7 @@ async function renderOne(browser, item, vo) {
   const inspected = samples.some((s) => Array.isArray(s.boxes));
   // the text the page drew, on the scene's own clock (no boxes: scene styles keep their own safe-zone check); null = the page could not be read
   const seen = probed && !text.broken && text.samples ? text.finish(frames / FPS).map((x) => ({ t0: x.t0, t1: x.t1, text: x.text, src: x.src })) : null;
-  const manifest = { hash, n: scene.n, id: scene.id, template: scene.template, t0: time.t0, t1: time.t1, frames, errors, inspect: inspected, boxes: inspected ? mergeBoxes(samples) : [],
+  const manifest = { hash, n: scene.n, id: scene.id, t0: time.t0, t1: time.t1, frames, errors, inspect: inspected, boxes: inspected ? mergeBoxes(samples) : [],
     texts: seen, textures: seen ? [...text.build] : null };
   fs.writeFileSync(`${base}.json`, JSON.stringify(manifest, null, 1));
   return manifest;
@@ -495,29 +494,10 @@ export function sfxCues(items, cfg = {}) {
 }
 
 /* ── kit render <dir> for a scene style ─────────────────────────────────────────────────────────────────────────────── */
-/* ── the text of the reel: what the pages drew, plus the text props of the plan ───────────────────────────────────────── */
-// every string of a scene's props that is text for the viewer: not a choice from a list (enum), not a number, colour, link or path
-function propStrings(props, schema, base = '') {
-  const out = [];
-  const walk = (v, sc, key) => {
-    if (typeof v === 'string') {
-      const odd = /^(#[0-9a-f]{3,8}|https?:|\/|\.{1,2}\/)/i.test(v) || /\.(png|jpe?g|svg|gif|webp|mp3|mp4|json)$/i.test(v);
-      if (sc && (sc.enum || (sc.type && sc.type !== 'string'))) return;
-      if (!sc && odd) return;
-      if (/[\p{L}\p{N}]/u.test(v)) out.push({ key, text: v });
-    } else if (Array.isArray(v)) v.forEach((x, i) => walk(x, sc?.items, `${key}[${i + 1}]`));
-    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, sc?.properties?.[k], key ? `${key}.${k}` : k);
-  };
-  walk(props, schema, base);
-  return out;
-}
-const fold = (t) => String(t).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-
-// build/on_screen_text.txt for a whole-reel render: the pages' text per scene (on the reel's clock), then each text prop the page
-// did not draw as one piece. Returns the lines, or null when a scene's text could not be read (no file is written then).
+/* ── the text of the reel: what the pages drew ───────────────────────────────────────────────────────────────────────── */
+// build/on_screen_text.txt for a whole-reel render: the pages' text per scene (on the reel's clock),  Returns the lines, or null when a scene's text could not be read (no file is written then).
 export function onScreenLines(reel, items, manifests) {
   if (manifests.some((m) => !m || !Array.isArray(m.texts))) return null;
-  const defs = styleInfo(reel.cfg.style)?.templateDefs || [];
   const lines = [];
   for (const it of items) {
     const m = manifests.find((x) => x.n === it.scene.n);
@@ -525,13 +505,7 @@ export function onScreenLines(reel, items, manifests) {
     const spans = m.texts.map((x) => ({ ...x, t0: r3(x.t0 + m.t0), t1: r3(x.t1 + m.t0), kind: tag }));
     for (const x of spans) lines.push(ontext.lineOf(x));
     for (const text of m.textures || []) lines.push(`[${m.t0.toFixed(2)}-${m.t1.toFixed(2)}s ${tag} in-scene] ${text}`);
-    const drawn = fold([...m.texts.map((x) => x.text), ...(m.textures || [])].join(' '));
-    const schema = defs.find((d) => d.id === it.scene.template)?.propsSchema;
-    for (const p of propStrings(it.scene.props || {}, schema)) {
-      if (fold(p.text) && drawn.includes(fold(p.text))) continue;
-      lines.push(`[${m.t0.toFixed(2)}-${m.t1.toFixed(2)}s ${tag} prop ${p.key}] ${p.text}`);
-    }
-  }
+      }
   return lines;
 }
 
@@ -666,6 +640,7 @@ export async function checkScenes(reel, { only = null, times = null } = {}) {
   fs.rmSync(out, { recursive: true, force: true });
   fs.mkdirSync(out, { recursive: true });
   const report = [], sheets = [], stripNotes = new Set();
+  const box = safeBoxOf(reel);
   const browser = await launch();
   try {
     for (const it of items) {
@@ -684,14 +659,14 @@ export async function checkScenes(reel, { only = null, times = null } = {}) {
         await view.seek(t);
         const boxes = await view.inspect(t);
         if (Array.isArray(boxes)) inspected = true;
-        for (const b of resting(boxes)) if (!outside(b) && inStrip(b)) stripNotes.add(`scene ${scene.n} (${scene.id}): ${b.kind} "${String(b.label).slice(0, 30)}" reaches x ${Math.round(b.x + b.w)}, inside the right 120 px button strip`);
-        else if (outside(b))
-          report.push(`scene ${scene.n} (${scene.id}) @${t.toFixed(2)}s: ${b.kind} "${String(b.label).slice(0, 30)}" outside the safe area [${Math.round(b.x)},${Math.round(b.y)} ${Math.round(b.w)}x${Math.round(b.h)}]`);
+        for (const b of resting(boxes)) if (!outside(b, box) && inStrip(b, box)) stripNotes.add(`scene ${scene.n} (${scene.id}): ${b.kind} "${String(b.label).slice(0, 30)}" reaches x ${Math.round(b.x + b.w)}, inside the right 120 px button strip`);
+        else if (outside(b, box))
+          report.push(`scene ${scene.n} (${scene.id}) @${t.toFixed(2)}s: ${b.kind} "${String(b.label).slice(0, 30)}" outside the safe area${box === SAFE_BOX ? '' : ` of every placement (y ${box[1]}..${box[3]})`} [${Math.round(b.x)},${Math.round(b.y)} ${Math.round(b.w)}x${Math.round(b.h)}]`);
         await view.page.evaluate(([x0, y0, x1, y1]) => {
           let g = document.getElementById('__guides');
           if (!g) { g = document.createElement('div'); g.id = '__guides'; document.body.appendChild(g); }
           g.style.cssText = `position:fixed;left:${x0}px;top:${y0}px;width:${x1 - x0}px;height:${y1 - y0}px;outline:3px dashed rgba(255,0,200,.55);pointer-events:none;z-index:99999`;
-        }, SAFE_BOX);
+        }, box);
         const png = path.join(out, `${name}.${t.toFixed(2)}s.png`);
         await view.page.screenshot({ path: png });
         await view.page.evaluate(() => document.getElementById('__guides')?.remove());
@@ -711,6 +686,7 @@ export async function checkScenes(reel, { only = null, times = null } = {}) {
         else { fs.rmSync(pa); fs.rmSync(pb); }
       }
       for (const e of [...(await view.errors()), ...view.pageErrors]) report.push(`scene ${scene.n} (${scene.id}): ERROR ${String(e).slice(0, 300)}`);
+      for (const w of await view.warnings()) report.push(`scene ${scene.n} (${scene.id}): CUE ${String(w).slice(0, 300)}`);
       for (const u of view.blocked) report.push(`scene ${scene.n} (${scene.id}): network blocked ${u}`);
       await view.ctx.close();
       const sheet = path.join(out, `${name}.sheet.jpg`);
@@ -720,7 +696,7 @@ export async function checkScenes(reel, { only = null, times = null } = {}) {
     }
   } finally { await browser.close().catch(() => {}); }
   fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify({ problems: report }, null, 1));
-  console.log(`scene check (${reel.cfg.style}, ${items.length} scene(s), safe area x ${SAFE_BOX[0]}..${SAFE_BOX[2]}, y ${SAFE_BOX[1]}..${SAFE_BOX[3]})`);
+  console.log(`scene check (${reel.cfg.style}, ${items.length} scene(s), safe area x ${box[0]}..${box[2]}, y ${box[1]}..${box[3]}${box === SAFE_BOX ? '' : `, the safe box of every placement: ${aspects.placementsOf(reel.cfg).join(', ')}`})`);
   for (const s of sheets) console.log(`  sheet ${s}`);
   console.log('  LOOK at every sheet (the magenta box is the safe area): "no problems" is necessary, not sufficient.');
   if (stripNotes.size) console.log(`\nNOTES (not failures: the scene styles were laid out for 60 px sides; keep anything the viewer must read left of x 960):\n  ${[...stripNotes].slice(0, 12).join('\n  ')}${stripNotes.size > 12 ? `\n  ... and ${stripNotes.size - 12} more` : ''}`);
@@ -745,19 +721,18 @@ export function printPlan(reel) {
 /* ── kit scene list [<style>] ───────────────────────────────────────────────────────────────────────────────────────── */
 export function listStyles(id) {
   const reg = registry();
-  if (!reg) { console.log('no scene styles in this kit (styles/STYLES.json is missing)'); return; }
-  const first = (s) => String(s || '').split(/(?<=\.)\s/)[0].slice(0, 150);
+  if (!reg) { console.log('no styles in this kit (styles/STYLES.json is missing)'); return; }
+  const first = (x) => String(x || '').split(/(?<=\.)\s/)[0].slice(0, 150);
   if (!id) {
-    console.log(`scene styles (${sceneStyleIds().length}, from the styles repo at ${reg.version}, synced ${reg.synced}):`);
-    for (const s of reg.styles.filter((x) => isSceneStyle(x.id))) console.log(`  ${s.id.padEnd(17)} ${s.name}: ${first(s.description)} (${s.templates.length} templates)`);
-    console.log('\nstart one:  kit start reels/<slug> --style <id>     details:  kit scene list <id>');
+    console.log(`styles built from scene pages (${sceneStyleIds().length}); every one is written as custom shot code:`);
+    for (const s of reg.styles.filter((x) => isSceneStyle(x.id))) console.log(`  ${s.id.padEnd(17)} ${s.name}: ${first(s.description)}`);
+    console.log('\nstart one:  kit start reels/<slug> --style <id>     details:  kit styles <id>');
     return;
   }
   const info = styleInfo(id);
-  if (!info) throw new Error(`no scene style "${id}". The kit has: ${sceneStyleIds().join(', ')}`);
-  console.log(`${info.name} (${info.id})\n${info.description}\npalette: ${Object.entries(info.palette).map(([k, v]) => `${k} ${v}`).join(', ')}\ntemplates:`);
-  for (const t of info.templateDefs) console.log(`  ${t.id.padEnd(22)} ${first(t.description)}`);
-  console.log(`\nread before planning: ${path.join(info.dir, 'SKILL.md')} (art direction), ${path.join(info.dir, 'templates.json')} (props of each template), ${path.join(info.dir, 'docs.md')} (the API for a custom "code" scene)`);
+  if (!info) throw new Error(`no such style "${id}". The kit has: ${sceneStyleIds().join(', ')}`);
+  console.log(`${info.name} (${info.id})\n${info.description}\npalette: ${Object.entries(info.palette).map(([k, v]) => `${k} ${v}`).join(', ')}`);
+  console.log(`\nread before writing shots: ${path.join(info.dir, 'SKILL.md')} (art direction), ${path.join(info.dir, 'docs.md')} (the drawing API, the body of scene(V, S, root)), ${path.join(info.dir, 'starter', '01-intro.js')} (a working first shot)${fs.existsSync(path.join(info.dir, 'examples')) ? `, ${path.join(info.dir, 'examples')} (worked shots showing other techniques)` : ''}`);
 }
 
 /* ── kit start <dir> --style <scene style> ──────────────────────────────────────────────────────────────────────────── */
@@ -767,12 +742,14 @@ const plain = (v) => typeof v === 'string' ? v.replace(/[\u2014\u2013]/g, ' - ')
 
 export function starterFiles(style) {
   const info = styleInfo(style);
-  const picks = info.templateDefs.slice(0, 3);
-  const scenes = picks.map((t) => ({ template: t.id, props: plain(t.exampleProps || {}), narration: plain(t.exampleNarration || '') }));
+  const dir = path.join(info.dir, 'starter');
+  const code = fs.readFileSync(path.join(dir, '01-intro.js'), 'utf8');
+  const script = fs.readFileSync(path.join(dir, 'script.txt'), 'utf8');
   return {
     'reel.json': { style, name: '', cta: { keyword: 'REEL' }, brand: { handle: '' }, seed: 1 },
-    'script.txt': scenes.map((s) => s.narration).join('\n\n') + '\n',
-    'scenes.json': { _note: `A sample plan from the first three ${style} templates. Replace it: one scene per idea, "narration" = the exact words of script.txt that scene covers, in order. Templates and their props: kit scene list ${style}. Times come from build/words.json.`, scenes },
+    'script.txt': plain(script),
+    'scenes/01-intro.js': code,
+    'scenes.json': { _note: `A sample plan with one custom shot. Replace it: one scene per idea, each with its own code file in scenes/ (the body of scene(V, S, root); the style's drawing API is in styles/${style}/docs.md and its art direction in SKILL.md), and "narration" = the exact words of script.txt that scene covers, in order. Times come from build/words.json.`, scenes: [{ code: 'scenes/01-intro.js', narration: plain(script).trim() }] },
   };
 }
 
@@ -784,6 +761,7 @@ export function standIn(reel, { pace = 0.38, force = false } = {}) {
   const scriptFile = path.join(reel.dir, 'script.txt');
   let text = fs.existsSync(scriptFile) ? fs.readFileSync(scriptFile, 'utf8') : '';
   if (!text.trim()) text = planOf(reel.dir, reel.cfg.style).scenes.map((s) => s.narration).join(' ');
+  text = text.replace(/\{(?:pause[^}]*|beat|slow[^}]*|fast[^}]*|\/slow|\/fast|\/say|say\s+"[^"]*")\}/g, '').replace(/\*(\S[^*]*?)\*/g, '$1');   // voice direction markers are not words
   const words = fakeWords(plain(text), pace);
   if (!words.length) throw new Error('nothing to say: script.txt and the scene narration are empty');
   // a soft two-tone hum on each word, silence between them, so loudness, length and first-word sync can all be measured

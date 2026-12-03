@@ -14,7 +14,8 @@
            - lines with absolute or comparative wording (only, never, always, best, better, faster, free, every, can't ...) are
              listed as warnings, because those need a source that says exactly that;
            - each script sentence is paired with the nearest facts row, as a hint (a poor match is a warning);
-           - a worksheet is written to build/factcheck.md for the re-read, with the "Never say" list.
+           - a worksheet is written to build/factcheck.md for the re-read, with the "Never say" list (and, when the reel has a
+             sources.json from /script-research, the pages its verified entries were read on; tools/sources.py checks that file).
            --scope script (default) looks at the script; --scope final also looks at the caption and the on-screen text file,
            and for a talking reel (reel.json style "talking") at the words said on camera, from build/words.json (take.py).
            A new take changes them, so the final record goes out of date.
@@ -198,7 +199,13 @@ def words_text(project, scope):
     out = []
     for label, path in (('script.txt', project / 'script.txt'),):
         raw = path.read_text(encoding='utf-8') if path.exists() else ''
-        out.append((label, strip_notes(raw)))
+        words = strip_notes(raw)
+        try:                  # voice direction markers are not words: {pause 0.3} must not read as a number
+            import direction
+            words = direction.clean_text(words)
+        except ImportError:
+            pass
+        out.append((label, words))
     if scope == 'final':
         spoken = talking_words(project)
         if spoken:
@@ -277,6 +284,20 @@ def nearest(sentence, rows):
     return best, score
 
 
+def is_decor_number(chunk, raw, tok):
+    """A bare 1 or 2 digit number (or a clock time) on a short line of text drawn on screen is the picture's own counter or step number, not a
+    claim: no unit, no currency, no percent, not a year, not a sentence. A number the script itself speaks or writes is still checked as a claim
+    (the caller passes only on-screen lines, and spoken numbers are in the script's own surface). Owner rule 2026-12-03: decorative counters never
+    block the final fact check, they are listed as DECOR-NUMBER warnings."""
+    if not tok.isdigit() or len(tok) > 2 or raw.strip() != tok:
+        return False
+    if len(chunk) > 40 or re.search(r'[$%£€]', chunk):
+        return False
+    after = chunk[chunk.find(raw) + len(raw):].lstrip()[:12].lower() if raw in chunk else ''
+    if re.match(r'(percent|dollars?|bucks|users?|people|customers?|hours?|days?|weeks?|months?|years?|minutes?|seconds?|orders?|sales|leads|clients?)\b', after):
+        return False
+    return True
+
 def check(project, scope, facts_path):
     findings = []   # (level, code, where, message)
     if not facts_path.exists():
@@ -347,6 +368,8 @@ def check(project, scope, facts_path):
                     ctx = chunk[max(0, n.start() - 25): n.end() + 25].replace('\n', ' ')
                     if label == FLEETING_LABEL:                 # on screen under 0.3 s: too fast to read, so a warning, not a block
                         findings.append(('WARN', 'NUMBER-FLEETING', label, f'"{n.group(0).strip()}" is not in facts.md (…{ctx}…): on screen for under 0.3 s, so check it by eye'))
+                    elif is_decor_number(chunk, n.group(0), tok):   # a small counter drawn in the picture (SPILLED 6, 9:41, step 2): the reel's own illustration, not a claim
+                        findings.append(('WARN', 'DECOR-NUMBER', label, f'"{n.group(0).strip()}" is a small bare number in a drawing (…{ctx}…): fine as an illustrative counter; a reader confirms it is not a claim'))
                     elif re.fullmatch(r'(19|20)\d\d', tok):     # a bare year: low risk, but still say so
                         findings.append(('WARN', 'YEAR', label, f'the year {tok} is not in facts.md (…{ctx}…): true as a date, but check it'))
                     else:
@@ -373,6 +396,23 @@ def check(project, scope, facts_path):
     return {'rows': rows, 'never': never, 'findings': findings, 'claims': claims, 'errors': errors, 'warnings': warns, 'skipped': skipped}
 
 
+def evidence_urls(project):
+    """[(id, url, date read)] of the verified entries in the reel's sources.json (written by /script-research, checked by
+    sources.py), for the fresh re-read. [] when the file is missing or unreadable: the evidence file is optional here."""
+    try:
+        data = json.loads((project / 'sources.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return []
+    entries = data.get('entries', []) if isinstance(data, dict) else data if isinstance(data, list) else []
+    out = []
+    for e in entries:
+        if isinstance(e, dict) and e.get('status') == 'verified' and e.get('source_url'):
+            out.append((str(e.get('id', '?')), str(e['source_url']), str(e.get('date_read') or '?')))
+            if e.get('second_source'):
+                out.append((str(e.get('id', '?')) + ' (second source)', str(e['second_source']), str(e.get('date_read') or '?')))
+    return out
+
+
 def write_worksheet(project, scope, res, facts_path):
     rows = res['rows']
     L = [f'# Fact check worksheet ({scope}, {datetime.now().strftime("%Y-%m-%d %H:%M")})', '',
@@ -391,6 +431,11 @@ def write_worksheet(project, scope, res, facts_path):
             L.append(f'- row {i}: {r["claim"]}')
     L += ['', '## Never say (the reel must not say or imply any of these)', '']
     L += [f'- {n}' for n in res['never']] or ['- (none listed)']
+    pages = evidence_urls(project)
+    if pages:
+        L += ['', '## Pages the research read (reels/<slug>/sources.json, verified entries)', '',
+              'Read each one again now. The research may be out of date; these are where to look, not proof.', '']
+        L += [f'- {eid}: {url} (read {read})' for eid, url, read in pages]
     if scope == 'final':
         seen = on_screen_path(project).exists()
         L += ['', '## Also check by eye', '',

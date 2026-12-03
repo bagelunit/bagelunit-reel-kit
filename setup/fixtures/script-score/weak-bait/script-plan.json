@@ -1,0 +1,53 @@
+{
+ "viewer": "a phone owner with a weak battery",
+ "promise": "find the one setting that drains your battery",
+ "announced_count": 0,
+ "beats": [
+  {
+   "id": 1,
+   "role": "context",
+   "says": "one setting drains the battery",
+   "so_what": "",
+   "opens": [
+    "which-setting"
+   ],
+   "closes": [],
+   "words": 12,
+   "visual": "a battery icon draining",
+   "cue": "setting"
+  },
+  {
+   "id": 2,
+   "role": "lean",
+   "says": "nobody finds it",
+   "so_what": "",
+   "opens": [],
+   "closes": [],
+   "words": 12,
+   "visual": "a maze of menus",
+   "cue": "find"
+  },
+  {
+   "id": 3,
+   "role": "payoff",
+   "says": "batteries work hard",
+   "so_what": "know how your phone uses energy",
+   "opens": [],
+   "closes": [],
+   "words": 12,
+   "visual": "a phone on a charger",
+   "cue": "battery"
+  },
+  {
+   "id": 4,
+   "role": "ask",
+   "says": "follow",
+   "so_what": "",
+   "opens": [],
+   "closes": [],
+   "words": 12,
+   "visual": "a follow button",
+   "cue": "follow"
+  }
+ ]
+}

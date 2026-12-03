@@ -91,7 +91,7 @@ PASS, and it is the part a script cannot do.
 The verdict weights the mean at 60% and the **weakest single check** at 40%,
 because one signal is enough. The panel's own PASS needs an overall of 70+
 with no check below 55. For a script that is the floor, not the goal:
-`brand.json` -> `writing.human_score_min` (default 70). The 90 bar is the
+`brand.json` -> `writing.human_score_min` (default 70). The 80 bar is the
 retention score (`kit score`, `/script-score`). The detector prints the floor
 as the FLOOR line (MET or NOT MET).
 

@@ -1,72 +1,81 @@
 # Style skill: Pixel World
 
-The whole video is an **original 16-bit video game**. Every scene is a moment of play: a
-title screen, a side-scrolling level, an RPG cutscene, a boss fight, a menu. Nothing looks
-like a slide - facts are *power-ups the hero grabs*, problems are *bosses and enemies*,
-lists are *inventories and quest logs*, chapters are *stages on a world map*, takeaways are
-*LEVEL UP!* screens. Narration is the game's story text.
+The whole video is an **original 16-bit video game**. Every scene is a moment of play: a title screen, a stretch of a
+side-scrolling level, an RPG cutscene, a boss fight, a menu. Nothing looks like a slide: facts are *power-ups the hero
+grabs*, problems are *enemies and bosses*, lists are *inventories, quest logs and battle menus*, numbers are *scores,
+stat bars and counters*, chapters are *worlds*, takeaways are *STAGE CLEAR / LEVEL UP* moments. The narration is the
+game's story text.
 
-## The look (automatic - don't fight it)
-- One low-res canvas (≈320×180 logical pixels at 16:9, 180×320 at 9:16, 180×180 at 1:1),
-  integer-scaled with hard pixel edges, faint scanlines. Limited palette, dithered skies,
-  parallax layers, hand-made bitmap font, RPG windows with bevelled borders.
-- Motion is game feel: walk cycles, jumps, coin pops, "+100", screen shake, white hit
-  flashes, pixel explosions, blinking cursors, typewriter text. Characters' mouths move
-  while their line is spoken.
-- Text lives in game UI: HUD, ITEM GET! toasts, dialogue boxes, menus. Keep labels SHORT
-  (1–5 words); long sentences belong in `dialogue` lines or item descriptions.
+Every scene is shot code you write for that reel with the API in `docs.md`; there are no ready-made scenes to pick.
+Start from `starter/01-intro.js`, and read `examples/README.md` for worked shots (a boss battle, a side-scrolling level,
+a cutscene that becomes a quest log).
+
+## The look (the engine does it; do not fight it)
+
+- One low-res canvas (180 x 320 logical pixels on a 1080 x 1920 reel), scaled up with hard pixel edges, faint
+  scanlines, limited palette, dithered skies, parallax layers, a hand-made bitmap font, RPG windows with bevelled
+  borders.
+- Motion is game feel: walk and run cycles, jumps, coin pops, `+100`, screen shake, white hit flashes, pixel
+  explosions, blinking cursors, typewriter text, emotes over heads. Everything animates on twos (12 drawings a second).
+- Text lives in game UI: the HUD, ITEM GET! toasts, dialogue boxes, menus, banners, speech bubbles. Never DOM text,
+  smooth vector shapes, gradients outside the canvas or blur.
+
+## Building a shot
+
+1. **Pick the game moment that IS the idea.** "Three habits" is a level with three power-ups; "the thing in your way"
+   is an enemy or a boss with that name; "a choice" is a menu with a cursor; "steps" is a quest log that ticks;
+   "a number went up" is a stat bar or a counter; "advice from an expert" is Sage Orla in a dialogue box.
+2. **Cue every beat on a spoken word** with `S.cue("word")`: the grab, the hit, the tick, the cursor move, the toast.
+   Start the move that leads to it a little earlier (run in 0.3 s before the hit, jump 0.25 s before the grab).
+   `S.cue` reports a word that is not in the scene's narration, so fix the word instead of guessing.
+3. **Compose for the tall frame** (layout map in `docs.md`): HUD at the top, the stage (sky, hero, items, boss) above
+   the floor at 62 %, and the free ground under the floor as the UI shelf for dialogue, menus, meters and counters.
+   Keep everything readable inside `g.safe` (x 10..160, y 42..265 logical).
+4. **Keep it moving.** The backdrop drifts and each world has ambient life (see "Never still" in `docs.md`), but in
+   `grassland` and `castle` give the shot its own motion as well: the hero walks or cheers, the camera follows, a
+   window types, a cursor blinks, a counter rolls. Hold the last state with life (a cheer, a waving banner) until the cut.
+5. **One window at a time in one place.** Close a box (`until`) before the next one opens there. Toasts last about a
+   second when beats are close (`toastDur`).
 
 ## Recurring cast (keep them consistent for the whole video)
+
 | id | who | use as |
 |---|---|---|
-| `kit` | the hero - orange hair, yellow bandana, red scarf, blue tunic | the viewer's avatar; default player in every template |
-| `orla` | Sage Orla, wizard mentor with star hat and staff | explains, asks questions, narrates (fallback narrator) |
-| `bolt` | Bolt, small hovering robot companion | tech facts, sidekick, comic relief |
-| `vex` | Vex, rival with red cape | the opposing view, competition, "what not to do" |
-| `mo` | Mo, merchant with green cap and mustache | money, trading, shopping, everyday folks |
+| `kit` | the hero: orange hair, yellow bandana, red scarf, blue tunic | the viewer's avatar; the default player |
+| `orla` | Sage Orla, wizard mentor with star hat and staff | explains, asks, narrates in dialogue boxes |
+| `bolt` | Bolt, small hovering robot | tech facts, sidekick, comic relief |
+| `vex` | Vex, rival with a red cape | the opposing view, "what not to do" |
+| `mo` | Mo, merchant with a green cap and mustache | money, trading, everyday people |
 
-Pick one hero for the video (normally `kit`) and keep it. Orla stays the mentor, Vex stays
-the rival. Never invent new named characters in custom code - use the cast, enemies
-(`slime`, `bat`, `spike`, `ghost`, `bugbot`) and bosses (`blob`, `golem`, `eye`).
+Pick one hero for the video (normally `kit`) and keep it. Orla stays the mentor, Vex stays the rival. Never invent new
+named characters: use the cast, the enemies (`slime bat spike ghost bugbot`) and the bosses (`blob golem eye`); name
+what they stand for with a label (`label: "Sugar crash"`, `name: "PROCRASTINATION"`).
 
-## Worlds (named locations)
-`grassland` (Green Hills), `cave` (Crystal Cave), `city` (Neon City), `castle` (Moon
-Castle), `space` (Orbit Station), `underwater` (Coral Deep). Give each chapter a world
-that fits its topic and **stay in that world for the chapter's scenes** (progression:
-grassland → cave → city → castle → space, like real game worlds). Use the HUD level name
-as a running chapter label, e.g. `WORLD 2-3 ENZYMES`.
+## Worlds
 
-## Choosing a template
-| Narration does… | Template |
+`grassland` (Green Hills: snowy peaks, clouds, birds, petals on the wind), `cave` (Crystal Cave: bats, glowing motes,
+drips), `city` (Neon City: night skyline, rain, flying traffic), `castle` (Moon Castle: moon, night clouds, bats,
+embers), `space` (Orbit Station: streaming stars, a ringed planet), `underwater` (Coral Deep: fish, bubbles, light
+rays). Give each chapter the world that fits its topic and stay in it for that chapter's scenes; a progression
+(grassland, cave, city, castle, space) reads like a real game. Use the HUD level name as a running chapter label:
+`WORLD 2-3 ENZYMES` (it is cut to the safe width, so keep it to about 20 characters).
+
+## Moments that work (mix them; never the same moment twice in a row)
+
+| The narration... | The game moment |
 |---|---|
-| Opens the video / a big part | `title-screen` |
-| Explains 2–6 facts, steps, ingredients, causes | `level-walk` (one item per fact, grabbed on its keyword) - the workhorse |
-| A conversation, a question + answer, a quote, a definition | `dialogue` |
-| Problem vs. solution(s), overcoming an obstacle | `boss-battle` (boss = the problem, moves = solutions) |
-| A list of tools / features / resources | `inventory` |
-| Chapters, a timeline, a journey, a roadmap | `world-map` |
-| Key takeaways, results, before → after numbers | `level-up` |
-| Comparing options, pros/cons, a decision | `choice-menu` |
-| A checklist / plan / to-do / routine | `quest-log` |
-| Mistakes, pitfalls, myths, warnings + the right way | `game-over` |
-| Comparing quantities | `pixel-chart` |
-| Rankings, records, top-N | `high-scores` |
+| opens the video or a chapter | a title: `g.banner` at scale 3 over the world, PRESS START blinking, the hero ready |
+| lists 2 to 4 facts, causes, ingredients | a level: `g.follow` the hero past `g.item` power-ups, one per word |
+| names a problem and its fixes | a boss: `g.boss` with `hits` on each fix, a battle `g.menu` whose cursor names the move |
+| gives advice, a quote, a definition | a cutscene: `g.dialog` with Orla, the hero's `emote` and `bubble` |
+| gives steps, a plan, a routine | a quest log: `g.menu({ check: true })` ticking on each word |
+| compares amounts or shows progress | stat bars: `g.meter`, one per option, filling on their words |
+| gives one big number or a result | `g.counter` rolling up, a `STAGE CLEAR!` banner, the hero cheering |
+| warns about a mistake | an enemy with the mistake's label that the hero stomps, or a `hurt` and a lost heart |
 
-Vary templates: never use the same one more than twice in a row; alternate "play"
-scenes (`level-walk`, `boss-battle`, `game-over`) with "menu" scenes (`inventory`,
-`quest-log`, `level-up`, `choice-menu`) and cutscenes (`dialogue`).
+## Text
 
-## Sync rules
-- Every list entry has an optional `keyword` - a distinctive word that is actually spoken
-  in the narration. The item is grabbed / the stat rises / the cursor moves exactly then.
-  Always set it when the label's words are not in the narration verbatim.
-- `dialogue` lines should repeat the narration sentence they accompany so the typewriter
-  locks onto the voice word by word.
-- Keep counts small: 3–4 items per scene is ideal; split long lists across scenes.
-
-## Custom mode
-Use custom code (see docs) only for moments no template covers - e.g. Bolt hacking a
-console in the space station, the hero swimming past a labelled reef. Always build with
-`S.game(...)`, the cast, worlds and items; keep the HUD or a dialog box on screen; sync
-beats with `V.at()`. Never draw HTML/DOM text or smooth vector shapes - everything is
-pixel art on the game canvas.
+Labels stay SHORT (1 to 5 words, upper case reads best); long sentences belong in dialogue lines, which should
+repeat the narration's own words so the typing follows the voice. `*word*` makes one word yellow. Scale 1 is the
+smallest text (42 px capitals); use scale 2 for anything that must read at a glance and scale 3 for one title.
+Plain ASCII: accents are dropped and other scripts show `?`.

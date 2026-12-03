@@ -24,6 +24,10 @@ Use earshot's Python: it has numpy and soundfile. Options:
 - `--no-snap` keeps the word cues as they are; `--no-listen` skips earshot.
 - With no `--video`, it picks the newest of `out/*.mp4`, `build/final.mp4`, `build/draft.mp4`. You can run it on the draft for the phone review.
 
+## Plan the sound on words
+
+The engine writes cut sounds by itself. To put a sound on a word, write it in the shot's `sound` list of `visual-plan.json` (`"pop @ten"`, `"stamp @mistakes -3"`, `"whoosh @cut"`; contract in `studio/playbook/visual-plan.md`) and run `kit soundplan <reel>`. It checks every line (a name the mixers know, the word is spoken in that shot, a gain of 0 or below), warns about a silent hook, big hits closer than 4 s, cues under 0.3 s apart, a shot of 3 s or more with no cue and a reel under 0.5 sound events a second, and writes `build/sfx.plan.json`. Both mixers (`kit sound` and the real-sound step below) add those cues to the engine's, and `kit export` mixes again when the file is newer than the mix.
+
 ## What it does
 
 1. **Thin the cues:** reads `build/sfx.json` and keeps at most about one cue every 0.45 s; cuts, stamps and risers win over pops and ticks.
@@ -69,3 +73,5 @@ open(out, 'wb').write(audio_bytes)
 ```
 
 Because a command may call a paid service, it waits for Gate A in a brand folder; the built-in voice, which is free, does not.
+
+**Direction.** `script.txt` can say how it is spoken: `*word*` (stress), `{pause 0.3}` or `{beat}` (a deliberate pause, 0.1 to 1.5 s), `{slow}...{/slow}` and `{fast}...{/fast}` (pace), `{say "BAY-gul"}Bagel{/say}` (how a name sounds; captions keep the written word), plus a pronunciation map in `brand.json` `voice.pronunciation` or `reel.json` `"pronounce"`. `python3 tools/direction.py <reel> --check` lists the markers and problems and prints the text each voice gets. Each voice gets only what it supports (ElevenLabs capitals, `<break>` tags on the v2 models, `...` on v3 and v4, IPA in slashes on eleven_v4; OpenAI instructions; `say` `[[emph +]]`, `[[slnc]]`, `[[rate]]`; espeak-ng SSML; a comma for piper and Windows); the rest is dropped and listed in `build/voice_source.json` `direction`. After the take every pause is set to its exact length and a phrase the voice could not pace is time-stretched; `build/words.json` keeps the written words. Your own command can take a third placeholder, `{direction_file}`: a JSON file per piece with each word's stress, pause, pace and sound, and a generic SSML version (pace and exact pauses are done by the kit afterwards, so do not apply them again). A script with no markup is sent exactly as before.

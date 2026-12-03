@@ -1,0 +1,15 @@
+{
+  "about": "The placements a reel can be delivered in. Every engine renders the full 1080x1920 stage; a feed placement is a crop of the finished 9:16 picture (the middle 1080x1350 for 4:5, the middle 1080x1080 for 1:1), so backgrounds extend by themselves. crop is the rectangle in 9:16 frame pixels (x, y, w, h). margin is the text margin inside the placement's own frame (9:16: the kit's one safe zone, the platforms' caption bar and buttons). The text area of a placement, in 9:16 pixels, is the crop minus its margins; a reel that declares several placements (reel.json \"placements\") builds every shot inside the intersection of their text areas. Read by tools/kitcore.py and tools/aspects.mjs; studio/playbook/placements.md explains it.",
+  "frame": { "w": 1080, "h": 1920 },
+  "default": ["9:16"],
+  "order": ["9:16", "4:5", "1:1"],
+  "zones": { "top": [250, 700], "middle": [700, 1250], "lower": [1250, 1620], "full": [250, 1620] },
+  "placements": {
+    "9:16": { "tag": "9x16", "name": "Reels, Stories, TikTok, Shorts (full screen)", "size": [1080, 1920],
+              "crop": { "x": 0, "y": 0, "w": 1080, "h": 1920 }, "margin": { "top": 250, "bottom": 300, "left": 60, "right": 120 } },
+    "4:5":  { "tag": "4x5", "name": "feed post, portrait (Instagram and Facebook feed)", "size": [1080, 1350],
+              "crop": { "x": 0, "y": 285, "w": 1080, "h": 1350 }, "margin": { "top": 60, "bottom": 60, "left": 60, "right": 60 } },
+    "1:1":  { "tag": "1x1", "name": "feed post, square", "size": [1080, 1080],
+              "crop": { "x": 0, "y": 420, "w": 1080, "h": 1080 }, "margin": { "top": 80, "bottom": 100, "left": 60, "right": 60 } }
+  }
+}

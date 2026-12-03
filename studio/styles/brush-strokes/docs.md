@@ -1,119 +1,152 @@
-# Brush Strokes engine - custom-mode API (`S`)
+# Brush Strokes engine: the shot API (`S`)
 
-The scene is a painting made of parallax SVG layers (`sky`, `far`, `mid`, `ground`, `near`) seen by a
-slow camera. Coordinates are **world px** (by default the world is `V.width × V.height`; `ground` moves
-1:1 with the camera, far layers less, `near` more). The ground line for figures is around
-`world.horizon + V.height * 0.22`. All `at` values are seconds (use `V.at("word")`).
+A shot file is the body of `function scene(V, S, root)`. It builds one painting: parallax layers (`sky`, `far`,
+`mid`, `ground`, `near`) painted once in oils, figures redrawn every frame, a camera, and HTML overlays on top.
+Every reel in this style is custom shot code; there are no ready-made scenes to pick. Read `SKILL.md` first for
+the look, then use this page. Worked shots: `starter/01-intro.js` and `examples/` (each `.js` has a matching `.txt`
+script).
 
-## Skeleton
+## Coordinates, time and the portrait frame
+
+- **World px.** By default the world is `V.width x V.height` (1080 x 1920 on a reel), so at camera zoom 1 a world
+  point is the same screen point. Give `S.scene(root, { width: V.width * 2.4 })` for a wide world the camera
+  travels across. `ground` moves 1:1 with the camera, `far` and `mid` less, `near` more, `sky` least.
+- **Ground.** The horizon is `world.horizon` (0.44 of the height on a portrait reel; set `horizon` to change it).
+  `S.groundY(fy)` is a ground line: 0 = horizon, 1 = bottom of the world. Figures shrink toward the horizon, so
+  size soldiers with `S.sizeAt(y)` (perspective-matched) or `S.field()` instead of typing pixel sizes.
+- **Cues.** Every beat starts on a spoken word: `S.at("charged")`, `S.at("line", tCharge)` (the next "line" after
+  `tCharge`). `S.at` is `V.at` plus a check: a word that is not in this scene's narration is reported as an error in
+  `kit scene check` instead of quietly landing at 0 s. Never type seconds.
+- **Safe area.** Readable text must stay inside x 60..960, y 250..1620. Every overlay below places itself inside
+  it (centred on x 510, the middle of the safe area). `S.zones()` gives the portrait bands:
+
+| `S.zones()` field | Portrait value (1080 x 1920) | Use it for |
+|---|---|---|
+| `x0`, `x1`, `cx`, `w` | 60, 960, 510, 900 | left and right edges, centre line, width of the safe area |
+| `top` `{y0, y1}` | 250..600 | banners, versus plaques, a place/date strip with `pos: "top"` |
+| `action` `{y0, y1}` | 600..1380 | the subject of the painting, a battle map |
+| `bottom` `{y0, y1}` | 1380..1580 | lower-thirds, captions |
+
+## Skeleton (a portrait depth composition)
 
 ```js
-const w = S.scene(root, { sky: "golden", terrain: "fields" });   // paints sky, hills, forest, field, foreground
-S.haze({ n: 5, opacity: 0.25 });
-const W = V.width, H = V.height, gy = w.horizon + H * 0.23, size = Math.min(W, H) * 0.08;
-const brit = S.army({ faction: "redcoat", x: W * 0.27, y: gy, count: 60, ranks: 3, size, facing: 1 });
-const fr = S.army({ faction: "bluecoat", x: W * 0.73, y: gy, count: 60, ranks: 3, size, facing: -1 });
-const gun = S.cannon({ x: W * 0.08, y: gy - size * 0.9, size: size * 0.8, facing: 1, faction: "redcoat" });
-const t = V.at("fire");
-fr.march(0.3, t - 1, -size, 0);
-brit.volley(t); gun.fire(t + 0.4);
-S.camera.panZoom(0, t, { from: { fx: 0.5, fy: 0.5, zoom: 1.02 }, to: { fx: 0.45, fy: 0.56, zoom: 1.2 } });
-S.camera.to(brit.x + brit.w * 0.3, gy - size * 0.6, 1.5, t - 0.3, 0.8);
-S.banner("Hold the line", { at: t + 0.3, end: t + 4 });
-S.lowerThird("Waterloo", { sub: "18 June 1815", at: 0.6 });
+const w = S.scene(root, { sky: "golden", terrain: "hills" });   // painted; clouds, cloud shadows and grass move
+S.haze({ n: 4, opacity: 0.22 });
+const f = S.field({ far: 0.16 });            // f.near / f.far: { y, size } ground lines with matched soldier sizes
+const tCharge = S.at("charged"), tFire = S.at("British", tCharge);
+const line = S.army({ faction: "redcoat", x: w.ww * 0.6, y: f.far.y, size: f.far.size, count: 56, ranks: 2, facing: -1 });
+const col = S.army({ faction: "bluecoat", formation: "column", files: 5, count: 30, x: w.ww * 0.36, y: f.near.y, size: f.near.size, facing: 1 });
+col.march(0, tCharge, 50, -40).charge(tCharge, V.duration - tCharge, w.ww * 0.2, -(f.near.y - f.far.y) * 0.3);
+line.volley(tFire);
+S.camera.to(w.ww * 0.42, f.near.y - 300, 1.65, 0, 0, { cut: true });     // open close and low
+S.camera.to(w.ww * 0.55, f.far.y + 40, 1.5, tCharge - 0.3, 3);         // travel up the slope
+S.lowerThird("Waterloo", { sub: "18 June 1815, 4 pm", pos: "top", at: 0.3, end: tFire - 1 });
+S.banner("Into the line", { at: tFire - 0.4 });
 ```
 
-## World & camera
+## World and camera
 
 | Call | Does |
 |---|---|
-| `S.scene(root, { sky, terrain, width, height, bleed, horizon, camera:{x,y,zoom}, drift, bare, road, water, fort, town, camp, mill, treeline, frameTree, letterbox })` | Creates the painting and paints a landscape (unless `bare`). Skies: `golden dawn dusk storm noon night winter`. Terrains: `fields hills forest river coast mountains desert snow plain`. Returns the world `{ layers, horizon, ww, wh, pal, sky }`. Call first. |
-| `S.layer("ground")` | `{ g, svg, defs, k }` of a layer - draw your own SVG into `.g` with `S.draw` / `S.svg`. |
-| `S.landscape(opts)` | Repaint the default landscape (same opts as above). `S.interior({ kind: "tent" \| "hall" })` replaces it with a war-room. |
-| `S.camera.panZoom(at, dur, { from:{fx,fy,zoom}, to:{fx,fy,zoom}, cut })` | Drift across the painting (fractions of the world; zoom 1 = fit). |
-| `S.camera.to(x, y, zoom, at, dur, { ease })` / `.focus(rectOrItem, at, dur, { fill, zoom, anchor })` / `.wide(at, dur)` / `.track(t => ({x,y,zoom}), at, blend)` / `.shake(at, amp, dur)` / `.drift(0..2)` | Camera moves in world px. Everything with a `.rect` (armies, cannons, maps, portraits) can be focused. |
-| `S.onFrame(fn)` | Per-frame hook `fn(t)` inside the painting (pure function of t). |
-| `S.fadeIn(at, dur, { paper })`, `S.fadeOut(at, dur)` | From/to black (or parchment). |
+| `S.scene(root, opts)` | Creates the painting and paints a landscape. Call first. Returns `{ layers, horizon, ww, wh, pal, sky, terrain, ground(fy), persp(y), safe, el }`. Options: `sky` (`golden dawn dusk storm noon night winter`), `terrain` (`fields hills forest river coast mountains desert snow plain`), `width`, `height`, `horizon`, `bleed`, `camera: {x, y, zoom}`, `sun: [fx, fy]`, `road`, `water`, `fort`, `town`, `camp`, `mill`, `treeline`, `frameTree: "left" or "right"`, `near: false` (no dark corner banks), `letterbox`, `bare: true` (no landscape). Idle life: `drift` (handheld sway, 0..2, default 1), `creep` (zoom gained per second, default 0.008), `skyDrift` (cloud drift px/s, default 9), `shadows: false` or `{ n, opacity, speed }`, `grass: false` or `{ n, h, wind }`. |
+| `S.camera.to(x, y, zoom, at, dur, { ease, cut })` | Move the camera centre to world (x, y) at a zoom (1 = the whole default world). `cut: true` jumps there at `at`. Moves fold in time order, each starting where the earlier ones leave the camera. |
+| `S.camera.focus(item, at, dur, { fill, zoom, anchor })` | Frame anything with a `.rect` (armies, guns, maps, tables, portraits, generals). `fill` 0..1 of the screen, `anchor` `[fx, fy]` inside the rect. |
+| `S.camera.panZoom(at, dur, { from: {fx, fy, zoom}, to: {fx, fy, zoom}, cut })` | Drift across the painting in world fractions. |
+| `S.camera.track(t => ({ x, y, zoom }), at, blend)` | Follow something that moves (a column, a rider): a pure function of t. |
+| `S.camera.wide(at, dur)`, `.shake(at, amp, dur)`, `.drift(0..2)`, `.creep(perSecond)`, `.at(t)` | Back to the full world; a jolt (guns already shake it); change the idle sway or push; read `{x, y, z}` at t. |
+| `S.layer(name)` | `{ g, svg, defs, k, el }` of a layer, to draw your own SVG with `S.draw.*`. |
+| `S.landscape(opts)`, `S.interior({ kind: "tent" or "hall", flicker })`, `S.desk()` | Repaint the land; replace it with a candle-lit war-room; or a dark wood desk for a map. Interiors and the desk turn off sky drift and cloud shadows and add breathing candle light (`S.flicker`). |
+| `S.zones()`, `S.field({ near, far, back, k })`, `S.groundY(fy)`, `S.sizeAt(y, k)`, `S.persp(y)` | Layout: portrait bands; near/far/back ground lines `{ y, size, fy }` (defaults near 0.52, far 0.22, back 0.08 on a portrait reel; `f.line(fy)` for any other); a ground line; a perspective-matched soldier height (k = height at the reference line, default 0.066 of the frame height on a portrait reel). |
+| `S.toScreen(x, y, t, layer)`, `S.safe()`, `S.find(word)`, `S.speechSpan()` | World point to screen `[x, y, scale]`; the safe rect; a word's time or null; `{start, end}` of the speech. |
+| `S.onFrame(fn)` | Your own per-frame hook `fn(t)` (a pure function of t). |
+| `S.fadeIn(at, dur, { paper })`, `S.fadeOut(at, dur, { paper })` | From or to black (or parchment). Fades chain in time order: `fadeOut(4, 0.3, { paper: true })` then `fadeIn(4.4, 0.4, { paper: true })` is a parchment dip. Keep the last second clear. |
+| `S.letterbox(frac)`, `S.dim(at, amount, dur)` | Cinema bars; a dark scrim behind a quote or a centred banner. |
 
-## Painting primitives (world px, into a layer group)
-
-`S.draw = { path, rect, circle, ellipse, line, group }` (e.g. `S.draw.rect(g, x, y, w, h, fill)`),
-`S.gradients.linear(defs, stops)`, `S.dabs(g, x, y, w, h, colours, n, size, rand)` brush dabs,
-`S.ridge(g, x0, x1, y, amp, bottom, fill, rand)`, `S.tree(g, x, y, h, colour, rand, kind)`,
-`S.forest(g, x0, x1, y, h, colour, rand, n)`, `S.fortress(g, x, y, w, h, { towers, roofs, gate, stone }, rand)`,
-`S.town(g, x, y, w, h, opts, rand)`, `S.camp(g, x, y, w, rows, size, colour, rand)`, `S.windmill(g, x, y, h, rand)`.
-Get a seeded generator with `V.makeRand(seed)`. Colour helpers: `S.mix(a, b, p)`, `S.shade(hex, -0.3..0.3)`, `S.rgba`.
-
-## Figures
+## Figures (all in world px; `layer` takes `far mid ground near`)
 
 | Call | Returns / notes |
 |---|---|
-| `S.army({ faction, x, y, count, ranks, size, facing, pose, cavalry, flags, officer, drummer, spacing, layer, seed })` | Formation of `<use>` soldiers (≤ 220). `x` centre, `y` front-rank ground line, `size` soldier height. Poses: `stand march aim charge`. Methods: `.march(at, dur, dx, dy)`, `.charge(at, dur, dist)`, `.volley(at)`, `.setPose(pose, from, to)`, `.at(t)` → current offset. Fields: `x y w h rect facing size flags`. |
-| `S.cannon({ x, y, size, facing, faction, crew })` | Field gun; `.fire(at)` recoil + flash + smoke + thump. |
-| `S.flag({ x, y, h, w, faction \| flag:{field,pattern,c1,c2}, facing, speed, amp, parent })` | Waving colour on a pole. |
-| `S.general({ x, y, size, faction, facing, seed, hat })` | Half-length commander; `.speak(from, to)` (head and hand move on spoken words), `.point(from, to)`, `.nod(at)`. |
-| `S.table({ x, y, w, candles, faction })` | Candle-lit map table (`.top`, `.rect`, flickering candles). |
-| `S.portrait({ cx, cy, w, faction, seed, hat })` | Oval gold-framed painted bust (`.rect`, `.cx`, `.cy`, `.h`). |
-| `S.factions`, `S.factionInfo[id]`, `S.faction(id)`, `S.guessFaction(text)`, `S.enemyOf(id)` | Preset lookups. |
-| `S.soldierMarkup(F, pose, phase)`, `S.horseMarkup(F, colour, phase, rider, pose)`, `S.hatMarkup`, `S.faceMarkup` | Raw markup for your own figures. |
+| `S.army({ faction, x, y, size, count, ranks, facing, pose, cavalry, flags, officer, drummer, spacing, rankGap, formation, files, idle, kneel, layer, seed })` | A formation (up to 220 men). `x` = centre, `y` = front-rank ground line, `size` = one soldier's height. A line: `ranks` (1..10). A column: `formation: "column"` (or `files`): `files` men abreast and as many ranks as the count needs, receding up the field. Poses `stand march aim charge`. Standing men breathe and shift their weight (`idle: 0` stops it). Methods (chainable): `.march(at, dur, dx, dy)`, `.charge(at, dur, dist, dy)` (dist along `facing`), `.volley(at)` (muskets flash and smoke, bows loose arrows), `.setPose(pose, from, to)`, `.hold(at, dur)`. Read: `.at(t)` offset, `.front(t)`, `.bbox(t)`, `.x .y .w .h .rect .size .facing .flags`. |
+| `S.cannon({ x, y, size, facing, faction, crew, shake, layer })` | Field gun with crew; `.fire(at)`: recoil, flash, smoke, a camera jolt. |
+| `S.flag({ x, y, h, w, faction or flag: {field, pattern, c1, c2}, facing, speed, amp, parent, layer })` | A colour waving on a pole (armies carry their own). |
+| `S.figure({ faction, x, y, size, facing, pose, horse, rider, colour, saddle, layer })` | One soldier or horse; `pose` may be a function of t; `.walk(at, dur, dx, dy)`. |
+| `S.general({ faction, x, y, size, facing, seed, hat, name })` | Half-length commander (same `name` = same face). `.speak(from, to)` (head and hand move on each spoken word), `.point(from, to)`, `.nod(at)`. |
+| `S.table({ x, y, w, candles, faction })` | Candle-lit map table: `.top`, `.map` (the map on it, a rect to focus), `.rect`. |
+| `S.portrait({ cx, cy, w, faction, seed, hat, name })` | Oval gold-framed painted bust (`.rect`). |
+| `S.wagon({ x, y, size, facing, cover, horse, parent })` | Baggage wagon; with `parent: someArmy` it rolls along with that army and its horse walks while it moves. |
+| `S.crows({ n, size, layer })`, `S.wreckage(x, y, size, "wheel" or "drum" or "musket")` | Birds wheeling over the field; painted debris (no gore). |
+| `S.factions`, `S.factionInfo[id]`, `S.faction(id)`, `S.guessFaction(text)`, `S.enemyOf(id)` | Presets: `redcoat bluecoat whitecoat greencoat prussian union continental musketeer roman hoplite knight samurai viking mongol ottoman`. Free text ("Carthaginian") maps to the nearest preset anywhere a faction is taken. |
 
-## Atmosphere
+## Atmosphere and idle life
 
-`S.smoke({ layer, x, y, n, size, life, at, burst, dir:[dx,dy], wind, color, opacity })` (continuous or one-shot),
-`S.haze({ n, opacity, y, spread })` drifting bands, `S.fire({ x, y, size, at, glow })`,
-`S.weather("snow" | "rain" | "ash")`.
+Nothing in a reel may stand still for 0.3 s. Out of the box a landscape already moves: handheld sway and a slow
+push-in on the camera, clouds drifting, cloud shadows sliding over the field, wind in the foreground grass, men
+breathing in the ranks. Indoors the candle light breathes. Add more on top:
+
+| Call | Does |
+|---|---|
+| `S.haze({ n, opacity, y, spread })` | Drifting dust and smoke bands across the field. |
+| `S.smoke({ x, y, size, n, life, at, burst, dir: [dx, dy], speed, wind, color, opacity, dark, until, layer })` | A rising column (default) or a one-shot `burst` at `at` (a volley along a line, a shell landing). |
+| `S.fire({ x, y, size, at, glow, smoke })` | Flames with a glow (and dark smoke unless `smoke: false`). |
+| `S.weather("snow" or "rain" or "ash", { n })` | Falling weather over the whole frame. |
+| `S.flicker({ x, y, amount, color })` | Light that breathes over the frame (a campfire at night, a burning town). |
+| `S.cloudShadows({ n, opacity, speed })`, `S.grass({ y, n, h, x0, x1, wind })` | More shade patches or grass tufts (a second row of grass higher up the field, for example). |
 
 ## Battle map
 
 ```js
-const map = S.battleMap({ x, y, w, h, title, terrain: { river, forest, hills, coast, towns:[{name,fx,fy}] } });
-const u = map.unit({ faction: "roman", fx: 0.5, fy: 0.75, kind: "infantry", label: "Legions", at: 0.3 });
-map.arrow({ faction: "roman", from: [0.5, 0.72], via: [0.2, 0.5], to: [0.45, 0.25], at: V.at("flank"), dur: 1.4, unit: u, dashed: false });
-map.clash(0.45, 0.25, V.at("flank") + 1.6, "roman");
-S.manoeuvre(map, "pincer", { attacker: "roman", defender: "hoplite", at: V.at("closed") });  // frontal flank-left flank-right pincer feigned-retreat envelopment breakthrough defend
+S.desk();                                                     // the wood desk behind it (after S.scene(root, { bare: true }))
+const map = S.battleMap({ x: 60, y: 700, w: 900, h: 860, title: "Cannae", at: 0, terrain: { river: true, hills: true, forest: true, coast: false, towns: [{ name: "Canusium", fx: 0.3, fy: 0.84 }] } });
+const u = map.unit({ faction: "roman", fx: 0.5, fy: 0.3, kind: "infantry", label: "Legions", at: S.at("Romans") });   // kind: infantry cavalry artillery
+u.move(S.at("pushed"), 1.4, 0, 0.18);                         // dfx, dfy in map fractions
+map.arrow({ faction: "Carthaginian", from: [0.18, 0.6], via: [0.08, 0.36], to: [0.4, 0.42], at: S.at("closed"), dur: 1.2, unit: u, dashed: false, blunt: false, width: 30 });
+map.line({ faction: "roman", pts: [[0.2, 0.4], [0.5, 0.42], [0.8, 0.4]], at: 0.5 });   // a held front
+map.clash(0.5, 0.44, S.at("trap"), "Carthaginian");           // a burst where they meet
+S.manoeuvre(map, "pincer", { attacker: "roman", defender: "hoplite", at: S.at("closed") });   // a whole classic manoeuvre in one call
 ```
 
-## Screen overlays (not affected by the camera)
+`map.at(fx, fy)` is a map point in world px; `map.rect` frames it for `S.camera.focus`. Manoeuvres: `frontal
+flank-left flank-right pincer feigned-retreat envelopment breakthrough defend`. On a portrait reel the town names
+and unit labels are drawn at least 44 px tall; keep towns away from the map's right edge (fx 0.75 or less) so the
+label stays inside the safe area.
+
+## Screen overlays (on top, not moved by the camera)
 
 | Call | Does |
 |---|---|
-| `S.banner(text, { at, end, pos: top\|bottom\|center, sub, color: dark\|red\|blue, slam })` | Cream parchment banner, big dark serif caps. |
-| `S.versus({ count, label, faction }, { count, label, faction }, { at, end, pos, countDur })` | "50,000 VS 250,000" counting banners. |
-| `S.lowerThird(place, { sub, at, end, align })` | Parchment place/date strip with a gold rule. |
-| `S.quote(text, { author, at, end, authorAt })` | Italic quotation; words light up as spoken. |
-| `S.caption(text, { at, end, size })` | Italic caption at the bottom. |
-| `S.titleCard(title, { kicker, sub, date, at, titleAt })` | Chapter title with ornaments. |
+| `S.banner(text, { at, end, pos: "top" or "center" or "bottom", y, sub, color: "dark" or "red" or "blue", size, slam })` | Cream parchment banner, big dark serif caps (up to 3 lines on a portrait reel). Returns `{ x, y, w, h }`. |
+| `S.versus({ count, label, faction }, { count, label, faction }, { at, end, pos, y, countDur })` | "50,000 VS 86,000" plaques that count up; stacked on a portrait reel. Returns `{ plaques, medal, bottom }`: place what follows below `bottom`. |
+| `S.lowerThird(place, { sub, at, end, align: "left" or "center" or "right", pos: "top", y, size })` | Parchment place/date strip with a gold rule. Bottom of the safe area unless `pos: "top"`. |
+| `S.quote(text, { author, at, end, authorAt, size })` | Large italic quotation; each word lights up as it is spoken. Pair with `S.dim`. |
+| `S.caption(text, { at, end, size, y, cx, maxW, pos: "top" })` | Italic caption on a dark band. |
+| `S.titleCard(title, { kicker, sub, date, at, titleAt, end })` | Chapter title: gold kicker, big banner, italic subtitle, date. |
 
-`S.stage(root)` also works (painting + a padded flex column on top for the shared helpers), but prefer
-figures in the painting. Templates from code: `S.render("battle-scene", root, { left: { faction: "redcoat" }, right: { faction: "bluecoat" }, action: "volley", keyword: "fire" })`.
+All overlay text on a portrait reel is at least 44 px; long text shrinks and wraps to fit, never past the safe area.
 
-## Engine notes and helpers (added with the engine)
+## Low-level paint (rarely needed)
 
-- Soldiers, horses, guns, flags and smoke are painted sprites drawn each frame into one screen canvas per layer
-  (sorted by ground y, scaled by perspective), not live `<use>` elements; the methods above are unchanged.
-  `layer` on armies, guns, flags, smoke and figures takes `far mid ground near`.
-- Painted primitives (`S.ridge`, `S.tree`, `S.forest`, `S.fortress`, `S.town`, `S.camp`, `S.windmill`, `S.dabs`) given a
-  layer group (`S.layer(x).g`) paint into that layer's canvas and get the oil pass at flush; given any other svg group
-  they emit flat svg. `S.draw.*` always emits svg (with a light rough-edge filter on layer groups).
-- `S.soldierMarkup(F, pose, phase)` and `S.horseMarkup(F, colour, phase, rider, pose)`: `phase` is 0..1 of the stride.
-  Poses: `stand march aim kneel charge officer officer-walk bearer drum`; horse poses `stand walk gallop`.
+`S.draw = { path, rect, circle, ellipse, line, group }` (SVG into a layer group, e.g. `S.draw.rect(S.layer("ground").g, x, y, w, h, fill)`),
+`S.gradients.linear(defs, stops)`, `S.dabs`, `S.ridge(g, x0, x1, y, amp, bottom, fill, rand)`, `S.tree`, `S.forest`,
+`S.fortress(g, x, y, w, h, { towers, roofs, gate, stone }, rand)`, `S.town`, `S.camp`, `S.windmill` (given a layer group
+they paint into that layer's canvas with the oil pass), `S.oil.pass / glaze / parchment / varnish`, colour helpers
+`S.mix(a, b, p)`, `S.shade(hex, -0.3..0.3)`, `S.rgba(hex, a)`, raw figure markup `S.soldierMarkup`, `S.horseMarkup`,
+`S.hatMarkup`, `S.faceMarkup`. Seeded randomness: `V.makeRand(seed)` (never `Math.random`).
 
-| Call | Does |
-|---|---|
-| `S.figure({ faction, x, y, size, facing, pose, horse, rider, colour, saddle, layer })` | One soldier or horse; `.walk(at, dur, dx, dy)`. |
-| `S.wagon({ x, y, size, facing, cover, horse, parent })` | Covered baggage wagon with its horse; `parent` (an army) carries it along. |
-| `S.crows({ n, seed, layer })` | A few birds wheeling over the field. |
-| `S.wreckage(x, y, size, "wheel" \| "drum" \| "musket")` | Painted debris into the ground layer (no gore). |
-| `S.letterbox(frac)`, `S.dim(at, amount, dur)` | Cinema bars; a dark scrim behind text. |
-| `S.caption(text, { at, end, size, y, cx, maxW, pos })` | `cx` and `maxW` place a caption under a column instead of the centre. |
-| `S.oil.pass(canvas, opts)`, `S.oil.glaze(ctx, g, stops, rect)`, `S.oil.parchment(w, h)`, `S.oil.varnish()` | The paint toolkit: restroke a canvas with oil strokes, glaze it, paint a parchment strip, paint the screen varnish. |
-| `S.skies`, `S.terrains`, `S.manoeuvres`, `S.templates` | Name lists. |
-| `S.persp(y)`, `S.groundY(fy)`, `S.toScreen(x, y, t, layer)`, `S.safe()`, `S.find(word)`, `S.speechSpan()` | Layout and timing helpers. |
-| `S.camera.at(t)` | Camera state `{ x, y, z }` at time t. |
+## Engine templates
 
-Fades chain in time order: `S.fadeIn(0, 0.6)` then `S.fadeOut(4, 0.3, { paper: true })` then `S.fadeIn(4.4, 0.4, { paper: true })`
-is a parchment dip. Keep the last second clear of fades.
+`S.render(id, root, props)` runs one of the engine's own scene functions (`S.templates`). They exist for the engine's
+fallback; a reel's plan never names one, and a custom shot is always better.
 
-## Opening (`enter`, every style)
+## Opening (`enter`)
 
-A scene option, not a template prop. `"enter": "none"` makes the scene open on its built picture: frame 0 already shows the subject and the title instead of an empty build-in, so a reel's hook frame is never blank. Frame 0 shows the scene as it is at 1 s; it then runs at half speed until it meets the real clock at 2 s, so the opening never stands still, and after that time is untouched, so the voice and the word cues stay in sync (a cue in the first 2 s lands up to 1 s early). A number sets that start point in seconds (0 to 3). Give it to `core/build-scene.mjs --enter none`, or as `"enter"` in a scene's props (taken out before the template sees them). In custom code `V.enter` is the hold in seconds (0 for a normal build-in). Use it on the first scene of a reel; later scenes keep their build-in, which reads as the cut.
+The first scene of a reel opens on its built picture: frame 0 shows the scene as it is at 1 s, then it runs at three-quarter
+speed until 4 s (so cues in the first 4 s land up to 1 s early). `V.enter` is that hold in seconds (0 otherwise).
+Build the first shot so its subject is already on screen at 1 s, and give it plenty of motion in the first 4 s.
+
+## Checklist before you render
+
+- Every cue is `S.at("word")` on a word of this scene's narration; `kit scene check` reports errors.
+- The subject sits in the action band, text in the title or info band; nothing readable outside x 60..960, y 250..1620.
+- Sizes come from `S.field()` / `S.sizeAt()`, so near men are big and far men small.
+- Something big happens on the key word (a volley, a charge, a banner, an arrow), and the camera moves at least once.
+- No real logos, no portraits of real people, no gore, no em or en dashes in text.

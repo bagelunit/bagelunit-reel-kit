@@ -300,16 +300,23 @@
   }
 
   // ------------------------- safe area (screen px and world units) -------------------------
+  // Portrait follows the kit's one safe zone (x 60..960, y 250..1620 on 1080x1920): the right 120 px and the bottom
+  // 300 px are covered by the platforms' buttons and caption bar. A few px inside it so strokes never touch the edge.
   function safe() {
     var x0, y0, x1, y1;
-    if (PORT) { x0 = W * 0.056; x1 = W * 0.944; y0 = H * 0.13; y1 = H * 0.755; }
+    if (PORT) { x0 = W * (60 / 1080) + 4; x1 = W * (960 / 1080) - 4; y0 = H * (250 / 1920) + 4; y1 = H * (1620 / 1920) - 6; }
     else if (SQ) { x0 = W * 0.07; x1 = W * 0.93; y0 = H * 0.08; y1 = H * 0.92; }
     else { x0 = W * 0.07; x1 = W * 0.93; y0 = H * 0.075; y1 = H * 0.925; }
     return { x0: x0, y0: y0, x1: x1, y1: y1, w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
   }
+  // The world-space layout box (world units at zoom 1). It is the safe area shrunk by the stage's idle camera (the slow
+  // push-in about the safe centre and the drift), so anything laid out inside it stays inside the safe area for the
+  // whole scene. Screen-space lettering (thumbText, tags, counters) uses safe() itself.
+  var IDLE = { push: 0.04, drift: 13 };
   function safeW() {
-    var s = safe();
-    return { x0: s.x0 / K, y0: s.y0 / K, x1: s.x1 / K, y1: s.y1 / K, w: s.w / K, h: s.h / K, cx: s.cx / K, cy: s.cy / K };
+    var s = safe(), k = 1 / (1 + IDLE.push), m = u(IDLE.drift) * 1.05;
+    var hw = s.w / 2 * k - m, hh = s.h / 2 * k - m;
+    return { x0: (s.cx - hw) / K, y0: (s.cy - hh) / K, x1: (s.cx + hw) / K, y1: (s.cy + hh) / K, w: 2 * hw / K, h: 2 * hh / K, cx: s.cx / K, cy: s.cy / K };
   }
   function wu(px) { return px / K; } // screen px -> world units at zoom 1
   function box(x0, y0, x1, y1) { return { x0: x0, y0: y0, x1: x1, y1: y1, w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 }; }
@@ -335,6 +342,11 @@
     s.root = root;
     s.Ww = WW; s.portrait = PORT; s.square = SQ; s.landscape = LAND;
     s.bgName = pick(["white", "black"], o.bg, "white");
+    // Idle life (every frame changes): a linear push-in about the safe centre and a slow drift, both from t only.
+    // S.scene({ push: 0, drift: 0 }) turns them off; S.scene({ idle: false }) also stops the figures breathing.
+    s.idle = o.idle !== false;
+    s.push = clamp(num(o.push, s.idle ? 0.04 : 0), 0, 0.25); s.drift = Math.max(0, num(o.drift, s.idle ? 13 : 0));
+    IDLE.push = s.push; IDLE.drift = s.drift;
     s.ups = []; s.boxes = []; s.figs = []; s.uid = 0; s.inverts = []; s.pats = {};
     s.div = div("ia", root);
     s.svg = svg("svg", { "class": "ia-svg", viewBox: "0 0 " + W + " " + H, width: W, height: H, preserveAspectRatio: "none" }, s.div);
@@ -376,6 +388,8 @@
     this.camNow = c;
     var z = K * c.z;
     setA(this.camG, "transform", "matrix(" + f2(z) + " 0 0 " + f2(z) + " " + f1(W / 2 - c.x * z + c.dx) + " " + f1(H / 2 - c.y * z + c.dy) + ")");
+    // Screen-space lettering rides the idle drift with the world, so the frame moves as one hand-held camera.
+    if (this.drift > 0) { var wd = 2.1 * t + 0.6, ox = u(this.drift) * Math.cos(wd), oy = u(this.drift) * 0.9 * Math.sin(wd); setA(this.top, "transform", "translate(" + f1(ox) + " " + f1(oy) + ")"); }
     var inv = this.inverts.some(function (iv) { return t >= iv[0] && t < iv[1]; });
     this.applyColors(inv);
     for (var i = 0; i < this.ups.length; i++) {
@@ -450,6 +464,19 @@
       c.dx = (hash(fr * 1.7 + 3) - 0.5) * 2 * u(amp);
       c.dy = (hash(fr * 2.3 + 11) - 0.5) * 2 * u(amp);
       if (amp > 4) c.moving = true;
+    }
+    // idle push-in (linear in time, so it never eases to a stop) about the safe area's centre, then the drift
+    var st = this.st;
+    if (st.push > 0) {
+      var sa = safe(), z0 = c.z, z1 = z0 * (1 + st.push * clamp(t / Math.max(1, D), 0, 1));
+      var px = (sa.cx - W / 2 - c.dx) / (K * z0) + c.x, py = (sa.cy - H / 2 - c.dy) / (K * z0) + c.y;
+      c.x = px - (sa.cx - W / 2 - c.dx) / (K * z1); c.y = py - (sa.cy - H / 2 - c.dy) / (K * z1); c.z = z1;
+    }
+    if (st.drift > 0) {
+      // an ellipse at constant angular speed: the drift never slows to a stop (a sine sway would, twice a cycle)
+      var wd = 2.1 * t + 0.6;
+      c.dx += u(st.drift) * Math.cos(wd);
+      c.dy += u(st.drift) * 0.9 * Math.sin(wd);
     }
     return c;
   };
@@ -983,8 +1010,19 @@
     for (var j = 0; j < acts.length; j++) if (acts[j].at <= t) i = j;
     var a = acts[i], cur = this.rawAct(a, t);
     if (i > 0 && a.blend && a.at > 0.001 && t < a.at + a.blend) cur = mixPose(this.rawAct(acts[i - 1], t), cur, smooth((t - a.at) / a.blend));
+    // Idle life on a held pose: a slow breath (hips and chest rise), a small weight shift and a head drift, so a
+    // figure that has landed never freezes. Exercise loops already move. fig.idle(false) turns it off.
+    if (this.st.idle && this.idleOn !== false) {
+      // full breath on a held pose, a smaller one under a loop (it covers the loop's top and bottom holds)
+      var ph = this.seed * 0.71, k = a.kind === "pose" || a.name === "idle" ? 1 : 0.9;
+      cur = Object.assign({}, cur);
+      cur.hy += 3.2 * k * Math.sin(t * 1.9 + ph);
+      cur.tor += 1.3 * k * Math.sin(t * 1.15 + ph * 1.3);
+      cur.nk += 2.6 * k * Math.sin(t * 0.85 + ph * 0.6);
+    }
     return cur;
   };
+  Figure.prototype.idle = function (on) { this.idleOn = on !== false; this._jt = null; return this; };
   Figure.prototype.activeEx = function (t) {
     var a = null;
     this.acts.forEach(function (x) { if (x.at <= t) a = x; });
@@ -1299,8 +1337,11 @@
       var outer = svg("path", { "class": "k-s", fill: "none", "stroke-width": 15, "stroke-linecap": "round" }, g);
       var inner = svg("path", { "class": "f-s", fill: "none", "stroke-width": 9, "stroke-linecap": "round" }, g);
       var braid = svg("path", { "class": "k-s", fill: "none", "stroke-width": 9, "stroke-dasharray": "2.2 7", "stroke-linecap": "butt" }, g);
-      var sag = num(o.sag, 18);
+      var sag = num(o.sag, 18), rAt = num(o.at, -1), rUntil = o.until != null ? num(o.until, D) : 1e9;
       st.on(function (t) {
+        var on = t >= rAt && t < rUntil;
+        show(g, on);
+        if (!on) return;
         var a = ptOf(o.a, t), b = ptOf(o.b || { x: num(o.x2, a[0] + 300), y: a[1] }, t);
         if (o.extendA) a = add(a, mul(norm(sub(a, b)), o.extendA));
         if (o.extendB) b = add(b, mul(norm(sub(b, a)), o.extendB));
@@ -1392,6 +1433,7 @@
       lay.lines.forEach(function (ln, i) {
         var tx = svg("text", { x: f1(x), y: f1(top + lh * i + px * 0.86), "text-anchor": anchor, "font-family": font, "font-weight": weight, "font-size": f1(px) }, g);
         if (o.ls) tx.setAttribute("letter-spacing", f2(o.ls * px));
+        if (kind === "thumb") tx.setAttribute("word-spacing", f2(px * 0.14));
         if (kind === "thumb") {
           if (ly === "shadow") { tx.setAttribute("class", "th-sh"); tx.setAttribute("transform", "translate(" + f1(px * 0.05) + " " + f1(px * 0.07) + ")"); tx.setAttribute("stroke-width", f1(px * 0.2)); }
           else { tx.setAttribute("class", "th-main"); tx.setAttribute("stroke-width", f1(px * 0.17)); }
@@ -1602,7 +1644,7 @@
   function counterBox(at, o, valueFn, labelText) {
     var st = stg();
     o = obj(o);
-    var px = num(o.px, u(PORT ? 84 : 76)), lpx = px * 0.36;
+    var px = num(o.px, u(PORT ? 84 : 76)), lpx = px * (PORT ? 0.48 : 0.4);
     var maxStr = String(o.maxText || "88");
     var w = Math.max(measure(maxStr, px, IMPACT, "400"), measure(labelText, lpx, IMPACT, "400")) + px * 0.6, h = px * 1.05 + lpx * 1.2 + px * 0.2;
     var anchor = o.anchor || "middle", x = num(o.x, W / 2), y = num(o.y, H / 2);
@@ -1692,7 +1734,7 @@
     var fill = svg("rect", { x: f1(x), y: f1(y), height: f1(h), width: 0, "class": "r-f" }, g);
     svg("rect", { x: f1(x), y: f1(y), width: f1(wdt), height: f1(h), fill: st.pattern("hp", u(9)), stroke: "none", opacity: 0.35 }, g);
     svg("rect", { x: f1(x), y: f1(y), width: f1(wdt), height: f1(h), fill: "none", "class": "p-s", "stroke-width": f1(u(4)) }, g);
-    var lab = o.label ? textBlock(o.label, { x: x, y: y - u(10), anchor: "start", vAnchor: "bottom", px: u(40), maxW: wdt, maxLines: 1, at: t0 }) : null;
+    var lab = o.label ? textBlock(o.label, { x: x, y: y - u(10), anchor: "start", vAnchor: "bottom", px: num(o.labelPx, u(PORT ? 50 : 44)), maxW: wdt, maxLines: 1, at: t0 }) : null;
     var pu = o.until != null ? num(o.until, D) : 1e9;
     st.on(function (t) { show(g, t >= t0 && t < pu); if (lab) show(lab.g, t >= t0 && t < pu); setA(fill, "width", f1(wdt * val * inOut((t - t0) / (t1 - t0)))); });
     st.addBox(function (t) { if (t < t0 || t >= pu) return null; return { kind: "bar", label: str(o.label), x: x, y: y, w: wdt, h: h, moving: false }; });
@@ -1733,7 +1775,7 @@
     o = obj(o);
     var from = num(o.from, 0), to = num(o.to, D), sa = safe(), px = num(o.size, u(PORT ? 46 : 40));
     var y = num(o.y, sa.y1 - px * 0.4);
-    var tx = svg("text", { x: f1(W / 2), y: f1(y), "text-anchor": "middle", "font-family": HAND, "font-weight": "700", "font-size": f1(px), "class": "p-f" }, st.top);
+    var tx = svg("text", { x: f1(sa.cx), y: f1(y), "text-anchor": "middle", "font-family": HAND, "font-weight": "700", "font-size": f1(px), "class": "p-f" }, st.top);
     var ws = V.words;
     st.on(function (t) {
       var on = t >= from && t < to;
@@ -1948,7 +1990,11 @@
     var st = stg();
     o = obj(o);
     var kind = LIMBS[o.limb] ? o.limb : "arm", L = LIMBS[kind];
-    var x = num(o.x, WW / 2), y = num(o.y, 500), sc = num(o.scale, 0.8), rot = num(o.rot, 0);
+    var rot = num(o.rot, PORT && o.x == null && o.scale == null ? 90 : 0);
+    // No position and no scale: fit the cut-away into the layout box (upright in portrait) instead of a fixed size
+    // that runs off a narrow frame.
+    var auto = o.x == null && o.y == null && o.scale == null ? fitLimb(kind, safeW(), rot) : null;
+    var x = auto ? auto.x : num(o.x, WW / 2), y = auto ? auto.y : num(o.y, 500), sc = auto ? auto.scale * 0.92 : num(o.scale, 0.8);
     var tr = "translate(" + f1(x) + " " + f1(y) + ") rotate(" + f1(rot) + ") scale(" + f2(sc) + ")";
     var g = svg("g", { transform: tr, "class": "ia-limb" }, o.parent || st.mid);
     var lw = 3.6 / (K * sc);
@@ -2086,7 +2132,7 @@
     var vmax = num(o.max, 0);
     series.forEach(function (s) { arr(s.values).forEach(function (v) { vmax = Math.max(vmax, num(v, 0)); }); });
     vmax = vmax > 0 ? vmax * (o.max ? 1 : 1.12) : 1;
-    var g = svg("g", { "class": "ia-chart" }, st.mid), lw = wu(u(4)), fpx = wu(u(PORT ? 36 : 32));
+    var g = svg("g", { "class": "ia-chart" }, st.mid), lw = wu(u(4)), fpx = num(o.labelSize, wu(u(PORT ? 46 : 34)));
     var x0 = x, y1 = y + h, x1 = x + w;
     times = arr(times).slice(0, n);
     var tStart = num(o.at, T0);
@@ -2351,9 +2397,10 @@
   // ---------------- lean-vs-big ----------------
   function fitPair(whoA, exA, whoB, exB, bA, bB, o) {
     o = o || {};
-    var fA = fitFigure(whoA, exA, bA, { facing: o.facingA, maxScale: o.maxScale || 1 }), fB = fitFigure(whoB, exB, bB, { facing: o.facingB, maxScale: o.maxScale || 1, build: o.buildB });
+    var ab = !!o.alignBottom;
+    var fA = fitFigure(whoA, exA, bA, { facing: o.facingA, maxScale: o.maxScale || 1, alignBottom: ab }), fB = fitFigure(whoB, exB, bB, { facing: o.facingB, maxScale: o.maxScale || 1, build: o.buildB, alignBottom: ab });
     var s = Math.min(fA.scale, fB.scale);
-    fA = fitFigure(whoA, exA, bA, { facing: o.facingA, maxScale: s }); fB = fitFigure(whoB, exB, bB, { facing: o.facingB, maxScale: s, build: o.buildB });
+    fA = fitFigure(whoA, exA, bA, { facing: o.facingA, maxScale: s, alignBottom: ab }); fB = fitFigure(whoB, exB, bB, { facing: o.facingB, maxScale: s, build: o.buildB, alignBottom: ab });
     var gy = Math.max(fA.y, fB.y);
     if (!o.keepY) { fA.y = gy; fB.y = gy; }
     return [fA, fB];
@@ -2888,9 +2935,28 @@
   S.anatomyLimb = anatomyLimb;
   S.inkChart = inkChart;
   S.fitFigure = fitFigure;
+  // S.fitPair(whoA, exA, whoB, exB, boxA, boxB, { facingA, facingB, buildB, maxScale, keepY, alignBottom }) -> [fitA, fitB]: two
+  // figures fitted at ONE shared scale (so a size difference is the build, not the framing) on one ground line.
+  S.fitPair = function (whoA, exA, whoB, exB, bA, bB, o) { return fitPair(charOf(whoA), exA, charOf(whoB, "brick"), exB, bA, bB, obj(o)); };
   S.fitLimb = fitLimb;
   S.safe = safe;
   S.safeWorld = safeW;
+  // S.box(x0, y0, x1, y1): a box { x0, y0, x1, y1, w, h, cx, cy } for fitFigure / fitLimb / layout.
+  S.box = function (x0, y0, x1, y1) { return box(num(x0, 0), num(y0, 0), num(x1, 0), num(y1, 0)); };
+  // S.cue(word, fallback, after): like V.at, but a word that is not spoken lands at `fallback` (a 0-1 share of the
+  // scene, default 0.5) instead of at 0, and the cue is kept inside the scene (0.2 s to 1 s before the end).
+  S.cue = function (word, fallback, after) {
+    var t = kwFind(word, num(after, 0));
+    if (t == null) { var fb = num(fallback, 0.5); t = fb <= 1.5 ? fb * D : fb; }
+    return ct(t);
+  };
+  // S.bands({ top, bottom }): world boxes for a portrait page: `title` (top band, `top` px tall), `stage` (the
+  // middle, for figures, limbs and charts) and `foot` (bottom band, `bottom` px tall), all inside S.safeWorld().
+  S.bands = function (o) {
+    o = obj(o);
+    var sw = safeW(), th = wu(num(o.top, u(PORT ? 230 : 150))), fh = wu(num(o.bottom, u(PORT ? 170 : 110))), gap = wu(u(16));
+    return { title: box(sw.x0, sw.y0, sw.x1, sw.y0 + th), stage: box(sw.x0, sw.y0 + th + gap, sw.x1, sw.y1 - fh - gap), foot: box(sw.x0, sw.y1 - fh, sw.x1, sw.y1), safe: sw };
+  };
   S.syncTimes = syncTimes;
   S.wordTime = function (word, label, frac) { return wordTime(word, label, frac); };
   S.measureBlock = function (text, o) { o = obj(o); var l = wrapText(text, { font: o.font === "impact" ? IMPACT : HAND, px: num(o.px, 40), maxW: num(o.maxW, 600), maxLines: num(o.maxLines, 3) }); return { w: l.w, h: l.h, px: l.px, lines: l.lines.length }; };

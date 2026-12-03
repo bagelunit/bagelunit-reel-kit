@@ -1,0 +1,77 @@
+{
+ "viewer": "a phone user who types fast with one thumb",
+ "promise": "know why your phone keyboard hits the right letter and how to stop repeat typos on names",
+ "announced_count": 0,
+ "beats": [
+  {
+   "id": 1,
+   "role": "context",
+   "says": "keys are smaller than your thumb",
+   "so_what": "",
+   "opens": [
+    "how-hit"
+   ],
+   "closes": [],
+   "words": 12,
+   "visual": "a thumb covers three keys at once",
+   "cue": "thumb"
+  },
+  {
+   "id": 2,
+   "role": "lean",
+   "says": "how do you hit the letter",
+   "so_what": "",
+   "opens": [],
+   "closes": [],
+   "words": 12,
+   "visual": "a question mark over the keyboard",
+   "cue": "letter"
+  },
+  {
+   "id": 3,
+   "role": "snapback",
+   "says": "the keyboard grows the next key",
+   "so_what": "",
+   "opens": [],
+   "closes": [
+    "how-hit"
+   ],
+   "words": 12,
+   "visual": "the e key swells behind the glass",
+   "cue": "bigger"
+  },
+  {
+   "id": 4,
+   "role": "item",
+   "says": "rare names get shrunk",
+   "so_what": "slow down on rare names",
+   "opens": [],
+   "closes": [],
+   "words": 12,
+   "visual": "a name types out wrong",
+   "cue": "rare"
+  },
+  {
+   "id": 5,
+   "role": "payoff",
+   "says": "add names to the dictionary",
+   "so_what": "add the name to your phone dictionary today",
+   "opens": [],
+   "closes": [],
+   "words": 12,
+   "visual": "a name saved to the dictionary",
+   "cue": "dictionary"
+  },
+  {
+   "id": 6,
+   "role": "ask",
+   "says": "follow",
+   "so_what": "",
+   "opens": [],
+   "closes": [],
+   "words": 12,
+   "visual": "a follow button pulses",
+   "cue": "follow"
+  }
+ ]
+}

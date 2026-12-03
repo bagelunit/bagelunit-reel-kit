@@ -23,6 +23,9 @@
  * - Layout: at S.flush() labels, badges and marker labels choose a side (scored against the HUD, the
  *   safe area and each other over the times they are visible), then arrows choose the edge they sweep
  *   in from, scored the same way.
+ * - Borders: none are built in. S.borders / S.region draw the author's own pasted outlines (GeoJSON or [lon, lat]
+ *   arrays), projected like the terrain, simplified at S.flush for the zoom the camera reaches.
+ * - World in portrait: the "stack" view puts the Americas above the rest of the world so it fills a 9:16 frame.
  * - Timing: templates find beats with V.find(keyword) (kwFind, from the pilot), spread missing ones,
  *   keep a minimum gap, and finish about 1 s before the end.
  *
@@ -42,6 +45,10 @@
   var HEAD = 'Impact, "Arial Narrow", "Helvetica Neue", Inter, "Noto Sans", Arial, sans-serif';
   var BODY = 'Inter, "Noto Sans", "Segoe UI", Arial, sans-serif';
   var TIMES = String.fromCharCode(0xd7);
+  // Type floor: on a 1080x1920 phone frame nothing the viewer must read is set smaller than MIN_T px (secondary lines
+  // such as label subs and stat captions) and main text starts at 44 px or more. KICK_GAP is the room a kicker takes
+  // at the top of the safe area (headlines, stat cards and legends start below it).
+  var MIN_T = PORTRAIT ? 40 : 28, KICK_S = PORTRAIT ? 46 : 34, KICK_GAP = Math.round(KICK_S * 1.42) + 20;
 
   // ------------------------- small utils -------------------------
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -264,7 +271,9 @@
   // ------------------------- safe area -------------------------
   function safe() {
     var x0, y0, x1, y1;
-    if (PORTRAIT) { x0 = Math.round(FW * 0.0556); x1 = Math.round(FW * 0.9444); y0 = Math.round(FH * 0.1302); y1 = Math.round(FH * 0.7552); }
+    // portrait: the kit's safe zone (x 60..960, y 250..1620 on 1080x1920); the right 120 px and the bottom 300 px sit under
+    // the platforms' buttons and caption bar. y1 stops a little above 1620 so bottom text clears the caption bar.
+    if (PORTRAIT) { x0 = Math.round(FW * 0.0556); x1 = Math.round(FW * 0.8889); y0 = Math.round(FH * 0.1302); y1 = Math.round(FH * 0.8333); }
     else { x0 = Math.round(FW * 0.07); x1 = Math.round(FW * 0.93); y0 = Math.round(FH * 0.07); y1 = Math.round(FH * 0.93); }
     return { x0: x0, y0: y0, x1: x1, y1: y1, w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
   }
@@ -680,7 +689,7 @@
   // ------------------------- regions -------------------------
   // box: [lonW, latS, lonE, latN]. lat0 sets the cos squeeze. Insets move far parts into the box (usa).
   var REGION_DEFS = {
-    world: { name: "World", box: [-180, -58, 180, 80], cos: 1, anchors: "center:10,20" },
+    world: { name: "World", box: [-180, -58, 180, 80], cos: 1, anchors: "center:10,20 americas:-90,20 the-americas:-90,20" },
     australia: { name: "Australia", box: [111, -45, 156, -9], anchors: "center:134,-25.5 indian-ocean:110,-30 pacific:157,-30 west-coast:115,-27 east-coast:152.5,-28 north:133,-15 south:135,-32 east:146,-24 west:120,-25" },
     usa: { name: "United States", box: [-126, 23.5, -65.5, 50], shape: "usa",
       anchors: "pacific:-125,37.5 pacific-ocean:-125,37.5 atlantic:-69,35 atlantic-ocean:-69,35 gulf:-90,26 center:-98.5,39.5 midwest:-91,41.5 west-coast:-121,38 east-coast:-76,39 south:-90,33 deep-south:-88,32.5 northeast:-73,43 southwest:-110,34 northwest:-120,46 new-england:-71,43.5 north:-100,47 east:-80,37 west:-117,40",
@@ -742,8 +751,44 @@
   }
 
   // ------------------------- projection -------------------------
-  function makeProj(R) {
+  // The stacked world (portrait): the Americas on top, Europe, Africa, Asia and Oceania below, each its own plate carree
+  // panel with a shared cos squeeze, so the world fills a 9:16 frame instead of a thin strip. A point goes to a panel by
+  // its longitude (east Greenland north of 67.5 N stays with the Americas; west of the Bering Strait is Asia); a whole
+  // ring (a coast, a river, an author's border) goes to one panel by its middle, so nothing is torn in two.
+  var STACK = { c: 0.88, A: { w: -170, e: -12, s: -57, n: 84 }, B: { w: -25, e: 180, s: -48, n: 82 }, gap: 2.5 };
+  function stackProj() {
+    var KX = 111.32 * STACK.c, KY = 110.57, A = STACK.A, B = STACK.B;
+    var hA = (A.n - A.s) * KY, hB = (B.n - B.s) * KY, gap = STACK.gap * KY, H = hA + gap + hB;
+    var pan = {
+      A: { lonC: (A.w + A.e) / 2, top: -H / 2, n: A.n },
+      B: { lonC: (B.w + B.e) / 2, top: -H / 2 + hA + gap, n: B.n },
+    };
+    var split = -H / 2 + hA + gap / 2, halfW = ((B.e - B.w) * KX) / 2;
+    function normLon(lon) { return ((((lon + 180) % 360) + 360) % 360) - 180; }
+    function panelOf(lon, lat) {
+      lon = normLon(lon);
+      if (lon < -169) return "B";
+      if (lon < -26 || (lon < -10 && lat > 67.5)) return "A";
+      return "B";
+    }
+    function f(lon, lat, pn) {
+      if (!pn) { lon = normLon(lon); pn = panelOf(lon, lat); if (pn === "B" && lon < -169) lon += 360; }
+      var q = pan[pn] || pan.B;
+      return [(lon - q.lonC) * KX, q.top + (q.n - lat) * KY];
+    }
+    function inv(x, y) { var q = y < split ? pan.A : pan.B; return [q.lonC + x / KX, q.n - (y - q.top) / KY]; }
+    return {
+      f: f, inv: inv, panelOf: panelOf, normLon: normLon, panels: pan, stack: true,
+      latAt: function (x, y) { return inv(x, y)[1]; },
+      // one panel for a whole ring, by the middle of its box
+      ringPanel: function (pts) { var bb = bboxOf(pts); return panelOf(bb.x + bb.w / 2, bb.y + bb.h / 2); },
+      box: [-halfW, -H / 2, halfW, H / 2],
+      lonC: 0, latC: 0, c: STACK.c,
+    };
+  }
+  function makeProj(R, view) {
     var KX = 111.32, KY = 110.57;
+    if (view === "stack" && !R.polar && !R.generic) return stackProj();
     if (R.polar) {
       return {
         f: function (lon, lat) { var r = (90 + lat) * 111.2, a = lon * DEG; return [r * Math.sin(a), -r * Math.cos(a)]; },
@@ -827,19 +872,29 @@
   }
 
   // ------------------------- the map model (one per S.map) -------------------------
+  // "stack" (the stacked world) is the portrait default for the world region; "flat" is the single wide strip.
+  function viewOf(rid, o) {
+    var v = str(o.view).toLowerCase();
+    if (rid !== "world") return "flat";
+    if (v === "flat" || v === "strip" || v === "wide") return "flat";
+    if (v === "stack" || v === "stacked" || v === "portrait") return "stack";
+    return PORTRAIT ? "stack" : "flat";
+  }
   function buildModel(rid, o) {
-    var R = REGION_DEFS[rid], G = R.generic ? generic(R.generic) : geo(), P = makeProj(R);
+    var view = viewOf(rid, o);
+    var R = REGION_DEFS[rid], G = R.generic ? generic(R.generic) : geo(), P = makeProj(R, view);
     var b = P.box, bw = b[2] - b[0], bh = b[3] - b[1];
     var fit = o.fit, fw, fh;
-    if (PORTRAIT) { fw = 1.0; fh = 0.6; } else if (SQUARE) { fw = 0.92; fh = 0.8; } else { fw = 0.86; fh = 0.93; }
+    if (PORTRAIT) { fw = 1.0; fh = view === "stack" ? 0.84 : 0.6; } else if (SQUARE) { fw = 0.92; fh = view === "stack" ? 0.94 : 0.8; } else { fw = 0.86; fh = 0.93; }
     if (typeof fit === "number") { fw *= fit; fh *= fit; }
     var scale = Math.min((FW * fw) / bw, (FH * fh) / bh);
     if (fit === "cover") scale = Math.max(FW / bw, FH / bh);
     var cxk = (b[0] + b[2]) / 2, cyk = (b[1] + b[3]) / 2, ay = num(o.anchorY, 0) * FH;
-    var M = { id: rid, R: R, G: G, P: P, scale: scale, kmW: bw, name: R.name };
+    var M = { id: rid, R: R, G: G, P: P, scale: scale, kmW: bw, name: R.name, view: view };
     M.toW = function (xk, yk) { return [FW / 2 + (xk - cxk) * scale, FH / 2 + ay + (yk - cyk) * scale]; };
     M.fromW = function (x, y) { return [(x - FW / 2) / scale + cxk, (y - FH / 2 - ay) / scale + cyk]; };
-    M.ll = function (lon, lat) { var k = P.f(lon, lat); return M.toW(k[0], k[1]); };
+    // pn: the stacked world's panel ("A" or "B") for a point that belongs to a ring placed as a whole
+    M.ll = function (lon, lat, pn) { var k = P.f(lon, lat, pn); return M.toW(k[0], k[1]); };
     M.llP = function (lon, lat) { var q = P.inset ? P.inset(lon, lat) : null; return q ? M.ll(q[0], q[1]) : M.ll(lon, lat); };
     M.box = { x: FW / 2 - (bw / 2) * scale, y: FH / 2 + ay - (bh / 2) * scale, w: bw * scale, h: bh * scale };
     M.minSide = Math.min(M.box.w, M.box.h);
@@ -849,8 +904,8 @@
     function hits(bb) { return rectOverlap(bb, cull) > 0 || (bb.w === 0 && bb.h === 0); }
     var step = 5, sd = 1;
     function projRing(pts) {
-      var q = P.ringInset ? P.ringInset(pts) : null;
-      return pts.map(function (p) { return q ? M.ll(q.d[0] + (p[0] - q.s[0]) * q.sx, q.d[1] + (p[1] - q.s[1]) * q.sy) : M.ll(p[0], p[1]); });
+      var q = P.ringInset ? P.ringInset(pts) : null, pn = P.ringPanel ? P.ringPanel(pts) : null;
+      return pts.map(function (p) { return q ? M.ll(q.d[0] + (p[0] - q.s[0]) * q.sx, q.d[1] + (p[1] - q.s[1]) * q.sy) : M.ll(p[0], p[1], pn); });
     }
     M.land = [];
     G.land.forEach(function (l) {
@@ -1142,7 +1197,7 @@
   // ========================= scene state =========================
   var ST = null;
   function resetState() {
-    ST = { map: null, cam: null, items: [], hud: [], fades: [], stage: null, frameOn: false, flushed: false, cs: null, lastT: -1, tiles: [], clouds: [] };
+    ST = { map: null, cam: null, items: [], hud: [], fades: [], stage: null, frameOn: false, flushed: false, cs: null, lastT: -1, tiles: [], clouds: [], swell: null };
   }
   resetState();
   function frameOn() {
@@ -1159,7 +1214,7 @@
     var ov = svg("svg", { class: "mr-ov", width: FW, height: FH, viewBox: "0 0 " + FW + " " + FH }, st);
     var odefs = svg("defs", null, ov);
     var L = {};
-    ["dim", "zones", "grid", "shapes", "routes", "rings", "arrows", "pins", "markers", "labels", "badges", "top"].forEach(function (k) { L[k] = svg("g", { class: "mr-l-" + k }, ov); });
+    ["dim", "geo", "zones", "grid", "shapes", "routes", "rings", "arrows", "pins", "markers", "labels", "badges", "top"].forEach(function (k) { L[k] = svg("g", { class: "mr-l-" + k }, ov); });
     var globe = div("mr-globe", st);
     var hud = svg("svg", { class: "mr-hud", width: FW, height: FH, viewBox: "0 0 " + FW + " " + FH }, st);
     var hdefs = svg("defs", null, hud);
@@ -1197,7 +1252,7 @@
     return [px - u[0], py - u[1]];
   }
   function Camera() {
-    var C = { segs: [], driftAmt: 1, base: { x: CX, y: CY, z: 1 }, n: 0 };
+    var C = { segs: [], driftAmt: 1, base: { x: CX, y: CY, z: 1 }, n: 0, ph: (V.seed % 97) * 0.37 };
     function add(s) { s.n = C.n++; C.segs.push(s); C.segs.sort(function (a, b) { return a.at - b.at || a.n - b.n; }); return s; }
     C.state = function (t) {
       var s = { x: C.base.x, y: C.base.y, z: C.base.z, moving: false };
@@ -1219,12 +1274,14 @@
           s.moving = true;
         }
       }
-      // idle drift (slow and tiny) and shakes
+      // idle drift: the camera never stands still. A slow bounded glide (about 11 px/s on screen, never more than
+      // ~70 px from the planned framing) plus a steady creeping push (about 0.9 % a second). It is applied on top of
+      // every fly, focus and push, so a framed place stays framed. S.camera.drift(0) turns it off, 2 doubles it.
       var A = C.driftAmt;
       if (A > 0) {
-        s.x += (A * Math.sin(t * 0.31 + 1.3) * 7) / s.z;
-        s.y += (A * Math.cos(t * 0.23 + 0.4) * 5) / s.z;
-        s.z *= 1 + A * 0.035 * (t / Math.max(1, D));
+        s.x += (A * (Math.sin(t * 0.19 + C.ph) * 58 + Math.sin(t * 0.43 + 2 * C.ph) * 10)) / s.z;
+        s.y += (A * (Math.cos(t * 0.15 + 0.7 * C.ph) * 34 + Math.sin(t * 0.37 + 1.1) * 7)) / s.z;
+        s.z *= Math.exp(A * 0.009 * t);
       }
       for (i = 0; i < C.segs.length; i++) {
         var h = C.segs[i];
@@ -1317,7 +1374,8 @@
       else if (c || pts.length > 2) M.areas.push({ kind: t === "desert" || t === "forest" || t === "ice" || t === "plateau" || t === "salt" || t === "steppe" || t === "red" || t === "wet" ? t : "desert", s: clamp(num(f.s, 0.9), 0, 1), pts: c ? ell() : pts, blur: Math.max(3, Math.min(rx, ry) * 0.3) });
     });
     ST.map = M;
-    M.clouds = o.clouds === false ? 0 : clamp(num(o.clouds, PORTRAIT ? 5 : 6), 0, 14);
+    M.clouds = o.clouds === false ? 0 : clamp(num(o.clouds, PORTRAIT ? 7 : 6), 0, 14);
+    M.swell = o.swell === false ? 0 : clamp(num(o.swell, 1), 0, 2);
     if (o.vignette === false) showD(st.vig, false);
     var C = cam();
     if (o.drift != null) C.drift(o.drift);
@@ -1327,7 +1385,7 @@
       var cc = centreFor(p0.x, p0.y, z0, CX, CY);
       C.base = { x: cc[0], y: cc[1], z: z0 };
     }
-    var ret = { R: { id: rid, name: M.name, kmW: M.kmW, anchors: Object.keys(M.placeLL) }, box: M.box, land: M.box, scale: M.scale, minSide: M.minSide, id: rid,
+    var ret = { R: { id: rid, name: M.name, kmW: M.kmW, anchors: Object.keys(M.placeLL) }, box: M.box, land: M.box, scale: M.scale, minSide: M.minSide, id: rid, view: M.view,
       T: { land: function (x, y) { return M.isLand(x, y); }, elev: function (x, y) { return elevAt(x, y); } } };
     M.api = ret;
     return ret;
@@ -1358,6 +1416,18 @@
     if (k.length >= 3) Object.keys(LL).forEach(function (n) { if (!LL[n]) return; if (n.indexOf(k) === 0 || (k.indexOf(n) === 0 && n.length >= 4)) { if (!best || n.length < best.length) best = n; } });
     return best ? LL[best] : null;
   }
+  // An unknown place name is an authoring mistake that would silently pin the overlay to the map centre:
+  // report it once (the scene check lists it) with the nearest names, so the shot can be fixed.
+  var badSeen = {};
+  function badPlace(s, M) {
+    var k = slug(s);
+    if (badSeen[k]) return;
+    badSeen[k] = 1;
+    var names = [];
+    try { names = S.region(M.id).anchors.filter(function (n) { return n.charAt(0) === k.charAt(0); }).slice(0, 8); } catch (e) {}
+    V.error('[map] unknown place "' + s + '" in region "' + M.id + '", drawn at the map centre. Use an anchor from S.places("' + M.id + '")' +
+      (names.length ? " (e.g. " + names.join(", ") + ")" : "") + ', or "lon,lat".');
+  }
   // -> {x, y} world px
   function ptOf(place) {
     var M = ensureMap();
@@ -1380,12 +1450,14 @@
           var dd = { north: [0.5, 0.2], south: [0.5, 0.8], east: [0.8, 0.5], west: [0.2, 0.5], northeast: [0.75, 0.25], northwest: [0.25, 0.25], southeast: [0.75, 0.75], southwest: [0.25, 0.75] }[slug(s)];
           return { x: M.box.x + dd[0] * M.box.w, y: M.box.y + dd[1] * M.box.h };
         }
-        return { x: M.center[0], y: M.center[1], unknown: !!s && g !== null && slug(s) !== "center" };
+        var unk = !!s && g !== null && slug(s) !== "center";
+        if (unk) badPlace(s, M);
+        return { x: M.center[0], y: M.center[1], unknown: unk };
       }
     }
     if (a) {
       if (a[0] >= 0 && a[0] <= 1 && a[1] >= 0 && a[1] <= 1) return { x: M.box.x + a[0] * M.box.w, y: M.box.y + a[1] * M.box.h };
-      if (Math.abs(a[1]) > 90 || Math.abs(a[0]) > 360) return { x: M.center[0], y: M.center[1], unknown: true };
+      if (Math.abs(a[1]) > 90 || Math.abs(a[0]) > 360) { badPlace(String(place), M); return { x: M.center[0], y: M.center[1], unknown: true }; }
       if (a[0] > 180) a[0] -= 360;
       var w2 = M.llP(a[0], a[1]);
       return { x: w2[0], y: w2[1] };
@@ -1441,6 +1513,45 @@
       ST.tiles.push(c);
     });
     ST.tileRect = baseU;
+    try { planSwell(baseU); } catch (e) { V.error("[map swell] " + (e && e.message)); }
+  }
+  // Living sea: three soft swell patterns over the water only, cross-faded at 120 degree phase offsets, so the ocean
+  // shimmers all the time (no still frame even when the camera rests) while the coastline itself never moves.
+  function planSwell(r) {
+    var M = ST.map;
+    if (!M || M.swell === 0) return;
+    var amp = clamp(num(M.swell, 1), 0, 2);
+    var res = Math.min(0.4, Math.sqrt(1.2e6 / Math.max(1, r.w * r.h))), cw = Math.max(2, Math.ceil(r.w * res)), ch = Math.max(2, Math.ceil(r.h * res));
+    var mk = mkCanvas(cw, ch), mc = ctx2(mk);
+    mc.fillStyle = "#000"; mc.fillRect(0, 0, cw, ch);
+    mc.setTransform(res, 0, 0, res, -r.x * res, -r.y * res);
+    mc.filter = "blur(" + Math.max(1, 14 * res).toFixed(2) + "px)";
+    mc.fillStyle = "#fff"; mc.beginPath(); M.land.forEach(function (L) { pathOf(mc, L.pts, true); }); mc.fill("nonzero");
+    if (M.water.length) { mc.fillStyle = "#000"; mc.beginPath(); M.water.forEach(function (L) { pathOf(mc, L.pts, true); }); mc.fill("nonzero"); }
+    mc.setTransform(1, 0, 0, 1, 0, 0); mc.filter = "none";
+    var LM = mc.getImageData(0, 0, cw, ch).data;
+    noiseTable();
+    ST.swell = [];
+    for (var k = 0; k < 3; k++) {
+      var c = mkCanvas(cw, ch), x = c.getContext("2d"), img = x.createImageData(cw, ch), d = img.data, ox = 37 * k + 5.3, oy = 19 * k + 2.1;
+      for (var j = 0; j < ch; j++) {
+        var wy = r.y + (j + 0.5) / res;
+        for (var i = 0; i < cw; i++) {
+          var q = (j * cw + i) * 4, sea = 1 - LM[q] / 255;
+          if (sea <= 0.02) { d[q + 3] = 0; continue; }
+          var wx = r.x + (i + 0.5) / res;
+          // thin swell crests: the ridges of a stretched noise field, like moving bathymetry lines, brightest offshore
+          var n = vnoise(wx / 420 + ox, wy / 75 + oy) * 0.8 + vnoise(wx / 150 + oy, wy / 110 + ox) * 0.2;
+          var rd = 1 - Math.abs(n - 0.5) * 2, a = smoothstep(0.9, 0.99, rd) * smoothstep(0.15, 0.9, sea);
+          d[q] = 170; d[q + 1] = 232; d[q + 2] = 255; d[q + 3] = Math.round(255 * clamp(0.11 * amp * a, 0, 1));
+        }
+      }
+      x.putImageData(img, 0, 0);
+      c.className = "mr-tile";
+      c.style.left = r.x + "px"; c.style.top = r.y + "px"; c.style.width = r.w + "px"; c.style.height = r.h + "px"; c.style.opacity = "0";
+      ST.stage.tiles.appendChild(c);
+      ST.swell.push(c);
+    }
   }
   function cloudSprite(seed, w, h, dark) {
     var c = mkCanvas(w, h), x = c.getContext("2d"), img = x.createImageData(w, h), d = img.data;
@@ -1465,11 +1576,11 @@
     ST.items.forEach(function (it) { if (it.c) anchors.push(it.c); });
     var made = 0, tries = 0;
     while (made < M.clouds && tries++ < 200) {
-      var x = r.x + rnd() * r.w, y = r.y + rnd() * r.h, w = M.minSide * (0.16 + rnd() * 0.2), h = w * (0.42 + rnd() * 0.2);
+      var x = r.x + rnd() * r.w, y = r.y + rnd() * r.h, w = M.minSide * (PORTRAIT ? 0.24 + rnd() * 0.26 : 0.16 + rnd() * 0.2), h = w * (0.42 + rnd() * 0.2);
       var ok = anchors.every(function (a) { return Math.abs(a.x - x) > w * 0.75 || Math.abs(a.y - y) > h * 0.9; });
       if (!ok && tries < 150) continue;
       var sp = 64, sw = 220, sh_ = Math.round(sw * (h / w));
-      var cl = { x: x, y: y, w: w, h: h, vx: (4 + rnd() * 8) * (rnd() < 0.5 ? -1 : 1) * (M.minSide / 900), a: 0.55 + rnd() * 0.3 };
+      var cl = { x: x, y: y, w: w, h: h, vx: (10 + rnd() * 12) * (rnd() < 0.5 ? -1 : 1) * (M.minSide / 900), a: 0.55 + rnd() * 0.3 };
       var seed = 900 + made * 13;
       cl.shadow = cloudSprite(seed, sw, sh_, true); cl.img = cloudSprite(seed, sw, sh_, false);
       [cl.shadow, cl.img].forEach(function (c, k) {
@@ -1486,6 +1597,7 @@
   function applyWorld(s, t) {
     var st = ST.stage;
     setS(st.world, "transform", matrixOf(s));
+    if (ST.swell) ST.swell.forEach(function (c, k) { setS(c, "opacity", f2(0.5 + 0.5 * Math.cos((t * 2 * PI) / 3.4 + (k * 2 * PI) / 3))); });
     ST.clouds.forEach(function (cl) {
       var x = cl.x + cl.vx * t - cl.w / 2, y = cl.y - cl.h / 2, sh = cl.w * 0.05;
       setS(cl.img, "transform", "translate(" + f1(x) + "px," + f1(y) + "px)");
@@ -1748,9 +1860,9 @@
     o = obj(o);
     ensureMap();
     var st = stage(), c = place && place.x != null && place.y != null && !place.rect ? place : ptOf(place), col = colorOf(o.color, COL.red), box = !!o.box || !!o.bar || !!o.sub;
-    var size = num(o.size, box ? 40 : 50), maxW = num(o.maxWidth, box ? 500 : 620);
-    var lay = layoutText(text, { size: size, maxW: maxW, maxLines: 2, font: HEAD, minSize: size * 0.55 });
-    var sub = str(o.sub).toUpperCase(), subS = Math.round(lay.size * 0.5), subW = sub ? textW(sub, "800 " + BODY, subS, 0.06) : 0;
+    var size = num(o.size, PORTRAIT ? (box ? 56 : 64) : (box ? 40 : 50)), maxW = num(o.maxWidth, PORTRAIT ? SA.w * 0.66 : box ? 500 : 620);
+    var lay = layoutText(text, { size: size, maxW: maxW, maxLines: 2, font: HEAD, minSize: Math.min(size, Math.max(MIN_T + 4, size * 0.55)) });
+    var sub = str(o.sub).toUpperCase(), subS = Math.round(Math.max(MIN_T, lay.size * 0.5)), subW = sub ? textW(sub, "800 " + BODY, subS, 0.06) : 0;
     var padX = box ? 18 : 0, padY = box ? 10 : 0, bar = box ? 8 : 0;
     var lineH = lay.size * 1.0;
     var Wb = bar + padX + Math.max(lay.w, subW) + padX + (box ? 4 : 0), Hb = padY + lay.lines.length * lineH + (sub ? subS * 1.45 : 0) + padY + (box ? 2 : 0);
@@ -1810,7 +1922,7 @@
   S.marker = function (place, n, o) {
     o = obj(o);
     ensureMap();
-    var st = stage(), c = ptOf(place), col = colorOf(o.color, COL.red), R0 = clamp(num(o.size, 1), 0.5, 2) * 32;
+    var st = stage(), c = ptOf(place), col = colorOf(o.color, COL.red), R0 = clamp(num(o.size, 1), 0.5, 2) * (PORTRAIT ? 40 : 32);
     var g = svg("g", { display: "none" }, st.L.markers);
     var halo = svg("circle", { fill: col, "fill-opacity": 0.25 }, g);
     var outl = svg("circle", { fill: INK }, g);
@@ -1844,7 +1956,13 @@
     ensureMap();
     var st = stage(), raw = arr(places).map(function (p) { var q = ptOf(p); return [q.x, q.y]; });
     if (raw.length === 1) raw.push([raw[0][0] + 1, raw[0][1] + 1]);
-    if (!raw.length) raw = [[CX - 100, CY], [CX + 100, CY]];
+    if (!raw.length) {
+      // nothing to draw: an inert item, so code that reads .head(t), .times or .end_ keeps working
+      var c0 = ptOf("center"), t0 = num(o.at, 0.5), none = addItem({ kind: "route", c: c0, at: t0, end: o.end, times: [], end_: t0, pts: [], rect: { x: c0.x, y: c0.y, w: 1, h: 1 } });
+      none.head = function () { return { x: c0.x, y: c0.y, ang: 0 }; };
+      none.upd = function () {}; none.box = function () { return null; };
+      return none;
+    }
     var col = colorOf(o.color, COL.yellow), W = clamp(num(o.width, 9), 3, 24), style = str(o.style || "dotted").toLowerCase(), head = str(o.head || "dot").toLowerCase();
     // each leg follows a river when both stops sit on one, else a gentle curve
     var M_ = ST.map, tol = Math.max(16, 0.035 * M_.minSide), Wp = [raw[0].slice()], ends = [0];
@@ -1942,9 +2060,9 @@
     ensureMap();
     var st = stage(), c = ptOf(place), col = colorOf(o.color, COL.yellow), value = num(o.value, 0), dec = decOf(o.value, o.decimals);
     var prefix = str(o.prefix), suffix = o.suffix == null ? "" : String(o.suffix).toUpperCase(), cap = str(o.caption).toUpperCase();
-    var nS = num(o.size, 60), finalS = fmtNum(value, dec, prefix, suffix), nW = textW(finalS, HEAD, nS, 0);
+    var nS = num(o.size, PORTRAIT ? 76 : 60), finalS = fmtNum(value, dec, prefix, suffix), nW = textW(finalS, HEAD, nS, 0);
     if (nW > 560) { nS *= 560 / nW; nW = 560; }
-    var capS = 22, capL = cap ? layoutText(cap, { font: "800 " + BODY, size: capS, maxW: Math.max(nW, 300), maxLines: 2, minSize: 16, toks: tokens(cap, true) }) : null;
+    var capS = Math.max(MIN_T, 22), capL = cap ? layoutText(cap, { font: "800 " + BODY, size: capS, maxW: Math.max(nW, PORTRAIT ? 420 : 300), maxLines: 2, minSize: Math.min(MIN_T, 22), ls: 0.04, toks: tokens(cap, true) }) : null;
     var pad = 16, Wb = Math.max(nW, capL ? capL.w : 0) + pad * 2, Hb = pad * 0.6 + nS * 0.98 + (capL ? capL.h + 6 : 0) + pad * 0.8 + 6;
     var g = svg("g", { display: "none" }, st.L.badges);
     var stem = svg("path", { fill: "none", stroke: "#fff", "stroke-width": 3, "stroke-dasharray": "6 6", "stroke-opacity": 0.9 }, g);
@@ -1982,6 +2100,141 @@
     return it;
   };
 
+  // [lon, lat] of a place when it has a real one (an anchor, "lon,lat", [lon, lat], {lon, lat}); null on generic maps
+  function llOf(place) {
+    var M = ensureMap();
+    if (M.R.generic) return null;
+    var a = null;
+    if (Array.isArray(place) && place.length >= 2) a = [num(place[0], 0), num(place[1], 0)];
+    else if (place && typeof place === "object") return place.lon != null ? [num(place.lon, 0), num(place.lat, 0)] : null;
+    else { var mm = /^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$/.exec(str(place)); if (mm) a = [+mm[1], +mm[2]]; else return anchorLL(str(place)); }
+    if (a[0] >= 0 && a[0] <= 1 && a[1] >= 0 && a[1] <= 1) return null;
+    return Math.abs(a[1]) <= 90 ? a : null;
+  }
+  function haversineKm(a, b) {
+    var p1 = a[1] * DEG, p2 = b[1] * DEG, dp = p2 - p1, dl = (b[0] - a[0]) * DEG;
+    var h = Math.sin(dp / 2) * Math.sin(dp / 2) + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2);
+    return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+  }
+  // ---- measure: a distance line between two places with a counting km / mi badge ----
+  S.measure = function (from, to, o) {
+    o = obj(o);
+    var M = ensureMap(), st = stage(), A = ptOf(from), B = ptOf(to), col = colorOf(o.color, COL.yellow);
+    var at = num(o.at, 0.5), dur = clamp(num(o.dur, 0.9), 0.2, 4), units = str(o.units).toLowerCase() === "mi" ? "mi" : "km";
+    // great-circle distance when both ends are real places (true on any region, also the world map), else map px
+    var la = llOf(from), lb = llOf(to), km = la && lb ? haversineKm(la, lb) : Math.hypot(B.x - A.x, B.y - A.y) / Math.max(1e-6, M.scale), val = o.value != null ? num(o.value, km) : units === "mi" ? km * 0.621371 : km;
+    if (o.value == null && val >= 100) val = Math.round(val / 10) * 10;
+    var dec = decOf(val, o.decimals != null ? o.decimals : 0), suffix = o.suffix != null ? String(o.suffix) : " " + units.toUpperCase();
+    var nS = num(o.size, PORTRAIT ? 60 : 48), fin = fmtNum(val, dec, o.prefix, suffix), nW = textW(fin, HEAD, nS, 0);
+    var cap = str(o.label).toUpperCase(), capS = MIN_T, capW = cap ? textW(cap, "800 " + BODY, capS, 0.04) : 0;
+    var W = Math.max(nW, capW) + 40, H = nS * 1.08 + (cap ? capS * 1.4 : 0) + 18;
+    var g = svg("g", { display: "none" }, st.L.routes);
+    var glow = svg("path", { fill: "none", stroke: col, "stroke-opacity": 0.3, "stroke-width": 16, "stroke-linecap": "round" }, g);
+    var line = svg("path", { fill: "none", stroke: "#fff", "stroke-width": 7, "stroke-linecap": "round", "stroke-dasharray": "14 12" }, g);
+    var ticks = svg("path", { fill: "none", stroke: "#fff", "stroke-width": 6, "stroke-linecap": "round" }, g);
+    var ends = [svg("circle", { fill: col, stroke: INK, "stroke-width": 4 }, g), svg("circle", { fill: col, stroke: INK, "stroke-width": 4 }, g)];
+    var bg = svg("g", { display: "none" }, st.L.badges);
+    var card = svg("rect", { fill: "rgba(6,12,26,0.9)", stroke: col, "stroke-width": 3, rx: 12 }, bg);
+    var numT = otext(bg, { text: fin, size: nS, fill: col, sw: nS * 0.08 });
+    var capT = cap ? svg("text", { "font-family": BODY, "font-weight": 800, "font-size": capS, fill: "#fff", "text-anchor": "middle", "letter-spacing": "0.04em" }, bg) : null;
+    if (capT) capT.textContent = cap;
+    var it = addItem({ kind: "measure", c: { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 }, at: at, end: o.end, g: g, km: km, value: val });
+    it.end_ = it.at + dur;
+    it.rect = { x: Math.min(A.x, B.x), y: Math.min(A.y, B.y), w: Math.abs(B.x - A.x), h: Math.abs(B.y - A.y) };
+    var countDur = clamp(num(o.countDur, dur), 0.2, 4);
+    it.upd = function (t) {
+      var a = alphaOf(it, t, 0.1);
+      if (a <= 0) { show(g, false); show(bg, false); it.vis = false; return; }
+      show(g, true); op(g, a);
+      var p = outCubic(prog(t, it.at, dur)), PA = pr(A.x, A.y), PB = pr(B.x, B.y);
+      var ex = PA[0] + (PB[0] - PA[0]) * p, ey = PA[1] + (PB[1] - PA[1]) * p, dx = PB[0] - PA[0], dy = PB[1] - PA[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+      var d = "M" + f1(PA[0]) + " " + f1(PA[1]) + "L" + f1(ex) + " " + f1(ey);
+      setA(line, "d", d); setA(glow, "d", d);
+      setA(line, "stroke-dashoffset", f1(-(t - it.at) * 22));
+      var tk = 20, td = "M" + f1(PA[0] + nx * tk) + " " + f1(PA[1] + ny * tk) + "L" + f1(PA[0] - nx * tk) + " " + f1(PA[1] - ny * tk);
+      if (p >= 1) td += "M" + f1(PB[0] + nx * tk) + " " + f1(PB[1] + ny * tk) + "L" + f1(PB[0] - nx * tk) + " " + f1(PB[1] - ny * tk);
+      setA(ticks, "d", td);
+      var pu = 1 + 0.12 * Math.sin((t - it.at) * 4.2);
+      setA(ends[0], "cx", f1(PA[0])); setA(ends[0], "cy", f1(PA[1])); setA(ends[0], "r", f1(11 * pu));
+      setA(ends[1], "cx", f1(ex)); setA(ends[1], "cy", f1(ey)); setA(ends[1], "r", f1(11 * (p >= 1 ? pu : 0.8)));
+      // the badge sits on the side of the line that faces the open middle of the frame, clamped into the safe area
+      var mx = (PA[0] + PB[0]) / 2, my = (PA[1] + PB[1]) / 2, sgn = ((SA.cx - mx) * nx + (SA.cy - my) * ny) >= 0 ? 1 : -1;
+      if (o.side === "left" || o.side === "above") sgn = ny < 0 ? 1 : -1;
+      var off = Math.abs(nx) * W * 0.5 + Math.abs(ny) * H * 0.5 + 26;
+      var bx = clamp(mx + nx * off * sgn - W / 2, SA.x0, SA.x1 - W), by = clamp(my + ny * off * sgn - H / 2, SA.y0, SA.y1 - H);
+      var ba = prog(t, it.at + dur * 0.5, 0.3) * (mx < 0 || mx > FW || my < 0 || my > FH ? 0 : 1);   // no badge for a line that left the frame
+      if (ba <= 0) { show(bg, false); it.vis = false; return; }
+      show(bg, true); op(bg, a * ba); it.vis = true; it.r = { x: bx, y: by, w: W, h: H };
+      var sc = outBack(ba, 1.8);
+      setA(bg, "transform", "translate(" + f1(bx + W / 2) + " " + f1(by + H / 2) + ") scale(" + f2(sc) + ") translate(" + f1(-bx - W / 2) + " " + f1(-by - H / 2) + ")");
+      setA(card, "x", f1(bx)); setA(card, "y", f1(by)); setA(card, "width", f1(W)); setA(card, "height", f1(H));
+      numT.textContent = fmtNum(val * outCubic(prog(t, it.at, countDur)), dec, o.prefix, suffix);
+      setA(numT, "x", f1(bx + W / 2)); setA(numT, "y", f1(by + 9 + nS * 0.9));
+      if (capT) { setA(capT, "x", f1(bx + W / 2)); setA(capT, "y", f1(by + 9 + nS * 1.08 + capS * 0.95)); }
+    };
+    it.box = function () { return it.vis && it.r ? { kind: "measure", label: fin, x: it.r.x, y: it.r.y, w: it.r.w, h: it.r.h, map: true } : null; };
+    return it;
+  };
+
+  // ---- dots: many small glowing points popping in one after another (towns, finds, quakes, outlets) ----
+  // places: a list of places, or { n, around: place, r, land: true, seed } for a seeded scatter.
+  S.dots = function (places, o) {
+    o = obj(o);
+    var M = ensureMap(), st = stage(), col = colorOf(o.color, COL.yellow), R = num(o.size, 1) * 9, pts = [];
+    if (Array.isArray(places)) pts = places.map(function (p) { var q = ptOf(p); return [q.x, q.y]; });
+    else {
+      var sp = obj(places), n = clamp(Math.round(num(sp.n, 40)), 1, 400), c = sp.around != null ? ptOf(sp.around) : { x: M.center[0], y: M.center[1] };
+      var rr = rad(sp.r != null ? sp.r : 0.35), rnd = V.makeRand(num(sp.seed, 11) + 7), tries = 0;
+      while (pts.length < n && tries++ < n * 40) {
+        var ang = rnd() * 2 * PI, dd = Math.sqrt(rnd()) * rr, x = c.x + Math.cos(ang) * dd, y = c.y + Math.sin(ang) * dd * 0.9;
+        if (sp.land !== false && !M.isLand(x, y)) continue;
+        pts.push([x, y]);
+      }
+    }
+    var at = num(o.at, 0.5), dur = Math.max(0, num(o.dur, Math.min(1.6, 0.04 * pts.length + 0.3)));
+    var order = pts.map(function (p, i) { return i; });
+    if (o.order === "x") order.sort(function (a, b) { return pts[a][0] - pts[b][0]; });
+    else if (o.order === "y") order.sort(function (a, b) { return pts[a][1] - pts[b][1]; });
+    var T = new Array(pts.length);
+    order.forEach(function (i, k) { T[i] = at + (pts.length > 1 ? (dur * k) / (pts.length - 1) : 0); });
+    var g = svg("g", { display: "none" }, st.L.pins);
+    var els = pts.map(function () { return [svg("circle", { fill: col, "fill-opacity": 0.28 }, g), svg("circle", { fill: "#fff", stroke: col, "stroke-width": 3 }, g)]; });
+    var it = addItem({ kind: "dots", c: pts.length ? { x: pts[0][0], y: pts[0][1] } : { x: CX, y: CY }, at: at, end: o.end, g: g, times: T, n: pts.length });
+    it.end_ = at + dur;
+    it.pts = pts;
+    it.upd = function (t) {
+      var a = alphaOf(it, t, 0.05);
+      if (a <= 0 || !pts.length) { show(g, false); return; }
+      show(g, true); op(g, a);
+      for (var i = 0; i < pts.length; i++) {
+        var e = prog(t, T[i], 0.35), P = pr(pts[i][0], pts[i][1]);
+        if (e <= 0) { setA(els[i][0], "r", 0); setA(els[i][1], "r", 0); continue; }
+        var s = outBack(e, 2.6), tw = 1 + 0.25 * Math.sin((t - T[i]) * 3.1 + i * 1.7);
+        setA(els[i][0], "cx", f1(P[0])); setA(els[i][0], "cy", f1(P[1])); setA(els[i][0], "r", f1(R * 2.3 * s * tw));
+        setA(els[i][1], "cx", f1(P[0])); setA(els[i][1], "cy", f1(P[1])); setA(els[i][1], "r", f1(R * s));
+      }
+    };
+    it.box = function () { return null; };
+    return it;
+  };
+
+  // ---- spotlight: the signature "right HERE" beat in one call ----
+  // zone + ring + arrow + boxed label on a place, and (fly: true, the default) the camera glides in to it first.
+  S.spotlight = function (place, text, o) {
+    o = obj(o);
+    ensureMap();
+    var at = num(o.at, 0.8), col = o.color || "red", r = num(o.r, 0.07), out = { at: at };
+    if (o.fly !== false) {
+      out.fly = at - 0.7;
+      S.camera.fly(place, num(o.zoom, 1.8), Math.max(0, at - 0.7), num(o.flyDur, 1.5), { screen: o.screen || (PORTRAIT ? [0.46, 0.46] : [0.42, 0.52]) });
+    }
+    if (o.zone !== false) out.zone = S.zone(place, { at: Math.max(0, at - 0.4), r: r * 1.7, color: col, lava: !!o.lava, end: o.end });
+    if (o.ring !== false) out.ring = S.ring(place, { at: Math.max(0, at - 0.2), r: r, color: col, end: o.end });
+    if (o.arrow !== false) out.arrow = S.arrow(o.from || "auto", place, { at: Math.max(0, at - 0.3), color: col, end: o.end });
+    if (text) out.label = S.label(place, text, { at: at + 0.15, box: true, sub: o.sub, color: col, end: o.end, pos: o.pos || "auto" });
+    return out;
+  };
+
   // ---- silhouette of another region at true relative size ----
   function shapeKm(id) {
     var k = regionKey(id) || "uk", R = REGION_DEFS[k], P = makeProj(R), rings = shapeRings(k);
@@ -2014,8 +2267,333 @@
       setA(body, "d", d); setA(glow, "d", d); setA(edge, "d", d);
     };
     it.box = function () { return null; };
-    if (o.label) it.label = S.label(c, o.label, { at: it.at + 0.3, pos: "center", size: num(o.labelSize, 46), end: o.end, textColor: "white" });
+    if (o.label) it.label = S.label(c, o.label, { at: it.at + 0.3, pos: "center", size: num(o.labelSize, PORTRAIT ? 56 : 46), end: o.end, textColor: "white" });
     return it;
+  };
+
+  // ========================= borders and regions from the author's own data =========================
+  // The engine ships no borders (no outside data in the kit). An author pastes their own outlines into the shot code:
+  // a GeoJSON object (FeatureCollection, Feature, or a geometry: Polygon, MultiPolygon, LineString, MultiLineString,
+  // GeometryCollection), its JSON text, a "lon,lat lon,lat ..." string, or plain arrays of [lon, lat] points (place
+  // names and "lon,lat" strings work as points too). Outlines are unwrapped across the antimeridian, projected with
+  // the map's own projection (insets and the stacked world included: a whole polygon goes to one panel), simplified
+  // at S.flush for the zoom the camera will reach (error under about half a screen pixel, at most `maxPoints` points
+  // per call) and drawn every frame in screen space, so lines keep their width at any zoom.
+  var GEO_CAP = 6000;
+  var LLRX = /^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$/;
+  function geoPt(p) {
+    var x = NaN, y = NaN;
+    if (Array.isArray(p)) { x = num(p[0], NaN); y = num(p[1], NaN); }
+    else if (p && typeof p === "object") { x = num(p.lon != null ? p.lon : p.lng, NaN); y = num(p.lat, NaN); }
+    else if (typeof p === "string") {
+      var m = LLRX.exec(p);
+      if (m) { x = +m[1]; y = +m[2]; }
+      else { var a = anchorLL(p); if (!a) { if (str(p)) badPlace(p, ensureMap()); return null; } x = a[0]; y = a[1]; }
+    } else return null;
+    return isFinite(x) && isFinite(y) && Math.abs(y) <= 90.001 ? [x, y] : null;
+  }
+  function isPtLike(a) {
+    if (typeof a === "string") return true;
+    if (Array.isArray(a)) return a.length >= 2 && typeof a[0] === "number";
+    return !!(a && typeof a === "object" && a.lat != null);
+  }
+  // -> [{ props, polys: [[outer, hole, ...], ...], lines: [[pt, ...], ...], plain }] in lon/lat
+  function geoParse(src) {
+    var feats = [];
+    if (typeof src === "string") {
+      var s0 = src.trim();
+      if (/^[[{]/.test(s0)) { try { src = JSON.parse(s0); } catch (e) { V.error("[map] border data is not valid JSON (" + (e && e.message) + ")"); return feats; } }
+      else src = s0 ? s0.split(/\s+/) : [];
+    }
+    function line(a) { var out = []; arr(a).forEach(function (p) { var q = geoPt(p); if (q) out.push(q); }); return out; }
+    function geom(g, f) {
+      g = obj(g);
+      var t = str(g.type).toLowerCase(), c = g.coordinates;
+      if (t === "polygon") f.polys.push(arr(c).map(line));
+      else if (t === "multipolygon") arr(c).forEach(function (p) { f.polys.push(arr(p).map(line)); });
+      else if (t === "linestring") f.lines.push(line(c));
+      else if (t === "multilinestring") arr(c).forEach(function (l) { f.lines.push(line(l)); });
+      else if (t === "geometrycollection") arr(g.geometries).forEach(function (h) { geom(h, f); });
+      // Point and MultiPoint have no outline: use S.pin or S.dots for them
+    }
+    function feature(props, g) { var f = { props: obj(props), polys: [], lines: [], plain: false }; geom(g, f); feats.push(f); }
+    if (Array.isArray(src)) {
+      if (src.length && src[0] && typeof src[0] === "object" && !Array.isArray(src[0]) && src[0].type) { src.forEach(function (x) { feats = feats.concat(geoParse(x)); }); return feats; }
+      // plain arrays: [pt, ...] one outline; [[pt, ...], ...] several (a polygon's coordinates); [[[pt, ...], ...], ...] several polygons
+      var depth = 0, a = src;
+      while (Array.isArray(a) && a.length && !isPtLike(a) && depth < 4) { a = a[0]; depth++; }
+      var f = { props: {}, polys: [], lines: [], plain: true };
+      if (depth === 1) f.lines.push(line(src));
+      else if (depth === 2) src.forEach(function (r) { f.lines.push(line(r)); });
+      else if (depth === 3) src.forEach(function (p) { f.polys.push(arr(p).map(line)); });
+      feats.push(f);
+    } else if (src && typeof src === "object") {
+      var T = str(src.type).toLowerCase();
+      if (T === "featurecollection") arr(src.features).forEach(function (x) { x = obj(x); feature(x.properties, x.geometry); });
+      else if (T === "feature") feature(src.properties, src.geometry);
+      else if (T) feature({}, src);
+    }
+    return feats;
+  }
+  function featName(f) {
+    var p = f.props, k = ["name", "NAME", "name_en", "NAME_EN", "ADMIN", "admin", "title", "label"];
+    for (var i = 0; i < k.length; i++) if (p[k[i]] != null && str(p[k[i]])) return str(p[k[i]]);
+    return "";
+  }
+  // pick: a name (matched against every text property, case and accents ignored), an index, a list of them, or a
+  // function (props, index) -> true
+  function pickFeats(feats, pick, who) {
+    if (pick == null) return feats;
+    var want = Array.isArray(pick) ? pick : [pick];
+    var out = feats.filter(function (f, i) {
+      if (typeof pick === "function") return !!pick(f.props, i);
+      return want.some(function (w) {
+        if (typeof w === "number") return i === w;
+        var k = slug(w);
+        return !!k && Object.keys(f.props).some(function (key) { var v = f.props[key]; return (typeof v === "string" || typeof v === "number") && slug(v) === k; });
+      });
+    });
+    if (!out.length) {
+      var names = feats.map(featName).filter(Boolean).slice(0, 8);
+      V.error("[map] " + who + ": nothing matches pick " + (typeof pick === "function" ? "(function)" : JSON.stringify(pick)) + " in " + feats.length + " feature(s)" +
+        (names.length ? " (names: " + names.join(", ") + ")" : "") + ".");
+    }
+    return out;
+  }
+  function unwrapLon(r) {
+    var out = [[r[0][0], r[0][1]]];
+    for (var i = 1; i < r.length; i++) {
+      var lon = r[i][0], prev = out[i - 1][0];
+      while (lon - prev > 180) lon -= 360;
+      while (lon - prev < -180) lon += 360;
+      out.push([lon, r[i][1]]);
+    }
+    return out;
+  }
+  // lon/lat features -> rings in world px: [{ w, closed, f (feature index), hole }]
+  function geoProject(feats, mode, closedOpt) {
+    var M = ensureMap(), P = M.P, rings = [];
+    feats.forEach(function (f, fi) {
+      var groups = [];
+      f.polys.forEach(function (poly) { groups.push({ rs: poly.filter(function (r) { return r.length >= 3; }), closed: true, poly: true }); });
+      f.lines.forEach(function (l) {
+        if (l.length < 2) return;
+        var a = l[0], b = l[l.length - 1], shut = Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9;
+        var cl = mode === "region" || (f.plain && closedOpt === true) ? l.length >= 3 : closedOpt === false ? false : shut && l.length >= 4;
+        groups.push({ rs: [l], closed: cl, poly: false });
+      });
+      groups.forEach(function (g) {
+        if (!g.rs.length) return;
+        // unwrap each ring across the antimeridian, keep holes next to their outer ring, then move the whole group
+        // next to the map's own longitudes (or, on the stacked world, into one panel)
+        var un = g.rs.map(unwrapLon), b0 = bboxOf(un[0]), ref = b0.x + b0.w / 2, bb = null;
+        un = un.map(function (r, k) {
+          if (!k) return r;
+          var b = bboxOf(r), s = Math.round((ref - (b.x + b.w / 2)) / 360) * 360;
+          return s ? r.map(function (p) { return [p[0] + s, p[1]]; }) : r;
+        });
+        un.forEach(function (r) { bb = unionR(bb, bboxOf(r)); });
+        var mid = bb.x + bb.w / 2, shift = 0, pn = null, q = null;
+        if (P.stack) { pn = P.panelOf(mid, bb.y + bb.h / 2); shift = Math.round((P.panels[pn].lonC - mid) / 360) * 360; }
+        else if (!M.R.polar && !M.R.generic) shift = Math.round((P.lonC - mid) / 360) * 360;
+        if (P.ringInset) q = P.ringInset(un[0].map(function (p) { return [p[0] + shift, p[1]]; }));
+        un.forEach(function (r, k) {
+          var w = r.map(function (p) {
+            var lon = p[0] + shift, lat = p[1];
+            return q ? M.ll(q.d[0] + (lon - q.s[0]) * q.sx, q.d[1] + (lat - q.s[1]) * q.sy) : M.ll(lon, lat, pn);
+          });
+          if (g.closed && w.length > 1) { var a = w[0], z = w[w.length - 1]; if (Math.abs(a[0] - z[0]) < 1e-6 && Math.abs(a[1] - z[1]) < 1e-6) w.pop(); }
+          if (w.length < 2 || (g.closed && w.length < 3)) return;
+          rings.push({ w: w, closed: g.closed, f: fi, hole: g.poly && k > 0 });
+        });
+      });
+    });
+    return rings;
+  }
+  // radial pass then Douglas-Peucker (iterative, so a huge ring never overflows the stack); tol in world px
+  function simplifyPts(P, tol) {
+    var n = P.length;
+    if (n <= 3 || !(tol > 0)) return P.slice();
+    var r = [P[0]], t2 = tol * tol * 0.25, i;
+    for (i = 1; i < n; i++) { var l = r[r.length - 1], dx = P[i][0] - l[0], dy = P[i][1] - l[1]; if (dx * dx + dy * dy > t2 || i === n - 1) r.push(P[i]); }
+    n = r.length;
+    if (n <= 3) return r;
+    var keep = new Uint8Array(n), stack_ = [0, n - 1], tt = tol * tol;
+    keep[0] = 1; keep[n - 1] = 1;
+    while (stack_.length) {
+      var b = stack_.pop(), a0 = stack_.pop(), md = 0, mi = -1, ax = r[a0][0], ay = r[a0][1], bx = r[b][0] - ax, by = r[b][1] - ay, L2 = bx * bx + by * by;
+      for (var k = a0 + 1; k < b; k++) {
+        var px = r[k][0] - ax, py = r[k][1] - ay, d;
+        if (L2 === 0) d = px * px + py * py;
+        else { var u = clamp((px * bx + py * by) / L2, 0, 1), ex = px - u * bx, ey = py - u * by; d = ex * ex + ey * ey; }
+        if (d > md) { md = d; mi = k; }
+      }
+      if (md > tt && mi > 0) { keep[mi] = 1; stack_.push(a0, mi, mi, b); }
+    }
+    var out = [];
+    for (i = 0; i < n; i++) if (keep[i]) out.push(r[i]);
+    return out;
+  }
+  // a point well inside the biggest polygon (not in a hole): a coarse grid, then two finer passes, scored by the
+  // distance to the nearest edge (a cheap "pole of inaccessibility")
+  function geoLabelPoint(rings) {
+    var closed = rings.filter(function (r) { return r.closed; }), best = null, ba = -1;
+    closed.forEach(function (r) { var A = Math.abs(polyArea(r.w)); if (A > ba) { ba = A; best = r; } });
+    if (!best) { if (!rings.length) return null; var l = rings[0].w, m = l[l.length >> 1]; return { x: m[0], y: m[1] }; }
+    var same = closed.filter(function (r) { return r.f === best.f; }).map(function (r) { return r.w.length > 1500 ? simplifyPts(r.w, 1) : r.w; });
+    function inside(x, y) { var c = false; for (var i = 0; i < same.length; i++) if (inPoly(x, y, same[i])) c = !c; return c; }
+    function edgeDist(x, y) {
+      var md = 1e18;
+      same.forEach(function (r) {
+        for (var i = 0, j = r.length - 1; i < r.length; j = i++) {
+          var ax = r[j][0], ay = r[j][1], bx = r[i][0] - ax, by = r[i][1] - ay, L2 = bx * bx + by * by, px = x - ax, py = y - ay;
+          var u = L2 ? clamp((px * bx + py * by) / L2, 0, 1) : 0, ex = px - u * bx, ey = py - u * by, d = ex * ex + ey * ey;
+          if (d < md) md = d;
+        }
+      });
+      return Math.sqrt(md);
+    }
+    var b = bboxOf(best.w), bx = b.x + b.w / 2, by = b.y + b.h / 2, bd = -1, sx = b.w / 10, sy = b.h / 10, x, y, i, j;
+    for (i = 0; i <= 10; i++) for (j = 0; j <= 10; j++) {
+      x = b.x + b.w * (0.03 + 0.94 * i / 10); y = b.y + b.h * (0.03 + 0.94 * j / 10);
+      if (!inside(x, y)) continue;
+      var d0 = edgeDist(x, y); if (d0 > bd) { bd = d0; bx = x; by = y; }
+    }
+    if (bd < 0) return { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+    for (var pass = 0; pass < 2; pass++) {
+      sx /= 2.5; sy /= 2.5;
+      var cx0 = bx, cy0 = by;
+      for (i = -2; i <= 2; i++) for (j = -2; j <= 2; j++) {
+        x = cx0 + i * sx; y = cy0 + j * sy;
+        if (!inside(x, y)) continue;
+        var d1 = edgeDist(x, y); if (d1 > bd) { bd = d1; bx = x; by = y; }
+      }
+    }
+    return { x: bx, y: by };
+  }
+  function geoItem(kind, src, o) {
+    o = obj(o);
+    var M = ensureMap(), st = stage(), isRegion = kind === "region", who = isRegion ? "S.region" : "S.borders";
+    var feats = pickFeats(geoParse(src), o.pick, who), rings = geoProject(feats, isRegion ? "region" : "borders", o.closed);
+    var style = str(o.style).toLowerCase() === "ink" ? "ink" : "glow";
+    var col = colorOf(o.color, isRegion ? COL.red : style === "ink" ? COL.white : COL.yellow);
+    var W = clamp(num(o.width, PORTRAIT ? 5 : 4), 1.5, 16);
+    var at = num(o.at, 0.5), dur = clamp(num(o.dur, isRegion ? 0.9 : 1.3), 0.05, 6), stagger = clamp(num(o.stagger, 0), 0, 2);
+    var nf = Math.max(1, feats.length), allClosed = rings.every(function (r) { return r.closed; });
+    var bb = null; rings.forEach(function (r) { bb = unionR(bb, bboxOf(r.w)); });
+    var c = bb ? { x: bb.x + bb.w / 2, y: bb.y + bb.h / 2 } : { x: M.center[0], y: M.center[1] };
+    var g = svg("g", { display: "none" }, st.L.geo);
+    var fillOn = isRegion ? o.fill !== false : o.fill != null && o.fill !== false;
+    var fillCol = typeof o.fill === "string" ? colorOf(o.fill, col) : col, fillOp = typeof o.fill === "number" ? clamp(o.fill, 0, 1) : 0.42;
+    var glowOn = o.glow !== false && style === "glow", glowK = typeof o.glow === "number" ? clamp(o.glow, 0, 2) : 1;
+    var dashed = o.dashed != null ? !!o.dashed : style === "ink";
+    var fillEl = fillOn ? svg("path", { fill: fillCol, "fill-rule": "evenodd", "fill-opacity": 0 }, g) : null;
+    var casing = svg("path", { fill: "none", stroke: INK, "stroke-opacity": style === "ink" ? 0.72 : 0.6, "stroke-width": f1(W + (style === "ink" ? 4 : 6)), "stroke-linejoin": "round", "stroke-linecap": "round" }, g);
+    var glow = glowOn ? svg("path", { fill: "none", stroke: col, "stroke-opacity": 0.3, "stroke-linejoin": "round", "stroke-linecap": "round" }, g) : null;
+    var core = svg("path", { fill: "none", stroke: style === "ink" ? col : lighten(col, 0.45), "stroke-width": f1(style === "ink" ? W * 0.8 : W), "stroke-linejoin": "round", "stroke-linecap": "round",
+      "stroke-dasharray": dashed ? (style === "ink" ? "10 9" : "18 12") : null }, g);
+    var it = addItem({ kind: kind, c: c, at: at, end: o.end, g: g, rect: bb || { x: c.x - 50, y: c.y - 50, w: 100, h: 100 }, features: feats.length, rings: rings.length, empty: !rings.length });
+    it.end_ = it.at + dur + stagger * (nf - 1);
+    it.prep = function () {
+      if (it.ready) return;
+      it.ready = true;
+      // simplify for the closest zoom the camera reaches while the item shows: under about half a screen pixel
+      var zmax = 1, C = cam(), t1 = Math.min(it.end, D);
+      for (var i = 0; i <= 40; i++) zmax = Math.max(zmax, C.state(lerp(it.at, t1, i / 40)).z);
+      var tol = o.simplify != null ? Math.max(0, num(o.simplify, 0.5)) : 0.5 / zmax, cap = clamp(Math.round(num(o.maxPoints, GEO_CAP)), 200, 50000), total = 0;
+      rings.forEach(function (r) { r.s = r.w; });
+      for (var pass = 0; pass < 16; pass++) {
+        total = 0;
+        rings.forEach(function (r) {
+          r.s = simplifyPts(r.s, tol);
+          var b = bboxOf(r.s);
+          r.tiny = Math.max(b.w, b.h) < Math.max(0.6, tol * 2);
+          if (!r.tiny) total += r.s.length;
+        });
+        if (total <= cap) break;
+        tol *= 1.7;
+      }
+      rings.forEach(function (r) {
+        var S_ = r.s, n = S_.length, m = r.closed ? n + 1 : n, cl = [0];
+        for (var k = 1; k < m; k++) { var a = S_[k - 1], q = S_[k % n]; cl.push(cl[k - 1] + Math.hypot(q[0] - a[0], q[1] - a[1])); }
+        r.cl = cl; r.L = cl[cl.length - 1]; r.bbS = bboxOf(S_);
+      });
+      it.points = total; it.tol = tol;
+    };
+    function offscreen(r) {
+      var b = r.bbS, A = pr(b.x, b.y), B = pr(b.x + b.w, b.y), C_ = pr(b.x, b.y + b.h), E = pr(b.x + b.w, b.y + b.h), m = 80;
+      return Math.max(A[0], B[0], C_[0], E[0]) < -m || Math.min(A[0], B[0], C_[0], E[0]) > FW + m || Math.max(A[1], B[1], C_[1], E[1]) < -m || Math.min(A[1], B[1], C_[1], E[1]) > FH + m;
+    }
+    // the screen path of one ring drawn up to fraction p of its length
+    function ringD(r, p) {
+      var S_ = r.s, n = S_.length, full = p >= 1, Lc = r.L * p, P0 = pr(S_[0][0], S_[0][1]), d = "M" + f1(P0[0]) + " " + f1(P0[1]);
+      var m = r.closed ? n + 1 : n;
+      for (var i = 1; i < m; i++) {
+        var q = S_[i % n];
+        if (!full && r.cl[i] > Lc) {
+          var a = S_[i - 1], u = (Lc - r.cl[i - 1]) / Math.max(1e-9, r.cl[i] - r.cl[i - 1]), E = pr(a[0] + (q[0] - a[0]) * u, a[1] + (q[1] - a[1]) * u);
+          return d + "L" + f1(E[0]) + " " + f1(E[1]);
+        }
+        var Q = pr(q[0], q[1]);
+        d += "L" + f1(Q[0]) + " " + f1(Q[1]);
+      }
+      return full && r.closed ? d + "Z" : d;
+    }
+    it.upd = function (t) {
+      if (!it.ready) it.prep();
+      var a = alphaOf(it, t, 0.12);
+      if (a <= 0 || !rings.length) { show(g, false); return; }
+      show(g, true); op(g, a);
+      var d = "", all = true, u = t - it.at;
+      for (var i = 0; i < rings.length; i++) {
+        var r = rings[i];
+        if (r.tiny) continue;
+        var p = inOutSine(prog(t, it.at + r.f * stagger, dur));
+        if (p < 1) all = false;
+        if (p <= 0 || offscreen(r)) continue;
+        d += ringD(r, p);
+      }
+      d = d || "M0 0";
+      setA(casing, "d", d); setA(core, "d", d);
+      // idle life: the glow breathes and dashed lines march, so a finished border never stands still
+      var br = 0.5 + 0.5 * Math.sin(u * 2.4);
+      if (glow) { setA(glow, "d", d); setA(glow, "stroke-opacity", f2(clamp((0.2 + 0.18 * br) * glowK, 0, 0.9))); setA(glow, "stroke-width", f1(W * 3.4 * glowK * (0.9 + 0.2 * br))); }
+      if (dashed) setA(core, "stroke-dashoffset", f1(-u * (style === "ink" ? 18 : 26)));
+      if (fillEl) {
+        var land = it.at + dur * 0.45, fa = smooth(prog(t, land, 0.5));
+        if (fa <= 0) { setA(fillEl, "fill-opacity", 0); return; }
+        var fd = d;
+        if (!all || !allClosed) { fd = ""; for (i = 0; i < rings.length; i++) { var r2 = rings[i]; if (!r2.tiny && r2.closed && !offscreen(r2)) fd += ringD(r2, 1); } fd = fd || "M0 0"; }
+        setA(fillEl, "d", fd);
+        var flashK = 1 + 0.7 * Math.exp(-Math.max(0, t - land - 0.35) * 3.2) * fa, breathe = 1 + 0.1 * Math.sin(u * 2.6 + 0.8);
+        setA(fillEl, "fill-opacity", f2(clamp(fillOp * fa * flashK * breathe, 0, 0.85)));
+      }
+    };
+    it.box = function () { return null; };
+    // a boxed label inside the region (or at labelPlace), landing after the outline
+    var lt = o.label === true ? feats.map(featName).filter(Boolean)[0] || "" : typeof o.label === "string" || typeof o.label === "number" ? str(o.label) : "";
+    if (lt && rings.length) {
+      var lp = o.labelPlace != null ? ptOf(o.labelPlace) : geoLabelPoint(rings) || c;
+      it.labelPoint = { x: lp.x, y: lp.y };
+      it.label = S.label({ x: lp.x, y: lp.y }, lt, { at: o.labelAt != null ? num(o.labelAt, at + dur) : at + dur * 0.7, box: true, sub: o.sub, color: col,
+        pos: o.labelPos || "auto", end: o.labelEnd != null ? o.labelEnd : o.end, size: clamp(num(o.labelSize, PORTRAIT ? 56 : 40), PORTRAIT ? 44 : 30, 120) });
+    }
+    if (o.fit && rings.length) {
+      var fo = typeof o.fit === "object" ? o.fit : { fill: 0.7 };
+      S.camera.focus(it.rect, num(fo.at, Math.max(0, at - 0.7)), num(fo.dur, 1.3), fo);
+    }
+    return it;
+  }
+  S.borders = function (src, o) { return geoItem("borders", src, o); };
+  S.highlight = function (src, o) { return geoItem("region", src, o); };
+  // what an outline holds, to check pasted data: [{ name, polygons, lines, points }]
+  S.geoInfo = function (src) {
+    return geoParse(src).map(function (f) {
+      var pts = 0;
+      f.polys.forEach(function (p) { p.forEach(function (r) { pts += r.length; }); });
+      f.lines.forEach(function (l) { pts += l.length; });
+      return { name: featName(f), polygons: f.polys.length, lines: f.lines.length, points: pts };
+    });
   };
 
   // ---- blueprint grid ----
@@ -2041,7 +2619,7 @@
   };
 
   // ========================= HUD (screen space) =========================
-  function hudTop() { return SA.y0 + (ST.hud.some(function (h) { return h.kind === "kicker"; }) ? 66 : 4); }
+  function hudTop() { return SA.y0 + (ST.hud.some(function (h) { return h.kind === "kicker"; }) ? KICK_GAP : 4); }
   S.headline = function (text, o) {
     o = obj(o);
     var st = stage(), pos = str(o.pos || "top").toLowerCase(), base = num(o.size, PORTRAIT ? 100 : SQUARE ? 100 : 116);
@@ -2053,7 +2631,7 @@
     if (o.y != null) top = num(o.y, SA.y0);
     else if (pos === "bottom") top = SA.y1 - hh - 6;
     else if (pos === "center") top = (o.cy != null ? num(o.cy, SA.cy) : SA.cy) - hh / 2;
-    else top = (o.kickerGap === false ? SA.y0 + 4 : SA.y0 + 66);
+    else top = (o.kickerGap === false ? SA.y0 + 4 : SA.y0 + KICK_GAP);
     var cx = num(o.x, SA.cx);
     var g = svg("g", { display: "none" }, st.H.text);
     var words = [], at = num(o.at, 0.4), stagger = num(o.stagger, 0.09), sync = !!o.sync, prev = at, wi = 0;
@@ -2076,7 +2654,8 @@
     });
     var land = words.length ? words[words.length - 1].t + 0.3 : at;
     var rect = { x: cx - lay.w / 2 - 12, y: top - 8, w: lay.w + 24, h: hh + 16 };
-    var it = addHud({ kind: "headline", at: words.length ? words[0].t : at, end: o.end, g: g, rect: rect, text: plain(text), land: land, words: words });
+    var it = addHud({ kind: "headline", at: words.length ? words[0].t : at, end: o.end, g: g, rect: rect, text: plain(text), land: land, words: words, pos: o.y != null ? "y" : pos });
+    it.shift = function (dy) { words.forEach(function (w) { w.y += dy; }); rect.y += dy; };
     it.upd = function (t) {
       var a = alphaOf(it, t, 0.01);
       if (a <= 0) { show(g, false); it.vis = false; return; }
@@ -2096,8 +2675,8 @@
   };
   S.kicker = function (text, o) {
     o = obj(o);
-    var st = stage(), col = colorOf(o.color, COL.red), size = num(o.size, 34), s = str(text).toUpperCase();
-    var w = textW(s, HEAD, size, 0.02) + 34, h = size * 1.42, pos = str(o.pos || "tl").toLowerCase();
+    var st = stage(), col = colorOf(o.color, COL.red), size = Math.max(MIN_T * 0.75, num(o.size, KICK_S)), s = str(text).toUpperCase();
+    var w = textW(s, HEAD, size, 0.02) + size, h = size * 1.42, pos = str(o.pos || "tl").toLowerCase();
     var x = pos === "tr" ? SA.x1 - w : SA.x0, y = num(o.y, SA.y0);
     var g = svg("g", { display: "none" }, st.H.top);
     var sh = svg("path", { fill: "#000", "fill-opacity": 0.45 }, g);
@@ -2118,9 +2697,9 @@
   };
   S.banner = function (text, o) {
     o = obj(o);
-    var st = stage(), col = colorOf(o.color, COL.red), size = num(o.size, PORTRAIT ? 44 : 50), s = str(text).toUpperCase(), sub = str(o.sub).toUpperCase();
-    var lay = layoutText(s, { size: size, maxW: SA.w * 0.92 - 60, maxLines: 2, font: HEAD, minSize: 26 });
-    var w = Math.min(SA.w, lay.w + 64), h = lay.h + 26, subS = Math.round(lay.size * 0.55), subW = sub ? textW(sub, "800 " + BODY, subS, 0.05) + 40 : 0, sh_ = sub ? subS * 1.9 : 0;
+    var st = stage(), col = colorOf(o.color, COL.red), size = num(o.size, PORTRAIT ? 56 : 50), s = str(text).toUpperCase(), sub = str(o.sub).toUpperCase();
+    var lay = layoutText(s, { size: size, maxW: SA.w * 0.92 - 60, maxLines: 2, font: HEAD, minSize: MIN_T + 4 });
+    var w = Math.min(SA.w, lay.w + 64), h = lay.h + 26, subS = Math.round(Math.max(MIN_T, lay.size * 0.55)), subW = sub ? textW(sub, "800 " + BODY, subS, 0.05) + 40 : 0, sh_ = sub ? subS * 1.9 : 0;
     w = Math.max(w, subW);
     var x = num(o.x, SA.cx) - w / 2, y = o.y != null ? num(o.y, SA.y1 - h - sh_) : SA.y1 - h - sh_;
     var g = svg("g", { display: "none" }, st.H.top);
@@ -2150,9 +2729,9 @@
     var prefix = str(o.prefix), suffix = o.suffix == null ? "" : String(o.suffix).toUpperCase(), cap = str(o.caption).toUpperCase();
     var nS = num(o.size, PORTRAIT ? 92 : 96), fin = fmtNum(value, dec, prefix, suffix), nW = textW(fin, HEAD, nS, 0), maxN = PORTRAIT ? SA.w * 0.8 : SA.w * 0.4;
     if (nW > maxN) { nS *= maxN / nW; nW = maxN; }
-    var capL = cap ? layoutText(cap, { font: "800 " + BODY, size: 26, maxW: Math.max(nW, 280), maxLines: 2, minSize: 18, toks: tokens(cap, true) }) : null;
+    var capL = cap ? layoutText(cap, { font: "800 " + BODY, size: Math.max(MIN_T, 26), maxW: Math.max(nW, PORTRAIT ? 440 : 280), maxLines: 2, minSize: Math.min(MIN_T, 26), ls: 0.04, toks: tokens(cap, true) }) : null;
     var pad = 22, bar = 10, W = bar + pad + Math.max(nW, capL ? capL.w : 0) + pad, H = pad * 0.7 + nS * 0.95 + (capL ? capL.h + 8 : 0) + pad * 0.8;
-    var pos = str(o.pos || (PORTRAIT ? "bl" : "br")).toLowerCase(), x, y, top = SA.y0 + 66;
+    var pos = str(o.pos || (PORTRAIT ? "bl" : "br")).toLowerCase(), x, y, top = SA.y0 + KICK_GAP;
     if (pos === "tl") { x = SA.x0; y = top; } else if (pos === "tr") { x = SA.x1 - W; y = top; } else if (pos === "bl") { x = SA.x0; y = SA.y1 - H; }
     else if (pos === "center") { x = SA.cx - W / 2; y = SA.cy - H / 2; } else { x = SA.x1 - W; y = SA.y1 - H; }
     if (o.x != null) x = num(o.x, x); if (o.y != null) y = num(o.y, y);
@@ -2179,18 +2758,19 @@
   S.legend = function (items, o) {
     o = obj(o);
     var st = stage(), list = arr(items).map(obj).filter(function (q) { return str(q.label); }).slice(0, 8), title = str(o.title).toUpperCase();
-    var size = 26, rowH = 42, pad = 18, tw = 0;
+    if (!list.length && !title) return addHud({ kind: "legend", at: num(o.at, 1), end: o.end, text: "", upd: function () {}, box: function () { return null; } });
+    var size = Math.max(MIN_T, 26), rowH = Math.round(size * 1.6), pad = 18, tw = 0;
     list.forEach(function (q) { tw = Math.max(tw, textW(str(q.label).toUpperCase(), "800 " + BODY, size, 0.03)); });
-    var titleW = title ? textW(title, HEAD, 30, 0.04) : 0;
-    var W = Math.max(tw + 56, titleW) + pad * 2, H = pad + (title ? 44 : 0) + list.length * rowH + pad * 0.4;
-    var pos = str(o.pos || (PORTRAIT ? "bl" : "bl")).toLowerCase(), x = pos.charAt(1) === "r" ? SA.x1 - W : SA.x0, y = pos.charAt(0) === "t" ? SA.y0 + 66 : SA.y1 - H;
+    var TS = PORTRAIT ? 48 : 30, titleW = title ? textW(title, HEAD, TS, 0.04) : 0;
+    var W = Math.max(tw + 56, titleW) + pad * 2, H = pad + (title ? TS * 1.45 : 0) + list.length * rowH + pad * 0.4;
+    var pos = str(o.pos || (PORTRAIT ? "bl" : "bl")).toLowerCase(), x = pos.charAt(1) === "r" ? SA.x1 - W : SA.x0, y = pos.charAt(0) === "t" ? SA.y0 + KICK_GAP : SA.y1 - H;
     if (o.x != null) x = num(o.x, x); if (o.y != null) y = num(o.y, y);
     var g = svg("g", { display: "none" }, st.H.panel);
     svg("rect", { x: f1(x + 5), y: f1(y + 7), width: f1(W), height: f1(H), fill: "#000", "fill-opacity": 0.4, rx: 12 }, g);
     svg("rect", { x: f1(x), y: f1(y), width: f1(W), height: f1(H), fill: "rgba(6,12,26,0.88)", stroke: "rgba(255,255,255,0.18)", "stroke-width": 2, rx: 12 }, g);
-    if (title) otext(g, { text: title, x: x + pad, y: y + pad + 28, size: 30, fill: "#fff", sw: 2, anchor: "start" });
+    if (title) otext(g, { text: title, x: x + pad, y: y + pad + TS * 0.92, size: TS, fill: "#fff", sw: 2, anchor: "start" });
     var rows = list.map(function (q, i) {
-      var rg = svg("g", null, g), cy = y + pad + (title ? 44 : 0) + i * rowH + rowH / 2, col = colorOf(q.color, COL.red);
+      var rg = svg("g", null, g), cy = y + pad + (title ? TS * 1.45 : 0) + i * rowH + rowH / 2, col = colorOf(q.color, COL.red);
       svg("circle", { cx: f1(x + pad + 14), cy: f1(cy), r: 16, fill: col, "fill-opacity": 0.35 }, rg);
       svg("circle", { cx: f1(x + pad + 14), cy: f1(cy), r: 10, fill: col, stroke: "#fff", "stroke-width": 2 }, rg);
       var tx = svg("text", { x: f1(x + pad + 40), y: f1(cy + size * 0.36), "font-family": BODY, "font-weight": 800, "font-size": size, fill: "#fff", "letter-spacing": "0.03em" }, rg);
@@ -2233,13 +2813,14 @@
   };
   S.caption = function (text, o) {
     o = obj(o);
-    var st = stage(), lay = layoutText(text, { font: "800 " + BODY, size: num(o.size, PORTRAIT ? 40 : 42), maxW: SA.w * 0.9, maxLines: 2, toks: tokens(text, false), minSize: 24 });
+    var st = stage(), lay = layoutText(text, { font: "800 " + BODY, size: num(o.size, PORTRAIT ? 50 : 42), maxW: SA.w * 0.94, maxLines: PORTRAIT ? 3 : 2, toks: tokens(text, false), minSize: MIN_T });
     var y0 = SA.y1 - lay.h - 8, g = svg("g", { display: "none" }, st.H.top);
     lay.lines.forEach(function (l, i) {
       var s = l.t.map(function (q) { return q.w; }).join(" ");
       otext(g, { text: s, font: BODY, weight: 800, x: SA.cx, y: y0 + i * lay.size * 1.15 + lay.size * 0.85, size: lay.size, fill: "#fff", sw: lay.size * 0.16 });
     });
-    var it = addHud({ kind: "caption", at: num(o.at, 0.3), end: o.end, g: g, rect: { x: SA.cx - lay.w / 2, y: y0, w: lay.w, h: lay.h }, text: plain(text) });
+    var it = addHud({ kind: "caption", at: num(o.at, 0.3), end: o.end, g: g, rect: { x: SA.cx - lay.w / 2, y: y0, w: lay.w, h: lay.h }, text: plain(text), pos: "bottom" });
+    it.shift = function (dy) { it.dy = (it.dy || 0) + dy; it.rect.y += dy; setA(g, "transform", "translate(0 " + f1(it.dy) + ")"); };
     it.upd = function (t) { var a = alphaOf(it, t, 0.2); show(g, a > 0); op(g, a); it.vis = a > 0; };
     it.box = function () { return it.vis ? { kind: "caption", label: it.text, x: it.rect.x, y: it.rect.y, w: it.rect.w, h: it.rect.h } : null; };
     return it;
@@ -2295,12 +2876,12 @@
     var scanG = svg("rect", { x: f1(x), width: f1(w), height: 46, fill: gradient(st.hdefs, [[0, "#7FF3FF", 0], [1, "#7FF3FF", 0.35]]) }, inner);
     // ruler and depth
     var rx_ = x + 26, ruler = svg("path", { d: "M" + f1(rx_) + " " + f1(top + 6) + "L" + f1(rx_) + " " + f1(dy) + "M" + f1(rx_ - 9) + " " + f1(dy) + "L" + f1(rx_ + 9) + " " + f1(dy), fill: "none", stroke: "#fff", "stroke-width": 3 }, inner);
-    var depth = str(o.depth).toUpperCase(), depthT = depth ? otext(inner, { text: depth, x: rx_ + 16, y: dy + 12, size: 36, fill: "#fff", sw: 4, anchor: "start" }) : null;
+    var depth = str(o.depth).toUpperCase(), depthT = depth ? otext(inner, { text: depth, x: rx_ + 16, y: dy + 12, size: Math.max(MIN_T + 4, 36), fill: "#fff", sw: 4, anchor: "start" }) : null;
     var title = str(o.title || "CROSS-SECTION").toUpperCase();
-    var tagW = textW(title, HEAD, 26, 0.04) + 26;
-    svg("rect", { x: f1(x + 14), y: f1(y + 14), width: f1(tagW), height: 38, fill: COL.red, stroke: INK, "stroke-width": 2 }, inner);
-    otext(inner, { text: title, x: x + 14 + tagW / 2, y: y + 14 + 29, size: 26, fill: "#fff", stroke: "none", sw: 0 });
-    var lab = str(o.label).toUpperCase(), labL = lab ? layoutText(lab, { size: 46, maxW: w * 0.86, maxLines: 2, font: HEAD, minSize: 24 }) : null;
+    var TGS = Math.max(MIN_T, 26), tagW = textW(title, HEAD, TGS, 0.04) + TGS;
+    svg("rect", { x: f1(x + 14), y: f1(y + 14), width: f1(tagW), height: f1(TGS * 1.46), fill: COL.red, stroke: INK, "stroke-width": 2 }, inner);
+    otext(inner, { text: title, x: x + 14 + tagW / 2, y: y + 14 + TGS * 1.12, size: TGS, fill: "#fff", stroke: "none", sw: 0 });
+    var lab = str(o.label).toUpperCase(), labL = lab ? layoutText(lab, { size: PORTRAIT ? 58 : 46, maxW: w * 0.86, maxLines: 2, font: HEAD, minSize: MIN_T + 4 }) : null;
     var labG = svg("g", null, inner), ly = Math.min(y + h - (labL ? labL.h : 0) - 10, dy + rh * 2.2);
     if (labL) labL.lines.forEach(function (l, i) { otext(labG, { text: l.t.map(function (q) { return q.w; }).join(" "), x: dx - w * 0.06, y: ly + i * labL.size * 1.02 + labL.size * 0.86, size: labL.size, fill: COL.yellow, sw: labL.size * 0.13 }); });
     var border = svg("rect", { x: f1(x), y: f1(y), width: f1(w), rx: 14, fill: "none", stroke: dc[0] === "#0B1424" ? COL.cyan : dc[0], "stroke-width": 4 }, g);
@@ -2360,7 +2941,7 @@
   function globeTexture() {
     if (GLOBE_TEX) return GLOBE_TEX;
     var keepMap = ST.map;
-    var M = buildModel("world", {});
+    var M = buildModel("world", { view: "flat" });
     ST.map = keepMap;
     M.biome = "";
     // the world region is plate carree, so a lon/lat rectangle is an equirectangular texture
@@ -2399,8 +2980,12 @@
       var vis = t < done;
       setS(layer, "display", vis ? "" : "none");
       if (!vis) return;
-      var e = outCubic(prog(t, at, spin)), lon0 = ll[0] - 170 * (1 - e), lat0 = lerp(12, clamp(ll[1] * 0.85, -60, 60), e);
-      var pz = prog(t, zoomT, zd), R = R0 * (1 + 3.2 * Math.pow(pz, 2.2)), cyy = lerp(gcy, FH / 2, pz);
+      // the spin eases out on the target, but the globe never stops: a slow turn and a creeping scale carry the hold
+      // (and a first scene's "enter", which opens a second into the spin), and both settle to zero as the dive lands
+      var e = outCubic(prog(t, at, spin)), pz = prog(t, zoomT, zd), live = Math.max(0, t - at) * (1 - inOutCubic(pz));
+      var lon0 = ll[0] - 170 * (1 - e) + 6 * (t - arrive) * (1 - inOutCubic(pz));
+      var lat0 = lerp(12, clamp(ll[1] * 0.85, -60, 60), e);
+      var R = R0 * (1 + 0.012 * live) * (1 + 3.2 * Math.pow(pz, 2.2)), cyy = lerp(gcy, FH / 2, pz);
       setS(layer, "opacity", f2(1 - smoothstep(0.45, 1, pz)));
       setS(bg, "opacity", f2(1 - smoothstep(0.2, 0.8, pz)));
       var key = [f2(lon0), f2(lat0), f1(R), f1(cyy)].join("|");
@@ -2474,6 +3059,23 @@
     a = clamp(a, 0, D); b = clamp(Math.min(b, D - 0.05), a, D);
     return [a, (a + b) / 2, b];
   }
+  // A bottom caption or bottom headline that would sit on a bottom panel (stat card, banner, legend, cross-section)
+  // shown at the same time moves up above it, so text never stacks on text.
+  function stackHud() {
+    ST.hud.forEach(function (it) {
+      if (!it.shift || it.pos !== "bottom" || !it.rect) return;
+      for (var pass = 0; pass < 4; pass++) {
+        var hit = null;
+        ST.hud.forEach(function (o2) {
+          if (o2 === it || !o2.rect || o2.kind === "headline" || o2.kind === "caption" || o2.kind === "kicker") return;
+          if (o2.at > it.end || o2.end < it.at) return;
+          if (rectOverlap(it.rect, o2.rect) > 0 && (!hit || o2.rect.y < hit.rect.y)) hit = o2;
+        });
+        if (!hit) break;
+        it.shift(hit.rect.y - 14 - (it.rect.y + it.rect.h));
+      }
+    });
+  }
   function resolveLayout() {
     var C = cam(), placed = [];
     ST.items.forEach(function (it) {
@@ -2539,6 +3141,8 @@
   function flush() {
     if (!ST || ST.flushed || !ST.stage) return;
     ST.flushed = true;
+    try { stackHud(); } catch (e) { V.error("[map hud] " + (e && e.message)); }
+    ST.items.forEach(function (it) { if (it.prep) { try { it.prep(); } catch (e) { V.error("[map " + it.kind + "] " + (e && e.message)); } } });
     try { resolveLayout(); } catch (e) { V.error("[map layout] " + (e && e.message)); }
     try { planTiles(); } catch (e) { V.error("[map tiles] " + (e && e.message)); }
     try { planClouds(); } catch (e) { V.error("[map clouds] " + (e && e.message)); }
@@ -2963,7 +3567,14 @@
   S.fallback = fallback;
   S.templates = Object.keys(TPL);
   S.regionIds = REGION_IDS.slice();
-  S.region = function (id) {
+  // S.region(id) describes a built-in region; S.region(outline, { ... }) highlights an author's region (an object, an
+  // array, or a string that is not a region id when options are given). S.highlight is the same without the overload.
+  S.region = function (id, o) {
+    if (id != null && typeof id === "object") return geoItem("region", id, o);
+    if (typeof id === "string" && o != null && !regionKey(id)) return geoItem("region", id, o);
+    return regionInfo(id);
+  };
+  function regionInfo(id) {
     var k = regionKey(id) || "world", R = REGION_DEFS[k], G = R.generic ? generic(R.generic) : geo(), names = [];
     Object.keys(G.places).forEach(function (n) {
       var ll = G.places[n];
@@ -2972,7 +3583,7 @@
     });
     var P = makeProj(R);
     return { id: k, name: R.name, anchors: names, kmW: P.box[2] - P.box[0], generic: !!R.generic };
-  };
+  }
   S.places = function (id) { return S.region(id).anchors; };
   S.guessGeo = guessGeo;
   S.safe = function () { return SA; };

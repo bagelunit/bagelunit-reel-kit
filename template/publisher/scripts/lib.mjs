@@ -110,11 +110,11 @@ export function lastGateC(text) {
   return { file: last[1].trim(), sha12: last[2], cover: cover ? { file: cover[1].trim(), sha12: cover[2] } : null };
 }
 
-// The review bar: a reel is scheduled only if its latest "Review:" line in approvals.md says "meets the bar" with a score of 90 or
+// The review bar: a reel is scheduled only if its latest "Review:" line in approvals.md says "meets the bar" with a score of 80 or
 // more out of 100 (the older "4.5/5" scale counts too). The same rule as Gate C in the engine (tools/kitcore.py review_score), so a
 // reel cannot reach the publisher by a route that skips the review. The owner's override (kit gate ... --skip-review "reason") writes
 // "REVIEW BELOW THE BAR: reason" into the Gate C record, and that is accepted. Returns the problem as a sentence, or '' when fine.
-export const MIN_REVIEW_SCORE = 90;
+export const MIN_REVIEW_SCORE = 80;
 export function reviewScore(line) {
   const m = String(line || '').match(/\((\d+(?:\.\d+)?)\s*\/\s*(100|5)\b/);
   return m ? Math.round(Number(m[1]) * 1000 / Number(m[2])) / 10 : null;

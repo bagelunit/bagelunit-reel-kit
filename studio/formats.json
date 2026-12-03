@@ -1,0 +1,384 @@
+{
+  "version": 1,
+  "note": "What a reel is FOR, separate from how it LOOKS (the style, styles/STYLES.json). Each format says its length, the sections it needs and how long each runs, the rules that make it work, what it needs for compliance, and what the kit builds in code, in Blender, or needs from outside. `kit format` picks one from the brief and writes the brief for it. The names of the shot types follow common production practice; the implementation is the kit's own.",
+  "formats": [
+    {
+      "id": "explainer",
+      "name": "Organic explainer",
+      "purpose": "organic",
+      "keywords": "explain explainer how why tips mistakes lesson educate teach story history science",
+      "length_s": [
+        25,
+        45
+      ],
+      "aspect": [
+        "9:16"
+      ],
+      "sections": [
+        [
+          "hook",
+          0.12,
+          "the claim or problem, 13 words or fewer, moving at frame 0"
+        ],
+        [
+          "setup",
+          0.12,
+          "one concrete example"
+        ],
+        [
+          "items",
+          0.56,
+          "the counted items, each with a picture and a fix"
+        ],
+        [
+          "payoff",
+          0.12,
+          "the answer to the promise"
+        ],
+        [
+          "ask",
+          0.08,
+          "one save, follow or keyword ask"
+        ]
+      ],
+      "rules": [
+        "the hook says the count",
+        "every tease is paid off",
+        "one idea per picture"
+      ],
+      "compliance": [
+        "only cleared facts (brand/facts.md)"
+      ],
+      "built_with": {
+        "code": "everything by default",
+        "blender": "a 3D object that must turn or be lit",
+        "outside": "none"
+      }
+    },
+    {
+      "id": "paid-ad",
+      "name": "Paid ad (Meta, TikTok, Shorts)",
+      "purpose": "paid",
+      "keywords": "ad ads paid advert advertising meta facebook instagram tiktok campaign conversion offer discount sale cta buy shop signup lead",
+      "length_s": [
+        12,
+        30
+      ],
+      "aspect": [
+        "9:16",
+        "4:5",
+        "1:1"
+      ],
+      "sections": [
+        [
+          "hook",
+          0.15,
+          "stop the scroll in 3 seconds: the problem, a result or a pattern break, the offer is NOT here"
+        ],
+        [
+          "problem",
+          0.15,
+          "the specific pain in the viewer's words"
+        ],
+        [
+          "solution",
+          0.25,
+          "the product or service doing the thing, shown not told"
+        ],
+        [
+          "proof",
+          0.2,
+          "a cleared result, a demo moment, a number on screen or a real review quote"
+        ],
+        [
+          "offer",
+          0.12,
+          "what they get, the price or the deal, any limit that is true"
+        ],
+        [
+          "cta",
+          0.13,
+          "one action, the button's own words, on screen and spoken"
+        ]
+      ],
+      "rules": [
+        "three hook variants A B C of the same ad, same body",
+        "the first 3 seconds work with the sound off (burned captions)",
+        "one product, one promise, one action",
+        "the CTA names the button the platform shows (Shop now, Learn more, Sign up)",
+        "no claim without a cleared fact; no before-and-after of health, income or personal attributes",
+        "safe zone: keep text out of the bottom 20 percent and top 14 percent"
+      ],
+      "compliance": [
+        "only cleared facts and testimonials with written permission",
+        "label AI-generated or altered people and products where the platform requires it",
+        "no personal attributes ('are you ...?') and no guaranteed results",
+        "the platform's own ad policy is the final word; re-read it before spending"
+      ],
+      "built_with": {
+        "code": "kinetic text, UI and screen demos, charts, offer cards, the CTA end card, captions",
+        "blender": "a product hero spin, a macro glide, a liquid or particle moment, a 3D logo sting",
+        "outside": "real footage of a real product or person; a generated actor needs a connector and a label"
+      }
+    },
+    {
+      "id": "ugc",
+      "name": "UGC-style (creator-style) video",
+      "purpose": "ugc",
+      "keywords": "ugc creator review testimonial unboxing haul tryon try-on first reaction honest review i tried selfie raw authentic",
+      "length_s": [
+        15,
+        40
+      ],
+      "aspect": [
+        "9:16"
+      ],
+      "sections": [
+        [
+          "hook",
+          0.12,
+          "a first-person line that sounds said, not written"
+        ],
+        [
+          "story",
+          0.28,
+          "what was wrong before, in plain talk"
+        ],
+        [
+          "demo",
+          0.3,
+          "using it, close, a little imperfect"
+        ],
+        [
+          "result",
+          0.18,
+          "what changed, only what is true"
+        ],
+        [
+          "cta",
+          0.12,
+          "a casual ask"
+        ]
+      ],
+      "rules": [
+        "spoken like a person: contractions, a pause, one 'honestly'",
+        "screen recording or hands-on footage beats stock",
+        "captions burned in, word by word",
+        "a testimonial is a real person's real words, with their written permission; never invent a customer",
+        "an AI creator is labelled as AI"
+      ],
+      "compliance": [
+        "real customers only, with permission",
+        "disclose paid partnerships and AI-generated people",
+        "no invented reviews, ratings or results"
+      ],
+      "built_with": {
+        "code": "screen-recording style demos (the mock window), captions, hand-drawn callouts, voice-only UGC over a product demo",
+        "blender": "none by default",
+        "outside": "a real person on camera, or a generated creator through a connector (labelled); the kit never fakes a face"
+      },
+      "references": [
+        "ffmpeg-skill",
+        "claude-shorts"
+      ]
+    },
+    {
+      "id": "product-promo",
+      "name": "Product promo / hero",
+      "purpose": "product",
+      "keywords": "product promo launch hero showcase unveil drop packaging bottle can device gadget luxury premium commercial",
+      "length_s": [
+        10,
+        25
+      ],
+      "aspect": [
+        "9:16",
+        "4:5",
+        "1:1",
+        "16:9"
+      ],
+      "sections": [
+        [
+          "reveal",
+          0.25,
+          "the product arrives with a camera move"
+        ],
+        [
+          "detail",
+          0.3,
+          "two or three close details with one callout each"
+        ],
+        [
+          "benefit",
+          0.25,
+          "the one benefit, shown"
+        ],
+        [
+          "end card",
+          0.2,
+          "name, line, CTA, logo"
+        ]
+      ],
+      "rules": [
+        "one hero object, one light direction, one accent colour",
+        "every shot has a camera move; nothing is a still",
+        "a callout is 4 words or fewer"
+      ],
+      "compliance": [
+        "only cleared specs and claims",
+        "the logo and name are the brand's own"
+      ],
+      "built_with": {
+        "code": "flat product art, callouts, end cards, typographic promos",
+        "blender": "the hero: turntable spin, crane reveal, macro glide, light sweep, liquid wrap, particle impact, exploded view, material studies",
+        "outside": "a real product photo or a GLB model of the real product when it must match exactly"
+      },
+      "references": [
+        "hyperframes"
+      ]
+    },
+    {
+      "id": "motion-design",
+      "name": "Motion design / kinetic type",
+      "purpose": "motion",
+      "keywords": "motion graphics kinetic typography logo sting intro outro lower third title animated text brand film hype sizzle",
+      "length_s": [
+        6,
+        20
+      ],
+      "aspect": [
+        "9:16",
+        "16:9",
+        "1:1"
+      ],
+      "sections": [
+        [
+          "open",
+          0.2,
+          "the first word or shape is already moving"
+        ],
+        [
+          "build",
+          0.5,
+          "type and shapes move on the beat"
+        ],
+        [
+          "resolve",
+          0.3,
+          "the line and the logo land and hold with drift"
+        ]
+      ],
+      "rules": [
+        "motion is driven by the beat of the music or the words",
+        "three type sizes at most",
+        "easing is chosen per move, never linear",
+        "everything lands on a frame, nothing floats"
+      ],
+      "compliance": [
+        "fonts and music are licensed (kit licensed add)"
+      ],
+      "built_with": {
+        "code": "everything: type, shapes, grids, particles, transitions",
+        "blender": "3D type extrusion, glass or metal logo, camera orbit",
+        "outside": "none"
+      },
+      "references": [
+        "hyperframes",
+        "motion-skills",
+        "motion-graphics-skills"
+      ]
+    },
+    {
+      "id": "static-post",
+      "name": "Static posts, carousels and covers",
+      "purpose": "static",
+      "keywords": "carousel slide cover thumbnail post static image quote saveable tip infographic",
+      "length_s": [
+        0,
+        0
+      ],
+      "aspect": [
+        "4:5",
+        "1:1",
+        "9:16"
+      ],
+      "sections": [
+        [
+          "cover",
+          0.25,
+          "a hook in 6 words or fewer"
+        ],
+        [
+          "body",
+          0.6,
+          "one idea per slide"
+        ],
+        [
+          "end",
+          0.15,
+          "the save or follow ask"
+        ]
+      ],
+      "rules": [
+        "one idea per slide",
+        "the cover works at thumbnail size",
+        "text 44 px or taller at 1080 wide"
+      ],
+      "compliance": [
+        "only cleared facts"
+      ],
+      "built_with": {
+        "code": "everything, through the carousel kit and kit cover",
+        "blender": "a 3D hero on the cover",
+        "outside": "none"
+      },
+      "references": [
+        "motion-skills"
+      ]
+    }
+  ],
+  "shot_vocabulary": {
+    "note": "Shot and move types a planner may choose from, whatever the format. These are names for what the picture does; each is built as custom code or a Blender recipe for THIS reel, never pasted.",
+    "camera": [
+      "push-in",
+      "pull-back",
+      "crane-reveal (a vertical move that reveals)",
+      "whip-pan (fast pan into the subject)",
+      "orbit / half-turn / 360 spin",
+      "floating roll (slow zero-gravity rotation)",
+      "macro-glide (a move across a surface)",
+      "texture-track",
+      "label-trace (a move across logo and text)",
+      "topdown-dive (overhead to close)",
+      "dolly-zoom"
+    ],
+    "light_and_fx": [
+      "light-sweep (a band of light crossing the object)",
+      "sunrise-pass (dark to warm light)",
+      "liquid-wrap / water-splash crown",
+      "impact (a frozen burst of particles)",
+      "paint-wave / powder-cloud",
+      "ice-capsule / glass / metal material studies",
+      "shadow-motion (moving graphic shadows)"
+    ],
+    "reveal": [
+      "detail-scan (details revealed in sequence)",
+      "exploded-view",
+      "unboxing / inside-pack",
+      "before-after split",
+      "feature-zoom (a callout dives into one feature)"
+    ],
+    "graphic": [
+      "kinetic-type",
+      "monospace callouts",
+      "echo wave",
+      "starburst orbit",
+      "ink and ribbon",
+      "shape choreography (2D shapes dancing to the beat)",
+      "halftone collage",
+      "page-turn",
+      "pixel blocks",
+      "carousel of cards"
+    ]
+  }
+}

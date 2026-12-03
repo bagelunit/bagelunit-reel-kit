@@ -420,6 +420,7 @@
       charScale: num(o.charScale, 1), sky: skyKey(o.sky), emp: empKey(o.empire, "city"),
       actors: [], anims: [], comps: [], segs: [], segSorted: true, shakes: [], userFrames: [], late: [], boxes: [], flashes: [],
       camBase: { x: Ww / 2, y: 500, z: 1 }, fin: false, uid: 0,
+      drift: o.drift === false ? 0 : clamp(num(o.drift, 1), 0, 3),
     };
     s.charH = (Pt ? 510 : SQ ? 640 : 720) * s.charScale;
     st = s;
@@ -489,7 +490,8 @@
   }
   function slots(s, n, spread) {
     n = Math.max(1, Math.floor(num(n, 1)));
-    var c = s.Ww / 2, usable = s.Ww * (s.portrait ? 0.78 : 0.7) * num(spread, 1), out = [];
+    // portrait: figures are big, so the marks stay inside the safe area (two figures land near heroX left/right)
+    var c = s.Ww / 2, usable = s.Ww * (s.portrait ? (n > 2 ? 0.56 : 0.46) : 0.7) * num(spread, 1), out = [];
     var step = n > 1 ? usable / (n - 1) : 0;
     for (var i = 0; i < n; i++) out.push(n > 1 ? c - usable / 2 + i * step : c);
     return out;
@@ -534,6 +536,7 @@
     o = obj(o);
     return this.to({ actor: fig, zoom: zoom == null ? 1.35 : zoom, dx: o.dx, dy: o.dy, focusY: o.focusY }, at, dur == null ? 0.9 : dur);
   };
+  CP.drift = function (k) { this.s.drift = k === false ? 0 : clamp(num(k, 1), 0, 3); this.s._ct = null; return this; };
   CP.shake = function (at, amp, dur) { this.s.shakes.push({ at: tc0(at), amp: num(amp, 12), dur: Math.max(0.05, num(dur, 0.45)) }); return this; };
   function camTarget(s, tg, tEnd) {
     tg = tg && tg.__fig ? { actor: tg } : obj(tg);
@@ -541,7 +544,7 @@
       var a = tg.actor;
       return function (prev) {
         var z = num(tg.zoom, prev.z), hp = a.headRest(tEnd), x = hp[0] + num(tg.dx, 0);
-        var y = hp[1] + (500 - num(tg.focusY, 0.42) * 1000) / z + num(tg.dy, 0);
+        var y = hp[1] + (500 - num(tg.focusY, s.portrait ? 0.62 : 0.42) * 1000) / z + num(tg.dy, 0);
         return { x: x, y: y, z: z };
       };
     }
@@ -557,6 +560,14 @@
       var p = g.dur > 0 ? clamp((t - g.at) / g.dur, 0, 1) : 1, tg = g.tgt(v), e = g.ease(p);
       v = { x: lerp(v.x, tg.x, e), y: lerp(v.y, tg.y, e), z: lerp(v.z, tg.z, e) };
       if (g.dur > 0.05 && p < 1 && (Math.abs(tg.z - v.z) > 0.002 || Math.abs(tg.x - v.x) > 2 || Math.abs(tg.y - v.y) > 2)) moving = true;
+    }
+    // ambient drift: a slow elliptical float plus a gentle push-in that never stops, so a scene is never still
+    // (constant speed on screen whatever the zoom). S.scene({ drift }) or cam.drift(k): 0 off, 1 default, up to 3.
+    if (s.drift > 0) {
+      var dph = t * 0.42 + s.id * 1.3, dz = Math.max(1, v.z);
+      v.x += (s.drift * 16 * Math.sin(dph)) / dz;
+      v.y += (s.drift * 12 * Math.cos(dph)) / dz;
+      v.z *= 1 + s.drift * 0.0035 * Math.min(t, 40);
     }
     v.z = clamp(v.z, 1, 3.5);
     var hw = s.Ww / 2 / v.z, hh = 500 / v.z;
@@ -1863,7 +1874,7 @@
   // ------------------------- safe area, positions -------------------------
   function safe() {
     var x0, y0, x1, y1;
-    if (V.isPortrait) { x0 = W * (60 / 1080); x1 = W * (1020 / 1080); y0 = H * (250 / 1920); y1 = H * (1450 / 1920); }
+    if (V.isPortrait) { x0 = W * (60 / 1080); x1 = W * (960 / 1080); y0 = H * (250 / 1920); y1 = H * (1450 / 1920); }
     else { x0 = W * 0.07; x1 = W * 0.93; y0 = H * 0.07; y1 = H * 0.93; }
     return { x0: x0, y0: y0, x1: x1, y1: y1, w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
   }
@@ -1873,8 +1884,12 @@
   };
   function posOf(pos, def) {
     if (pos && typeof pos === "object") return { x: clamp(num(pos.x, 0.5), 0, 1), y: clamp(num(pos.y, 0.5), 0, 1) };
+    // no (or an unknown) position: an object default is used as it is (it used to fall back to the centre)
+    if (def && typeof def === "object" && !NAMED[str(pos).toLowerCase()]) return posOf(def);
     var k = str(pos).toLowerCase(), q = NAMED[k] || NAMED[str(def).toLowerCase()] || NAMED.centre;
     if (V.isPortrait && (k === "right" || k === "left")) q = [0.5, 0.42];
+    // portrait: a named centred position centres on the safe area (x 60..960), not on the screen
+    if (V.isPortrait && q[0] === 0.5) return { x: safe().cx / W, y: q[1] };
     return { x: q[0], y: q[1] };
   }
   // top-left of a w x h box centred on fractions (fx, fy), kept inside the safe area
@@ -1925,6 +1940,8 @@
     return k;
   }
   function kickW(text, size) { return text ? measure(text, size, 800) + text.length * size * 0.14 : 0; }
+  // shrink a kicker (letter-spaced caps) until it fits maxW
+  function kickFit(text, size, maxW) { for (var i = 0; i < 30 && text && kickW(text, size) > maxW && size > u(14); i++) size *= 0.94; return size; }
 
   // Plate: the company name in bold caps with a year band. Top-right (top-centre in portrait).
   function plate(company, years, o) {
@@ -1932,12 +1949,12 @@
     o = obj(o);
     var Pt = s.portrait, sf = safe(), name = plain(company).toUpperCase() || "THE COMPANY";
     var maxW = Pt ? sf.w * 0.94 : W * (s.square ? 0.44 : 0.34), pad = u(Pt ? 17 : 20);
-    var lay = layoutRich(name, { size: u(Pt ? 62 : 62), minSize: u(30), maxWidth: maxW - pad * 2, maxLines: Pt ? 1 : 2, weight: 900, lh: 0.98 });
-    var kick = plain(o.kicker).toUpperCase(), ks = u(Pt ? 19 : 19), kw = kickW(kick, ks);
-    var yrs = plain(years), ys = u(Pt ? 25 : 26), yw = yrs ? measure(yrs, ys, 700, SERIF) + u(40) : 0;
+    var lay = layoutRich(name, { size: u(Pt ? 68 : 62), minSize: u(Pt ? 44 : 30), maxWidth: maxW - pad * 2, maxLines: Pt ? 2 : 2, weight: 900, lh: 0.98 });
+    var kick = plain(o.kicker).toUpperCase(), ks = kickFit(kick, u(Pt ? 27 : 19), maxW - pad * 2), kw = kickW(kick, ks);
+    var yrs = plain(years), ys = fitOne(yrs, u(Pt ? 32 : 26), maxW - pad * 2 - u(40), 700, SERIF, u(16)), yw = yrs ? measure(yrs, ys, 700, SERIF) + u(40) : 0;
     var innerW = Math.max(lay.w, kw, yw), w = innerW + pad * 2;
     var h = pad * 0.9 + (kick ? ks * 1.5 : 0) + lay.h + (yrs ? ys * 1.55 + u(12) : 0) + pad * 0.8;
-    var left = o.pos === "left", x = Pt ? (W - w) / 2 : left ? sf.x0 : sf.x1 - w, y = sf.y0;
+    var left = o.pos === "left", x = Pt ? sf.cx - w / 2 : left ? sf.x0 : sf.x1 - w, y = sf.y0;
     var c = comp("plate", name, w, h, x, y, o.at == null ? 0.15 : o.at, { until: o.until, enter: Pt ? "drop" : left ? "slide-l" : "slide-r", dur: 0.6 });
     c.mv.className += " fs-paper fs-plate";
     c.mv.style.padding = f1(pad * 0.9) + "px " + f1(pad) + "px " + f1(pad * 0.8) + "px";
@@ -1961,9 +1978,9 @@
     var size = u((HL_SIZE[o.size] || HL_SIZE.lg) * (Pt ? 1.04 : 1));
     var maxW = o.maxWidth ? (num(o.maxWidth, 0.42) <= 1 ? num(o.maxWidth, 0.42) * W : num(o.maxWidth, 800)) : Pt ? sf.w * 0.96 : W * (s.square ? 0.58 : 0.42);
     var lay = layoutRich(text || "", { size: size, minSize: u(30), maxWidth: maxW - pad * 2, maxLines: o.maxLines || (Pt ? 4 : 3), weight: 900, lh: 1.0, upper: true });
-    var kick = plain(o.kicker).toUpperCase(), ks = u(20), kh = kick ? ks * 1.7 : 0;
+    var kick = plain(o.kicker).toUpperCase(), ks = kickFit(kick, u(Pt ? 28 : 20), maxW - pad * 2), kh = kick ? ks * 1.7 : 0;
     var w = Math.max(lay.w, kickW(kick, ks)) + pad * 2, h = lay.h + pad * 1.5 + kh;
-    var q = posOf(o.pos, "right"), b = placeBox(q.x, q.y, w, h);
+    var q = posOf(o.pos, Pt ? { x: sf.cx / W, y: 0.36 } : "right"), b = placeBox(q.x, q.y, w, h);
     var c = comp("headline", plain(text), w, h, b.x, b.y, at, { until: o.until, enter: o.enter || "pop", rot: o.rot == null ? -1.4 : o.rot, dur: 0.5 });
     c.mv.className += " fs-paper fs-hl";
     c.mv.style.padding = f1(pad * 0.75) + "px " + f1(pad) + "px";
@@ -1991,14 +2008,14 @@
     if (o.prefix != null) pv.prefix = str(o.prefix);
     if (o.suffix != null) pv.suffix = str(o.suffix);
     if (o.decimals != null) pv.decimals = clamp(Math.round(num(o.decimals, 0)), 0, 3);
-    var finalT = statText(pv, pv.n == null ? 0 : pv.n), ns = u(o.size === "sm" ? 70 : Pt ? 108 : 98);
+    var finalT = statText(pv, pv.n == null ? 0 : pv.n), ns = u(o.size === "sm" ? 70 : o.size === "lg" ? (Pt ? 160 : 132) : Pt ? 108 : 98);
     var maxW = Pt ? sf.w * 0.9 : W * (s.square ? 0.5 : 0.34);
     ns = fitOne(finalT, ns, maxW - pad * 2, 900, SANS, u(40));
     var nw = measure(finalT, ns, 900) * 1.04 + u(6);
-    var lab = plain(label), lay = layoutRich(lab, { size: u(Pt ? 34 : 30), maxWidth: Math.max(nw, maxW * 0.8) - pad * 2, maxLines: 2, weight: 400, lh: 1.12, family: SERIF });
-    var kick = plain(o.kicker).toUpperCase(), ks = u(19), kh = kick ? ks * 1.6 : 0;
+    var lab = plain(label), lay = layoutRich(lab, { size: u(Pt ? 42 : 30), maxWidth: Math.max(nw, maxW * 0.8) - pad * 2, maxLines: 2, weight: 400, lh: 1.12, family: SERIF });
+    var kick = plain(o.kicker).toUpperCase(), ks = kickFit(kick, u(Pt ? 28 : 19), maxW - pad * 2), kh = kick ? ks * 1.6 : 0;
     var w = Math.max(nw, lay.w, kickW(kick, ks)) + pad * 2, h = pad * 1.2 + kh + ns * 1.02 + (lab ? lay.h + u(4) : 0) + pad * 0.6;
-    var q = posOf(o.pos, "bottom-right"), b = placeBox(q.x, q.y, w, h);
+    var q = posOf(o.pos, Pt ? { x: sf.cx / W, y: 0.36 } : "bottom-right"), b = placeBox(q.x, q.y, w, h);
     var c = comp("stat", finalT, w, h, b.x, b.y, at, { until: o.until, enter: o.enter || "pop", rot: o.rot == null ? 1.2 : o.rot, dur: 0.45 });
     c.mv.className += " fs-paper fs-stat";
     c.mv.style.padding = f1(pad * 0.8) + "px " + f1(pad) + "px";
@@ -2007,10 +2024,10 @@
     numEl.style.fontSize = f1(ns) + "px";
     if (isHex(o.color)) numEl.style.color = hex6(o.color);
     if (lab) { var le = div("fs-statlab", c.mv); fillRich(le, lay); }
-    var a0 = c.at;
+    var a0 = c.at, from = o.from == null ? 0 : typeof o.from === "number" ? o.from : num(parseValue(o.from).n, 0), cd = clamp(num(o.countDur, 1.1), 0.1, 8);
     c.upd = function (t) {
       if (pv.n == null) return;
-      var k = V.ease.outCubic(clamp((t - a0 - 0.08) / 1.1, 0, 1)), val = pv.n * k;
+      var k = V.ease.outCubic(clamp((t - a0 - 0.08) / cd, 0, 1)), val = from + (pv.n - from) * k;
       var txt = statText(pv, k >= 1 ? pv.n : val);
       if (numEl.textContent !== txt) numEl.textContent = txt;
     };
@@ -2049,14 +2066,25 @@
     var yr = plain(year) || "", ysz = fitOne(yr, u(Pt ? 250 : 240), sf.w * 0.9, 700, SERIF, u(80));
     var yh = ysz * 0.95, yw = measure(yr, ysz, 700, SERIF);
     var tl = layoutRich(title || "", { size: u(Pt ? 74 : 70), minSize: u(34), maxWidth: sf.w * (Pt ? 0.94 : 0.8), maxLines: Pt ? 3 : 2, weight: 900, lh: 1.0, upper: true });
-    var sub = plain(o.sub), sl = sub ? layoutRich(sub, { size: u(Pt ? 36 : 34), maxWidth: sf.w * (Pt ? 0.9 : 0.66), maxLines: 3, weight: 400, lh: 1.18, family: SERIF }) : null;
-    var kick = plain(o.kicker).toUpperCase(), ks = u(Pt ? 26 : 24);
+    var sub = plain(o.sub), sl = sub ? layoutRich(sub, { size: u(Pt ? 42 : 34), maxWidth: sf.w * (Pt ? 0.9 : 0.66), maxLines: 3, weight: 400, lh: 1.18, family: SERIF }) : null;
+    var kick = plain(o.kicker).toUpperCase(), ks = kickFit(kick, u(Pt ? 32 : 24), sf.w * 0.9);
     var gap = u(22), rule = u(8), total = (kick ? ks * 1.6 : 0) + yh + gap + rule + gap + tl.h + (sl ? gap + sl.h : 0);
     var q = posOf(o.pos, "centre"), y = clamp(q.y * H - total / 2, sf.y0, sf.y1 - total), cxp = q.x * W, cs = [];
     if (kick) { var kc = comp("kicker", kick, kickW(kick, ks) + u(10), ks * 1.4, cxp - (kickW(kick, ks) + u(10)) / 2, y, at, { enter: "wipe", dur: 0.4, until: o.until }); kickerEl(kc.mv, kick, ks).style.textAlign = "center"; y += ks * 1.6; cs.push(kc); }
     var yc = comp("year", yr, yw + u(20), yh, cxp - (yw + u(20)) / 2, y, at + 0.05, { enter: "pop", dur: 0.55, until: o.until });
     var ye = div("fs-year", yc.mv, yr);
     ye.style.fontSize = f1(ysz) + "px"; ye.style.lineHeight = f1(yh) + "px";
+    // slow sunburst behind the year (vintage annual-report look; keeps the card alive while it is read)
+    if (o.rays !== false) {
+      var rcx = cxp + u(40), rcy = y + yh / 2 + u(40), RR = Math.max(W, H) * 1.2, rm = "", nR = 36;
+      for (var ri = 0; ri < nR; ri += 2) {
+        var a1 = (ri / nR) * 2 * PI, a2 = ((ri + 1) / nR) * 2 * PI;
+        rm += "M0 0L" + f1(Math.cos(a1) * RR) + " " + f1(Math.sin(a1) * RR) + "L" + f1(Math.cos(a2) * RR) + " " + f1(Math.sin(a2) * RR) + "Z";
+      }
+      var rsv = svg("svg", { class: "fs-csvg", width: f1(W + u(80)), height: f1(H + u(80)), viewBox: "0 0 " + f1(W + u(80)) + " " + f1(H + u(80)) }, wash.mv);
+      var rg = svg("path", { d: rm, fill: isHex(o.color) ? hex6(o.color) : ACC, opacity: 0.17 }, rsv);
+      s.anims.push(function (t) { if (compOn(wash, t)) setA(rg, "transform", "translate(" + f1(rcx) + " " + f1(rcy) + ") rotate(" + f2(t * 7) + ")"); });
+    }
     y += yh + gap;
     var rw = Math.min(sf.w * 0.7, Math.max(yw, tl.w) * 0.9);
     var rc = comp("rule", "", rw, rule, cxp - rw / 2, y, at + 0.35, { enter: "wipe", dur: 0.5, noInspect: true, until: o.until });
@@ -2072,7 +2100,7 @@
   function label(text, at, o) {
     var s = ensure();
     o = obj(o);
-    var tx = plain(text).toUpperCase(), sz = u(o.size === "lg" ? 34 : 26), pad = u(12);
+    var tx = plain(text).toUpperCase(), sz = u(V.isPortrait ? (o.size === "lg" ? 46 : 36) : o.size === "lg" ? 34 : 26), pad = u(12);
     var lay = layoutRich(tx, { size: sz, maxWidth: safe().w * 0.6, maxLines: 2, weight: 800, lh: 1.05 });
     var w = lay.w + pad * 2, h = lay.h + pad * 1.2, q = posOf(o.pos, "bottom"), b = placeBox(q.x, q.y, w, h);
     var c = comp("label", tx, w, h, b.x, b.y, at, { until: o.until, enter: "wipe", dur: 0.35, rot: num(o.rot, 0) });
@@ -2085,8 +2113,8 @@
   function nameTag(fig, text, at, o) {
     var s = ensure();
     o = obj(o);
-    var tx = plain(text).toUpperCase() || "COMPANY", sz = u(s.portrait ? 25 : 28), pad = u(s.portrait ? 10 : 12);
-    var lay = layoutRich(tx, { size: sz, maxWidth: u(s.portrait ? 230 : 340), maxLines: 2, weight: 900, lh: 1.0 });
+    var tx = plain(text).toUpperCase() || "COMPANY", sz = u(s.portrait ? 34 : 28), pad = u(s.portrait ? 12 : 12);
+    var lay = layoutRich(tx, { size: sz, maxWidth: u(s.portrait ? 340 : 340), maxLines: 2, weight: 900, lh: 1.0 });
     var w = lay.w + pad * 2, h = lay.h + pad * 1.3 + u(8);
     var c = comp("nametag", tx, w, h, 0, 0, at, { until: o.until, enter: "pop", dur: 0.4, rot: num(o.rot, fig && fig.__fig && fig.faceTr.val(0) < 0 ? 3 : -3) });
     c.mv.className += " fs-paper fs-tag" + (o.accent ? " fs-tag-acc" : "");
@@ -2148,7 +2176,7 @@
       var txt = cur.map(function (q) { return q.word; }).join(" "), end = /[.!?,;:]$/.test(w.word);
       if (measure(txt, sz, 800) > maxW * 1.6 || cur.length >= (Pt ? 6 : 8) || (end && cur.length >= 3) || i === ws.length - 1) { groups.push(cur); cur = []; }
     });
-    var y = o.top != null ? num(o.top, 0.84) * H : Pt ? H * (968 / 1920) : H * 0.83, x = o.x != null ? num(o.x, 0.5) * W : W / 2;
+    var y = o.top != null ? num(o.top, 0.84) * H : Pt ? H * (968 / 1920) : H * 0.83, x = o.x != null ? num(o.x, 0.5) * W : safe().cx;
     var out = [];
     groups.forEach(function (gw, gi) {
       var lay = layoutRich(gw.map(function (q) { return q.word; }).join(" "), { size: sz, maxWidth: maxW, maxLines: 2, weight: 800, lh: 1.12 });
@@ -2240,7 +2268,8 @@
   // Draw the strokes of every shape in a group between at and at + dur (one after the other).
   function drawOn(tl, group, at, dur) {
     var s = ensure();
-    if (group && !group.nodeType && tl && tl.nodeType) { var tmp = tl; tl = group; group = tmp; }
+    // drawOn(group, at, dur) is the documented form; drawOn(timeline, group, at, dur) still works
+    if (tl && tl.nodeType && !(group && group.nodeType)) { dur = at; at = group; group = tl; tl = null; }
     if (!group || !group.querySelectorAll) return group;
     var els = [].slice.call(group.querySelectorAll("path, circle, rect, ellipse, line, polyline, polygon")), lens = [], total = 0;
     els.forEach(function (e) { var l = 0; try { l = e.getTotalLength ? e.getTotalLength() : 0; } catch (er) { l = 0; } l = l || 100; lens.push(l); total += l; });
@@ -2270,7 +2299,7 @@
     return { x: b.x, y: b.y, w: w, h: h };
   }
   function defCardW() { var s = ensure(); return s.portrait ? safe().w * 0.98 : W * (s.square ? 0.5 : 0.46); }
-  function defCardPos() { var s = ensure(); return s.portrait ? { x: 0.5, y: 0.3766 } : s.square ? { x: 0.62, y: 0.52 } : { x: 0.66, y: 0.53 }; }
+  function defCardPos() { var s = ensure(); return s.portrait ? { x: safe().cx / W, y: 0.3766 } : s.square ? { x: 0.62, y: 0.52 } : { x: 0.66, y: 0.53 }; }
   function makeCard(kind, label, o, ratio, cls) {
     o = obj(o);
     var bx = cardBox(o, defCardW(), ratio, defCardPos());
@@ -2327,7 +2356,7 @@
     drawOn(null, sg, drawAt, drawD);
     // header: kind + year
     var yr = plain(o.year), head = (yr ? yr + "  " : "") + (plain(o.kicker) || "PATENT DRAWING").toUpperCase();
-    cardText(c, head, pad, h * 0.035, u(Pt ? 24 : 21), { maxWidth: w - pad * 2, maxLines: 1, weight: 800, color: blue ? "#DCE7EE" : MUTED, cls: "fs-mono" });
+    cardText(c, head, pad, h * 0.035, u(Pt ? 30 : 21), { maxWidth: w - pad * 2, maxLines: 1, weight: 800, color: blue ? "#DCE7EE" : MUTED, cls: "fs-mono" });
     // name band
     var nm = cardText(c, plain(o.name) ? o.name : kind, pad, nameY, u(Pt ? 58 : 50), { maxWidth: w - pad * 2, maxLines: 1, weight: 900, upper: true, color: blue ? "#FFFFFF" : INK, cls: "fs-pname" });
     var nl = svg("path", { d: "M" + f1(pad) + " " + f1(nameY - h * 0.02) + "H" + f1(w - pad), stroke: lineC, "stroke-width": 2, fill: "none", opacity: 0.7 }, c.g);
@@ -2337,7 +2366,7 @@
     c.specs = [];
     specs.forEach(function (q, i) {
       var t = Math.max(times[i], drawAt + 0.4 + i * 0.25);
-      var sz = u(Pt ? 27 : 29), tx, ty, ax, ay, ex;
+      var sz = u(Pt ? 34 : 29), tx, ty, ax, ay, ex;
       tx = w * 0.62; ty = sk.y + sk.h * (0.04 + (0.86 * i) / Math.max(1, specs.length - 0.2)); ax = scx + (34 + (18 * i) / Math.max(1, specs.length - 1)) * scl; ay = scy + (-34 + (56 * i) / Math.max(1, specs.length - 1)) * scl; ex = tx - u(12);
       var ce = cardText(c, plain(q.text), tx, ty, sz, { maxWidth: w - tx - pad, maxLines: 2, weight: 800, upper: true, color: blue ? "#FFFFFF" : INK, cls: "fs-spec" });
       var ly = ty + ce.lay.size * 0.55;
@@ -2371,7 +2400,7 @@
     var c = makeCard("chart", plain(o.title) || "chart", o, Pt ? 0.575 : 0.62, "fs-paper fs-chartcard");
     var w = c.w, h = c.h, pad = w * 0.06, at = c.at;
     var title = (plain(o.title) || (falling ? "SHARE PRICE" : "REVENUE")).toUpperCase();
-    cardText(c, title, pad, h * 0.045, u(Pt ? 34 : 30), { maxWidth: w * 0.6, maxLines: 1, weight: 900 });
+    cardText(c, title, pad, h * 0.045, u(Pt ? 40 : 30), { maxWidth: w * 0.6, maxLines: 1, weight: 900 });
     var px0 = pad + w * 0.04, px1 = w - pad - w * 0.06, py0 = h * 0.24, py1 = h * 0.8;
     var vmax = -1e18, vmin = 1e18;
     pts.forEach(function (p) { vmax = Math.max(vmax, num(p.value, 0)); vmin = Math.min(vmin, num(p.value, 0)); });
@@ -2400,7 +2429,7 @@
     times[0] = Math.min(times[0], t0);
     for (i = 1; i < times.length; i++) if (times[i] < times[i - 1] + 0.3) times[i] = times[i - 1] + 0.3;
     // x labels
-    var lsz = u(Pt ? 26 : 22), every = pts.length > 6 && Pt ? 2 : 1;
+    var lsz = u(Pt ? 32 : 22), every = pts.length > 6 && Pt ? 2 : 1;
     pts.forEach(function (p, k) { if (str(p.label) && (k % every === 0 || k === pts.length - 1)) cardText(c, plain(p.label), XY[k][0], py1 + h * 0.025, lsz, { align: "center", maxWidth: (px1 - px0) / Math.max(1, pts.length - 1) * every * 0.98, maxLines: 1, weight: 700, color: MUTED }); });
     // dots, value labels, notes
     var marks = [];
@@ -2408,14 +2437,14 @@
       var d = svg("circle", { cx: f1(XY[k][0]), cy: f1(XY[k][1]), r: u(9), fill: PAPER, stroke: col, "stroke-width": u(4.5) }, c.g);
       var last = k === pts.length - 1, showV = o.milestones || str(p.note) || last || k === 0;
       var vt = null, nt = null;
-      var vsz = u(Pt ? 26 : 26), vy0 = XY[k][1] - u(14) - vsz * 1.1;
+      var vsz = u(Pt ? 32 : 26), vy0 = XY[k][1] - u(14) - vsz * 1.1;
       if (showV && !last) {
         var vtxt = compact(num(p.value, 0), o.prefix, o.suffix);
         var vy = vy0 < py0 - u(26) ? XY[k][1] + u(12) : vy0;
         vt = cardText(c, vtxt, XY[k][0] + (k === 0 ? u(10) : 0), vy, vsz, { align: k === 0 ? "left" : "center", maxLines: 1, weight: 900, color: INK });
       }
       if (str(p.note)) {
-        var nsz = u(Pt ? 23 : 22), ny, nal, nx = XY[k][0];
+        var nsz = u(Pt ? 30 : 22), ny, nal, nx = XY[k][0];
         if (last) { nal = "right"; nx = XY[k][0] - u(16); ny = falling ? XY[k][1] + u(14) : XY[k][1] + u(4); }
         else { nal = k === 0 ? "left" : "center"; ny = (showV ? Math.min(vy0, vt ? vt.y : vy0) : XY[k][1] - u(14)) - nsz * 1.25; }
         ny = clamp(ny, h * 0.14, py1 - nsz * 1.3);
@@ -2424,7 +2453,7 @@
       marks.push({ d: d, vt: vt, nt: nt, t: times[k] });
     });
     // final value, big
-    var lp = pts[pts.length - 1], fin = compact(num(lp.value, 0), o.prefix, o.suffix), fsz = u(Pt ? 74 : 64);
+    var lp = pts[pts.length - 1], fin = compact(num(lp.value, 0), o.prefix, o.suffix), fsz = u(Pt ? 84 : 64);
     var fx = Math.min(XY[XY.length - 1][0] + u(10), w - pad), fy = falling ? py0 - h * 0.06 : Math.max(h * 0.1, XY[XY.length - 1][1] - fsz * 1.35);
     var big = cardText(c, fin, fx, fy, fsz, { align: "right", maxLines: 1, weight: 900, color: col, cls: "fs-bigv" });
     var arrowEl = svg("path", { d: falling ? "M0 -16L0 14M-11 3L0 15L11 3" : "M0 16L0 -14M-11 -3L0 -15L11 -3", stroke: col, "stroke-width": u(5), fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round", transform: "translate(" + f1(fx - big.w - u(30)) + " " + f1(fy + fsz * 0.5) + ") scale(" + f2(u(1.6)) + ")" }, c.g);
@@ -2455,6 +2484,83 @@
     });
     c.times = times;
     c.endAt = tEnd;
+    return c;
+  }
+
+  // ------------------------- timeline -------------------------
+  // An era strip: years on an ink rule, a marker that travels to each point on its word and the current point's
+  // label above it (one label at a time, so it stays readable in portrait). Points: [{ year, label, word }].
+  function timeline(o) {
+    var s = ensure();
+    o = obj(o);
+    var Pt = s.portrait, sf = safe();
+    var pts = arr(o.points).map(function (p) { return p && typeof p === "object" ? obj(p) : { year: p }; }).filter(function (p) { return str(p.year) !== "" || str(p.label) !== ""; }).slice(0, 10);
+    if (!pts.length) pts = [{ year: "THEN" }, { year: "NOW" }];
+    var w0 = o.w != null ? (num(o.w, 1) <= 1 ? num(o.w, 1) * W : num(o.w, sf.w)) : Pt ? sf.w : W * (s.square ? 0.8 : 0.62);
+    w0 = Math.min(w0, sf.w);
+    var h0 = u(Pt ? 400 : 290);
+    var pos = o.pos != null ? o.pos : Pt ? { x: sf.cx / W, y: 0.36 } : { x: 0.5, y: 0.78 };
+    var c = makeCard("timeline", plain(o.title) || pts.map(function (p) { return str(p.year); }).join(" "), { w: w0, pos: pos, at: o.at, until: o.until, enter: o.enter || "unroll", rot: o.rot == null ? -0.8 : o.rot }, h0 / w0, "fs-paper");
+    var w = c.w, h = c.h, pad = w * 0.05, at = c.at, col = isHex(o.color) ? hex6(o.color) : ACC;
+    var title = plain(o.title).toUpperCase();
+    if (title) cardText(c, title, pad, h * 0.07, u(Pt ? 32 : 24), { maxWidth: w - pad * 2, maxLines: 1, weight: 800, color: MUTED, cls: "fs-mono" });
+    var lineY = h * (title ? 0.66 : 0.62), x0 = pad + w * 0.04, x1 = w - pad - w * 0.04, n = pts.length;
+    var yrs = pts.map(function (p) { return parseFloat(str(p.year)); }), prop = o.spacing === "years" && n > 1 && yrs.every(isFinite) && yrs[n - 1] !== yrs[0];
+    var xs = pts.map(function (p, i) { return n < 2 ? (x0 + x1) / 2 : prop ? lerp(x0, x1, (yrs[i] - yrs[0]) / (yrs[n - 1] - yrs[0])) : lerp(x0, x1, i / (n - 1)); });
+    var minGap = n < 2 ? w : Math.min.apply(null, xs.slice(1).map(function (x, i) { return x - xs[i]; }));
+    var ysz = u(Pt ? 42 : 30);
+    pts.forEach(function (p) { ysz = Math.min(ysz, fitOne(plain(p.year), ysz, Math.max(u(40), minGap * 0.92), 800, SERIF, u(22))); });
+    // rule: dashed full length, inked up to the marker
+    var base = svg("path", { d: "M" + f1(x0 - u(14)) + " " + f1(lineY) + "H" + f1(x1 + u(14)), stroke: MUTED, "stroke-width": u(4), "stroke-dasharray": u(10) + " " + u(10), fill: "none", "stroke-linecap": "round" }, c.g);
+    var ink = svg("path", { d: "M0 0", stroke: INK, "stroke-width": u(7), fill: "none", "stroke-linecap": "round" }, c.g);
+    var ticks = [], yrEls = [], labs = [];
+    pts.forEach(function (p, i) {
+      ticks.push(svg("path", { d: "M" + f1(xs[i]) + " " + f1(lineY - u(14)) + "V" + f1(lineY + u(14)), stroke: INK, "stroke-width": u(4), "stroke-linecap": "round" }, c.g));
+      var yr = plain(p.year);
+      yrEls.push(yr ? cardText(c, yr, xs[i], lineY + u(24), ysz, { align: "center", maxLines: 1, weight: 800, family: SERIF, color: MUTED }) : null);
+      var lb = plain(p.label) ? str(p.label) : "";
+      if (lb) {
+        var lay = layoutRich(lb, { size: u(Pt ? 64 : 48), minSize: u(Pt ? 36 : 26), maxWidth: w - pad * 2, maxLines: 1, weight: 900, upper: true });
+        var lx = clamp(xs[i] - lay.w / 2, pad, w - pad - lay.w), ly = lineY - u(36) - lay.h;
+        labs.push(cardText(c, lb, lx, ly, 0, { lay: lay, color: INK }));
+      } else labs.push(null);
+    });
+    var ring = svg("circle", { r: u(16), fill: "none", stroke: col, "stroke-width": u(3) }, c.g);
+    var dot = svg("circle", { r: u(15), fill: col, stroke: INK, "stroke-width": u(4) }, c.g);
+    var times = syncTimes(pts.map(function (p) { return p.word || null; }), { after: at + 0.3, gap: 0.45, a: at + 0.5, b: Math.min(endLimit() - 0.3, at + 0.5 + Math.max(1.2, (D - at) * 0.75)) });
+    function markerX(t) {
+      if (t <= times[0]) return xs[0];
+      for (var k = 1; k < n; k++) {
+        var a = times[k] - 0.35, b = times[k] + 0.25;
+        if (t < a) return xs[k - 1];
+        if (t < b) return lerp(xs[k - 1], xs[k], V.ease.inOutCubic((t - a) / (b - a)));
+      }
+      return xs[n - 1];
+    }
+    s.anims.push(function (t) {
+      var on = t >= times[0] - 0.05, mx = markerX(t), cur = -1;
+      for (var k = 0; k < n; k++) if (t >= times[k] - 0.05) cur = k;
+      showEl(dot, on); showEl(ring, on); showEl(ink, on);
+      if (on) {
+        var pk = popK(t, times[0] - 0.05, 0.3), ph = ((t - times[0]) % 1.2 + 1.2) % 1.2 / 1.2;
+        setA(dot, "cx", f1(mx)); setA(dot, "cy", f1(lineY)); setA(dot, "r", f1(u(15) * Math.max(0.2, pk)));
+        setA(ring, "cx", f1(mx)); setA(ring, "cy", f1(lineY)); setA(ring, "r", f1(u(16) + u(26) * ph)); setA(ring, "opacity", f2(0.8 * (1 - ph)));
+        setA(ink, "d", "M" + f1(x0 - u(14)) + " " + f1(lineY) + "H" + f1(mx));
+      }
+      pts.forEach(function (p, k) {
+        var reached = cur >= k;
+        if (yrEls[k]) setS(yrEls[k].el, "color", reached ? (k === cur ? col : INK) : MUTED);
+        setA(ticks[k], "stroke", reached ? INK : MUTED);
+        if (labs[k]) {
+          var vis = k === cur, op = vis ? clamp((t - times[k] + 0.05) / 0.2, 0, 1) : 0;
+          showEl(labs[k].el, op > 0.01);
+          if (op > 0.01) { setS(labs[k].el, "opacity", f2(op)); setS(labs[k].el, "transform", "translate(0px," + f1((1 - op) * u(18)) + "px)"); }
+        }
+      });
+    });
+    void base;
+    c.times = times;
+    c.endAt = times[n - 1];
     return c;
   }
 
@@ -2547,11 +2653,11 @@
     mg.innerHTML = mm;
     svg("rect", { x: f1(mx0), y: f1(my0), width: f1(mx1 - mx0), height: f1(my1 - my0), rx: 6, fill: "none", stroke: INK, "stroke-width": u(3) }, c.g);
     var title = (plain(o.title) || "EXPANSION").toUpperCase();
-    cardText(c, title, pad, h * 0.035, u(Pt ? 32 : 28), { maxWidth: w * 0.55, maxLines: 1, weight: 900 });
+    cardText(c, title, pad, h * 0.035, u(Pt ? 38 : 28), { maxWidth: w * 0.55, maxLines: 1, weight: 900 });
     // counter (top right)
     var unit = plain(o.counterLabel) || "locations", csz = Math.min(u(Pt ? 56 : 48), h * 0.085);
     var cnt = div("fs-counter", c.txt), cnum = div("fs-cnum", cnt, "0"), clab = div("fs-clab", cnt, unit.toUpperCase());
-    cnum.style.fontSize = f1(csz) + "px"; clab.style.fontSize = f1(Math.min(u(Pt ? 22 : 19), h * 0.036)) + "px";
+    cnum.style.fontSize = f1(csz) + "px"; clab.style.fontSize = f1(Math.min(u(Pt ? 28 : 19), h * 0.05)) + "px";
     cnt.style.right = f1(pad) + "px"; cnt.style.top = f1(h * 0.01) + "px";
     // pins
     var keys = rawPins.map(function (p) { return p.word || str(p.place).split(/[\s,]+/)[0]; });
@@ -2565,7 +2671,7 @@
       var t = Math.max(times[i], at + 0.6);
       var pg = svg("g", null, c.g), ps = u(Pt ? 1.25 : 1.1);
       pg.innerHTML = '<g transform="scale(' + f2(ps) + ')"><path d="M0 0C-4 -8 -14 -14 -14 -24A14 14 0 1 1 14 -24C14 -14 4 -8 0 0Z" fill="' + ACC + '" stroke="' + INK + '" stroke-width="2.4"/><circle cx="0" cy="-24" r="5" fill="' + PAPER + '"/></g>';
-      var lab = plain(p.label || p.place).toUpperCase(), lsz = Math.min(u(Pt ? 24 : 21), w * 0.026), lw = measure(lab, lsz, 800) + u(12), lh = lsz * 1.3;
+      var lab = plain(p.label || p.place).toUpperCase(), lsz = Math.min(u(Pt ? 30 : 21), w * (Pt ? 0.034 : 0.026)), lw = measure(lab, lsz, 800) + u(12), lh = lsz * 1.3;
       var cands = [[xy[0] + u(16), xy[1] - u(30) - lh / 2], [xy[0] - u(16) - lw, xy[1] - u(30) - lh / 2], [xy[0] - lw / 2, xy[1] - u(48) - lh], [xy[0] - lw / 2, xy[1] + u(8)], [xy[0] + u(16), xy[1] + u(4)], [xy[0] - u(16) - lw, xy[1] + u(4)]];
       var pick = null;
       for (var k = 0; k < cands.length && !pick; k++) {
@@ -2642,7 +2748,7 @@
     parties.forEach(function (pn, k) {
       var x0 = pad + k * (sw_ + pad);
       svg("path", { d: "M" + f1(x0) + " " + f1(sy) + "H" + f1(x0 + sw_), stroke: INK, "stroke-width": u(2.6), fill: "none" }, c.g);
-      cardText(c, pn.toUpperCase(), x0, sy + u(10), u(Pt ? 24 : 21), { maxWidth: sw_, maxLines: 1, weight: 800, color: MUTED });
+      cardText(c, pn.toUpperCase(), x0, sy + u(10), u(Pt ? 30 : 21), { maxWidth: sw_, maxLines: 1, weight: 800, color: MUTED });
       var d = "M" + f1(x0 + sw_ * 0.08) + " " + f1(sy - h * 0.04), xx = x0 + sw_ * 0.08;
       for (var j = 0; j < 7; j++) { var nx = xx + sw_ * (0.08 + rnd() * 0.06), hy = sy - h * (0.02 + rnd() * 0.12); d += "Q" + f1((xx + nx) / 2 - sw_ * 0.06) + " " + f1(hy) + " " + f1(nx) + " " + f1(sy - h * (0.015 + rnd() * 0.05)); xx = nx; }
       d += "M" + f1(x0 + sw_ * 0.06) + " " + f1(sy - h * 0.02) + "Q" + f1(x0 + sw_ * 0.5) + " " + f1(sy - h * 0.06) + " " + f1(xx + sw_ * 0.04) + " " + f1(sy - h * 0.03);
@@ -3087,6 +3193,7 @@
   S.captions = captions;
   S.productCard = productCard;
   S.chart = chart;
+  S.timeline = timeline;
   S.map = map_;
   S.contract = contract;
   S.paper = paper;

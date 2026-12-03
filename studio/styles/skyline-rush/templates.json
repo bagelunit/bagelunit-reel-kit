@@ -125,7 +125,7 @@
         },
         "beats": {
           "type": "array",
-          "description": "1–8 narration beats in order. The year ticks to each beat's year exactly when its keyword is spoken; the lower-third shows its label.",
+          "description": "1 to 8 narration beats in order. The year ticks to each beat's year exactly when its keyword is spoken; the lower-third shows its label.",
           "items": {
             "type": "object",
             "properties": {
@@ -337,7 +337,7 @@
         },
         "callouts": {
           "type": "array",
-          "description": "0–5 callouts; each lands on its keyword.",
+          "description": "0 to 5 callouts; each lands on its keyword.",
           "items": {
             "type": "object",
             "properties": {
@@ -541,7 +541,7 @@
             },
             "riseSeconds": {
               "type": "number",
-              "description": "Build duration 0.8–8 s (default 2.6)."
+              "description": "Build duration 0.8 to 8 s (default 2.6)."
             },
             "color": {
               "type": "string",
@@ -718,7 +718,7 @@
         },
         "wipeSeconds": {
           "type": "number",
-          "description": "Wipe duration 0.4–5 s (default 1.4)."
+          "description": "Wipe duration 0.4 to 5 s (default 1.4)."
         },
         "endsNow": {
           "type": "boolean",
@@ -1012,7 +1012,7 @@
         },
         "points": {
           "type": "array",
-          "description": "2–14 {year, value} points in order.",
+          "description": "2 to 14 {year, value} points in order.",
           "items": {
             "type": "object",
             "properties": {
@@ -1048,7 +1048,7 @@
         },
         "marks": {
           "type": "array",
-          "description": "0–4 annotated years.",
+          "description": "0 to 4 annotated years.",
           "items": {
             "type": "object",
             "properties": {
@@ -1251,7 +1251,7 @@
         },
         "radius": {
           "type": "number",
-          "description": "Affected radius in blocks, 2–12 (default 4.5)."
+          "description": "Affected radius in blocks, 2 to 12 (default 4.5)."
         },
         "keywordHit": {
           "type": "string",
@@ -1407,7 +1407,7 @@
         },
         "beats": {
           "type": "array",
-          "description": "0–8 narration beats {year, label, caption, keyword} as in timelapse.",
+          "description": "0 to 8 narration beats {year, label, caption, keyword} as in timelapse.",
           "items": {
             "type": "object",
             "properties": {
@@ -1700,7 +1700,7 @@
         },
         "eras": {
           "type": "array",
-          "description": "2–7 eras in order.",
+          "description": "2 to 7 eras in order.",
           "items": {
             "type": "object",
             "properties": {

@@ -12,7 +12,7 @@
  *   (keyword props, V.find, the longest content word, a narration estimate), then plan the beats
  *   so something is visible by 0.3 s and everything is finished about 1 s before the end.
  * - One frame function (V.onFrame) sets everything from t only: the camera, each stroke
- *   (hidden, drawing on with a dash, or finished and boiling between its variants six times a
+ *   (hidden, drawing on with a dash, or finished and boiling between its variants twelve times a
  *   second), each piece, each figure (pose blend, walk, jump, fall, talk, blink, breathing) and
  *   the marks by their heads. Nothing depends on the previous frame, so seeking works both ways.
  * - Layout, timing and drawing are separate: templates measure text (measureBlock) and lay out
@@ -91,7 +91,7 @@
     return v;
   };
   Tr.prototype.moving = function (t) {
-    for (var i = 0; i < this.k.length; i++) { var q = this.k[i]; if (q.d > 0.05 && t > q.at && t < q.at + q.d) return true; }
+    for (var i = 0; i < this.k.length; i++) { var q = this.k[i]; if ((q.d > 0.05 || q.mv) && t > q.at && t < q.at + q.d) return true; }
     return false;
   };
   Tr.prototype.last = function () { var m = 0; this.k.forEach(function (q) { m = Math.max(m, q.at + q.d); }); return m; };
@@ -280,7 +280,9 @@
   // ------------------------- safe area -------------------------
   function safe() {
     var x0, y0, x1, y1;
-    if (P) { x0 = W * 0.0556 + 4; x1 = W - x0; y0 = H * 0.1302 + 4; y1 = H * 0.7552 - 4; }
+    // tall frames: the platforms' buttons cover the right 120 px and the caption bar the bottom 300 px
+    // (x 60..960, y 250..1620 on 1080x1920); y1 keeps a little room under it for the camera drift
+    if (P) { x0 = W * 0.0556 + 4; x1 = W * 0.8889 - 4; y0 = H * 0.1302 + 4; y1 = H * 0.83 - 4; }
     else if (SQ) { x0 = W * 0.07 + 4; x1 = W - x0; y0 = H * 0.07 + 4; y1 = H - y0; }
     else { x0 = W * 0.07 + 4; x1 = W - x0; y0 = H * 0.0704 + 4; y1 = H - y0; }
     return { x0: x0, y0: y0, x1: x1, y1: y1, w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
@@ -488,7 +490,7 @@
       root: root, el: el, bg: bg, world: world, defs: defs, cam: cam, L: L,
       strokes: [], pieces: [], anims: [], items: [], figs: [], cursor: 0.15, any: false, uid: 0,
       rnd: V.makeRand(((V.seed || 1) * 2654435761) >>> 0 || 7),
-      camTr: new Tr({ cx: W / 2, cy: H / 2, z: 1 }), drift: o.drift != null ? num(o.drift, 0.02) : 0.02,
+      camTr: new Tr({ cx: W / 2, cy: H / 2, z: 1 }), drift: o.drift != null ? num(o.drift, 0.03) : 0.03,
       boil: o.boil === false ? 0 : 1, warned: false, dirty: true,
     };
     drawPaper(kind);
@@ -512,12 +514,14 @@
   }
 
   // ------------------------- strokes and scheduling -------------------------
-  var BOIL_FPS = 6, NV = 3, GAP = 0.1;
+  // boil: finished lines switch between NV wobbled copies BOIL_FPS times a second (on twos at 24 fps), which keeps a
+  // finished drawing alive; the qa motion check samples every 0.1 s, so the boil must change at least that often
+  var BOIL_FPS = 12, NV = 3, GAP = 0.1;
   function penW(mult) { return u(4.3) * (mult || 1); }
   function mkStroke(pts, o) {
     var s = ensure();
     o = o || {};
-    var amp = o.boil != null ? o.boil : u(0.8) * (o.ws || 1);
+    var amp = o.boil != null ? o.boil : u(1.6) * (o.ws || 1);
     var vars = [dOf(pts)];
     if (amp > 0 && s.boil) for (var i = 1; i < NV; i++) vars.push(dOf(wobble(pts, amp, s.rnd, o.ws || 1)));
     var el = svg("path", { d: vars[0], fill: "none", stroke: o.color || COL.ink, "stroke-width": f2(o.width || penW()), "stroke-linecap": "round", "stroke-linejoin": "round" }, o.parent || s.L.mid);
@@ -566,6 +570,11 @@
     var local = hatchPts(bb, spacing / scale, -38 + (s.rnd() - 0.5) * 10, s.rnd);
     var pts = applyM(m, local);
     var g = mkStroke(pts, { color: color, width: width || spacing * 0.34, parent: parent, boil: 0, attrs: { "clip-path": "url(#" + id + ")" } });
+    // hatch boil: the zig-zag shifts a little inside its clip each boil frame (the clip stays put), like re-hatching
+    if (s.boil) {
+      var sh = Math.min(u(1.6), spacing * 0.22);
+      [[sh, -sh * 0.6], [-sh * 0.7, sh]].forEach(function (o2) { g.vars.push(dOf(pts.map(function (v, i) { return v + (i % 2 ? o2[1] : o2[0]); }))); });
+    }
     g.w = Math.max(1, Math.sqrt(bb.w * bb.h) * scale) * 1.2;
     return g;
   }
@@ -619,7 +628,7 @@
   function newPiece(parent, cls) {
     var s = ensure();
     var g = svg("g", { class: "sf-piece" + (cls ? " " + cls : "") }, parent || s.L.mid);
-    var pc = { g: g, c0: [0, 0], tr: null, op: null, follows: [], hud: parent === s.L.hud };
+    var pc = { g: g, c0: [0, 0], tr: null, op: null, follows: [], wig: [], hud: parent === s.L.hud };
     pc.to = function (v, at, dur, ease) {
       v = obj(v);
       var q = {};
@@ -642,7 +651,14 @@
     var f = null;
     pc.follows.forEach(function (q) { if (t >= q.at) f = q; });
     if (f) { var p = f.fn(t); v = { x: p[0], y: p[1], s: v.s, rot: p[2] != null ? p[2] : v.rot }; }
-    return { x: v.x, y: v.y, s: v.s, rot: v.rot, op: pc.op ? pc.op.val(t) : 1 };
+    var wx = 0, wy = 0, wr = 0, wsc = 0;
+    for (var i = 0; i < pc.wig.length; i++) { // S.wiggle: idle life added on top of moves (faded in and out)
+      var q = pc.wig[i];
+      if (t < q.at || t > q.until) continue;
+      var k = Math.min(1, (t - q.at) / 0.4, (q.until - t) / 0.4), ph = (t - q.at) * 2 * PI / q.period + q.ph;
+      wx += k * q.ax * Math.sin(ph); wy += k * q.ay * Math.sin(ph * 2 + 0.7); wr += k * q.rot * Math.sin(ph * 0.5 + 1.3); wsc += k * q.pulse * Math.sin(ph);
+    }
+    return { x: v.x + wx, y: v.y + wy, s: v.s * (1 + wsc), rot: v.rot + wr, op: pc.op ? pc.op.val(t) : 1 };
   }
   function updPiece(pc, t) {
     var v = pieceState(pc, t);
@@ -673,8 +689,11 @@
   // ------------------------- camera -------------------------
   function camAt(t) {
     var c = st.camTr.val(t);
-    var z = c.z * (1 + st.drift * V.ease.inOutSine(clamp(t / D, 0, 1)));
-    return { cx: c.cx, cy: c.cy, z: z };
+    // drift: a slow, steady push-in over the whole scene (eased only in the first second, never stalling at the end)
+    // around the safe area's centre, so it never pushes the picture into the right-hand button strip
+    var p = clamp(t / Math.max(0.5, D), 0, 1), z = c.z * (1 + st.drift * (p - 0.12 * Math.sin(p * PI)));
+    var sa = st.sa || (st.sa = safe()), ox = sa.cx - W / 2, oy = sa.cy - H / 2;
+    return { cx: c.cx + ox / c.z - ox / z, cy: c.cy + oy / c.z - oy / z, z: z };
   }
   function proj(x, y, c) { return [(x - c.cx) * c.z + W / 2, (y - c.cy) * c.z + H / 2]; }
   function cleanCam(c) { c = obj(c); var o = {}; if (c.cx != null) o.cx = num(c.cx, W / 2); if (c.cy != null) o.cy = num(c.cy, H / 2); if (c.z != null) o.z = clamp(num(c.z, 1), 0.0002, 12); return o; }
@@ -687,6 +706,27 @@
     return { cx: r.x + r.w / 2 - (sa.cx - W / 2) / z, cy: r.y + r.h / 2 - (sa.cy - H / 2) / z, z: z };
   }
   function frameRect(r, at, dur, ease, margin) { cameraTo(camFor(rectOf(r), margin), at, dur, ease); }
+  // S.zoomTo(rect, at, dur, {anchor, ease, margin}): like frameRect, but a true zoom: the zoom moves in log space
+  // and one world point stays put on screen (by default the point that a pure zoom between the two framings keeps
+  // still, so nested framings that share a corner zoom about that corner). frameRect blends centre and zoom
+  // linearly, which for a big change of scale whips through empty paper; zoomTo never does.
+  function zoomTo(r, at, dur, o) {
+    o = obj(o);
+    var s = ensure(), t0 = Math.max(0, num(at, s.cursor)), d = Math.max(0, num(dur, 1.4)), e = EZ(o.ease || "inOutCubic");
+    var c0 = s.camTr.val(t0), c1 = camFor(rectOf(r), o.margin), A;
+    if (Array.isArray(o.anchor)) A = [+o.anchor[0], +o.anchor[1]];
+    else if (Math.abs(c1.z - c0.z) > 1e-9) A = [(c1.cx * c1.z - c0.cx * c0.z) / (c1.z - c0.z), (c1.cy * c1.z - c0.cy * c0.z) / (c1.z - c0.z)];
+    else A = [c1.cx, c1.cy];
+    if (d <= 0) { s.camTr.to(c1, t0, 0); return c1; }
+    var s0 = [(A[0] - c0.cx) * c0.z, (A[1] - c0.cy) * c0.z], s1 = [(A[0] - c1.cx) * c1.z, (A[1] - c1.cy) * c1.z];
+    var l0 = Math.log(c0.z), l1 = Math.log(c1.z), n = Math.max(8, Math.round(d * 20));
+    for (var i = 1; i <= n; i++) {
+      var p = e(i / n), z = Math.exp(lerp(l0, l1, p)), sx = lerp(s0[0], s1[0], p), sy = lerp(s0[1], s1[1], p);
+      s.camTr.to({ cx: A[0] - sx / z, cy: A[1] - sy / z, z: z }, t0 + (d * (i - 1)) / n, d / n, "linear");
+      s.camTr.k[s.camTr.k.length - 1].mv = true;   // one move made of short steps: still a camera move
+    }
+    return c1;
+  }
 
   // ------------------------- the frame -------------------------
   function finalize() {
@@ -947,7 +987,7 @@
     var s = ensure();
     name = doodleName(name);
     var L = localDoodle(name);
-    var size = Math.max(4, num(o.size, u(240))), x = num(o.x, W / 2), y = num(o.y, H / 2), sc = size / 100, ws = Math.max(0.01, num(o.ws, 1));
+    var sa0 = safe(), size = Math.max(4, num(o.size, u(240))), x = num(o.x, sa0.cx), y = num(o.y, sa0.cy), sc = size / 100, ws = Math.max(0.01, num(o.ws, 1));
     var m = mat(x, y, sc, num(o.rot, 0), !!o.flip, 50, 50);
     var pc = newPiece(layerOf(o.layer, "mid"), "sf-doodle");
     var hg = svg("g", {}, pc.g), lg = svg("g", {}, pc.g);
@@ -963,7 +1003,7 @@
       var pts = wobble(applyM(m, k.pts), amp, s.rnd, wl);
       all.push(pts);
       var c = k.c === "paper" ? COL.paper : k.c === "muted" ? COL.muted : k.a && acc ? COL.accent : inkC;
-      var g = mkStroke(pts, { color: c, width: lw * k.w, parent: lg, ws: wl, boil: u(0.8) * Math.max(ws, size / u(400)) });
+      var g = mkStroke(pts, { color: c, width: lw * k.w, parent: lg, ws: wl, boil: u(1.2) * Math.max(ws, size / u(400)) });
       g.w = k.len * sc + size * 0.05;
       segs.push(g);
     });
@@ -1155,7 +1195,7 @@
   }
   function layoutText(text, o) {
     var size = num(o.size, u(54)) > 0 ? num(o.size, u(54)) : u(54);
-    var maxW = num(o.maxWidth, 0) > 0 ? +o.maxWidth : W * 0.8;
+    var maxW = num(o.maxWidth, 0) > 0 ? +o.maxWidth : P ? safe().w * 0.94 : W * 0.8;
     var maxLines = num(o.maxLines, 0) > 0 ? Math.floor(+o.maxLines) : 3;
     var lh = num(o.lineHeight, 0) > 0 ? +o.lineHeight : 1.5;
     if (o.caps) text = String(text).toUpperCase();
@@ -1191,12 +1231,16 @@
     return { lines: lines, size: s, lh: lh, w: bw, h: bh + s * 0.25, ok: Pt.ok };
   }
   function blockOrigin(lay, o) {
-    var x = num(o.x, W / 2), y = num(o.y, H / 2);
+    var sa0 = safe(), x = num(o.x, sa0.cx), y = num(o.y, sa0.cy);
     var anchor = o.anchor || "center", top, left, bh = lay.h;
     var ax = /left/.test(anchor) ? 0 : /right/.test(anchor) ? 1 : 0.5;
     var ay = /^top/.test(anchor) ? 0 : /^bottom/.test(anchor) ? 1 : 0.5;
     left = x - lay.w * ax;
     top = y - bh * ay;
+    if (o.safe) { // keep the whole block inside the safe area (screen = world at the default camera)
+      left = clamp(left, sa0.x0, Math.max(sa0.x0, sa0.x1 - lay.w));
+      top = clamp(top, sa0.y0, Math.max(sa0.y0, sa0.y1 - bh));
+    }
     var align = o.align || (ax === 0 ? "left" : ax === 1 ? "right" : "center");
     return { left: left, top: top, align: align };
   }
@@ -1236,7 +1280,7 @@
               var pts = wobble(applyM(m, lp), amp, s.rnd, ws);
               if (rm) pts = applyM(rm, pts);
               all.push(pts);
-              var g = mkStroke(pts, { color: cl.em ? emc : col, width: width, parent: pc.g, boil: u(0.45) * ws, ws: ws });
+              var g = mkStroke(pts, { color: cl.em ? emc : col, width: width, parent: pc.g, boil: u(0.8) * ws, ws: ws });
               g.w = g.len + size * 0.35;
               segs.push(g);
             });
@@ -1322,19 +1366,22 @@
   }
   function line(x1, y1, x2, y2, o) {
     o = obj(o);
-    var list = [sample("M" + x1 + " " + y1 + " L" + x2 + " " + y2, 3)];
-    return strokesJob(list, o, clamp(0.2 + lineLen(list) / u(1500), 0.25, 1.6), colorOf(o.color, COL.ink), num(o.width, penW()), "line");
+    var ws = Math.max(0.01, num(o.ws, 1));
+    var list = [sample("M" + x1 + " " + y1 + " L" + x2 + " " + y2, 3 * ws)];
+    return strokesJob(list, o, clamp(0.2 + lineLen(list) / (u(1500) * ws), 0.25, 1.6), colorOf(o.color, COL.ink), num(o.width, penW() * ws), "line");
   }
   // S.ground(x0, x1, y): a scribbled floor line with a few short hatch dashes under it.
   function ground(x0, x1, y, o) {
     o = obj(o);
-    var list = [sample("M" + x0 + " " + y + " L" + x1 + " " + y, 3)];
-    var n = o.ticks === false ? 0 : Math.max(2, Math.round(Math.abs(x1 - x0) / u(150))), r = ensure().rnd;
+    // `ws` scales the pen, the tick marks and the sampling, for a ground seen from far away (zoomed out)
+    var ws = Math.max(0.01, num(o.ws, 1));
+    var list = [sample("M" + x0 + " " + y + " L" + x1 + " " + y, 3 * ws)];
+    var n = o.ticks === false ? 0 : Math.min(400, Math.max(2, Math.round(Math.abs(x1 - x0) / (u(150) * ws)))), r = ensure().rnd;
     for (var i = 0; i < n; i++) {
-      var x = lerp(x0, x1, (i + 0.3 + r() * 0.4) / n), l = u(16 + r() * 10);
-      list.push(sample("M" + x + " " + (y + u(10)) + " L" + (x - l) + " " + (y + u(10) + l * 0.7), 2));
+      var x = lerp(x0, x1, (i + 0.3 + r() * 0.4) / n), l = u(16 + r() * 10) * ws;
+      list.push(sample("M" + x + " " + (y + u(10) * ws) + " L" + (x - l) + " " + (y + u(10) * ws + l * 0.7), 2 * ws));
     }
-    return strokesJob(list, Object.assign({ noInspect: true }, o), clamp(0.2 + Math.abs(x1 - x0) / u(1800), 0.25, 1.2), colorOf(o.color, COL.ink), num(o.width, penW(0.9)), "ground");
+    return strokesJob(list, Object.assign({ noInspect: true }, o), clamp(0.2 + Math.abs(x1 - x0) / (u(1800) * ws), 0.25, 1.2), colorOf(o.color, COL.ink), num(o.width, penW(0.9) * ws), "ground");
   }
   // S.panel(x, y, w, h): a comic panel border (corners overshoot a little).
   function panel(x, y, w, h, o) {
@@ -1368,7 +1415,8 @@
     var bend = o.bend != null ? clamp(+o.bend, -1, 1) : 0.22;
     var dx = p1[0] - p0[0], dy = p1[1] - p0[1], dist = Math.sqrt(dx * dx + dy * dy) || 1;
     var mx = (p0[0] + p1[0]) / 2 - (dy / dist) * dist * bend * 0.5, my = (p0[1] + p1[1]) / 2 + (dx / dist) * dist * bend * 0.5;
-    var shaft = sample("M" + p0[0] + " " + p0[1] + " Q" + mx + " " + my + " " + p1[0] + " " + p1[1], 3);
+    var aws = Math.max(0.01, num(o.ws, 1));
+    var shaft = sample("M" + p0[0] + " " + p0[1] + " Q" + mx + " " + my + " " + p1[0] + " " + p1[1], 3 * aws);
     var n = shaft.length, back = Math.min(n - 2, 8);
     var tx = shaft[n - 2] - shaft[n - 2 - back], ty = shaft[n - 1] - shaft[n - 1 - back], tl = Math.sqrt(tx * tx + ty * ty) || 1;
     tx /= tl; ty /= tl;
@@ -1377,10 +1425,10 @@
     if (o.head !== false) {
       var ex = p1[0], ey = p1[1], c = Math.cos(0.48), s0 = Math.sin(0.48);
       var l1 = [ex - hl * (tx * c - ty * s0), ey - hl * (ty * c + tx * s0)], l2 = [ex - hl * (tx * c + ty * s0), ey - hl * (ty * c - tx * s0)];
-      list.push(sample("M" + l1[0] + " " + l1[1] + " L" + ex + " " + ey + " L" + l2[0] + " " + l2[1], 2));
+      list.push(sample("M" + l1[0] + " " + l1[1] + " L" + ex + " " + ey + " L" + l2[0] + " " + l2[1], 2 * aws));
     }
     var wd = num(o.w, num(o.width, penW()));
-    var it = strokesJob(list, Object.assign({ wobble: u(1.2) * num(o.ws, 1) }, o), clamp(0.25 + dist / u(1700), 0.3, 1.0), colorOf(o.color, COL.ink), wd, "arrow");
+    var it = strokesJob(list, Object.assign({ wobble: u(1.2) * aws }, o), clamp(0.25 + dist / (u(1700) * aws), 0.3, 1.0), colorOf(o.color, COL.ink), wd, "arrow");
     it.p0 = p0; it.p1 = p1;
     return it;
   }
@@ -1388,8 +1436,9 @@
   function label(text, target, o) {
     o = obj(o);
     var r = rectOf(target, o.at);
+    var sa = safe(), lw = num(o.maxWidth, P ? sa.w * 0.42 : W * 0.24);
     var x = num(o.x, r.x + r.w + u(150)), y = num(o.y, r.y - u(40));
-    var tOpts = Object.assign({ size: u(38), maxWidth: W * 0.22, maxLines: 3 }, o, { x: x, y: y });
+    var tOpts = Object.assign({ size: u(46), maxWidth: lw, maxLines: 3, safe: o.layer !== "hud" && o.safe !== false }, o, { x: x, y: y });
     delete tOpts.dur;
     var ti = write(text, tOpts);
     var ar = arrow(ti, target, { at: o.arrowAt != null ? o.arrowAt : ti.t1 + 0.05, dur: o.arrowDur, color: o.arrowColor || o.color, bend: o.bend != null ? o.bend : 0.25, pad: o.pad != null ? o.pad : u(12), padFrom: u(10), layer: o.layer });
@@ -1401,16 +1450,17 @@
   function youAreHere(x, y, o) {
     o = obj(o);
     var s = ensure();
-    var at = num(o.at, s.any ? s.cursor + GAP : s.cursor), r = num(o.r, u(11));
+    var ws = Math.max(0.01, num(o.ws, 1));   // line weight and sizes for a world seen zoomed out (1 / zoom)
+    var at = num(o.at, s.any ? s.cursor + GAP : s.cursor), r = num(o.r, u(11) * ws);
     var pc = newPiece(layerOf(o.layer, "front"), "sf-here");
     var dot = mkSolid(circ(x, y, r), COL.accent, pc.g);
     var dt = schedule([dot], { at: at, dur: 0.05 }, 0.05);
     mkItem("here-dot", "dot", { x: x - r, y: y - r, w: 2 * r, h: 2 * r }, dt, pc);
-    var dx = num(o.dx, -0.75), dy = num(o.dy, -0.75), dist = num(o.dist, u(170));
+    var dx = num(o.dx, -0.75), dy = num(o.dy, -0.75), dist = num(o.dist, u(170) * ws);
     var dl = Math.sqrt(dx * dx + dy * dy) || 1;
-    var tx = x + (dx / dl) * dist, ty = y + (dy / dl) * dist;
-    var ti = write(o.text != null ? str(o.text) : "YOU ARE HERE", { x: tx, y: ty, size: num(o.size, u(32)), maxWidth: num(o.maxWidth, u(260)), maxLines: 2, caps: o.caps !== false, color: o.color || "accent", at: at + 0.12, layer: o.layer || "front" });
-    var ar = arrow(ti, { x: x, y: y }, { at: ti.t1 + 0.05, color: o.color || "accent", pad: r + u(8), padFrom: u(8), bend: o.bend != null ? o.bend : -0.25, layer: o.layer || "front" });
+    var tx = num(o.textX, x + (dx / dl) * dist), ty = num(o.textY, y + (dy / dl) * dist);
+    var ti = write(o.text != null ? str(o.text) : "YOU ARE HERE", { x: tx, y: ty, size: num(o.size, u(44) * ws), maxWidth: num(o.maxWidth, u(300) * ws), maxLines: 2, caps: o.caps !== false, color: o.color || "accent", at: at + 0.12, layer: o.layer || "front", ws: ws });
+    var ar = arrow(ti, { x: x, y: y }, { at: ti.t1 + 0.05, color: o.color || "accent", pad: r + u(8) * ws, padFrom: u(8) * ws, bend: o.bend != null ? o.bend : -0.25, layer: o.layer || "front", ws: ws, width: penW() * ws, headSize: u(22) * ws });
     var box = unionBox([ti, { x: x - r, y: y - r, w: 2 * r, h: 2 * r }]);
     return { x: box.x, y: box.y, w: box.w, h: box.h, cx: box.x + box.w / 2, cy: box.y + box.h / 2, t0: at, t1: ar.t1, end: ar.t1, text: ti, arrow: ar, dot: { x: x, y: y } };
   }
@@ -1460,13 +1510,13 @@
   function graph(o) {
     o = obj(o);
     var s = ensure();
-    var gx = num(o.x, W * 0.12), gy = num(o.y, H * 0.12), gw = num(o.w, W * 0.76), gh = num(o.h, H * 0.76);
+    var sa = safe(), gx = num(o.x, sa.x0), gy = num(o.y, sa.y0 + sa.h * 0.15), gw = num(o.w, sa.w), gh = num(o.h, P ? sa.h * 0.55 : sa.h * 0.8);
     var type = o.type === "bar" ? "bar" : "line";
     var vals = arr(o.values).map(function (v) { return num(v, 0); }).slice(0, 12);
     if (vals.length < 2) vals = vals.length ? [vals[0] * 0.5, vals[0]] : [2, 5];
     var n = vals.length, labels = arr(o.labels).map(str);
     var caps = o.caps !== false;
-    var ls = num(o.size, clamp(Math.min(gw, gh) * 0.05, u(24), u(38)));
+    var ls = num(o.size, clamp(Math.min(gw, gh) * 0.06, u(36), u(50)));   // readable on a phone (44 px and up)
     var anns = arr(o.annotations).filter(function (a) { return a && str(a.text); }).slice(0, 3);
     var hasLab = labels.some(Boolean), xl = str(o.xLabel), yl = str(o.yLabel);
     var left = (yl ? ls * 1.9 : 0) + u(18), bottom = (hasLab ? ls * 1.75 : u(8)) + (xl ? ls * 1.7 : 0) + u(10);
@@ -1705,7 +1755,9 @@
   function makeFigure(name, o) {
     var s = ensure();
     o = obj(o);
-    var key = castKey(name) || "pip", cd = CAST[key];
+    var key = castKey(name), cd;
+    if (!key) { V.error('[stick-figure-folk] S.figure("' + name + '"): not in the cast (' + Object.keys(CAST).join(", ") + '); drawn as pip. Never invent characters'); key = "pip"; }
+    cd = CAST[key];
     var h = Math.max(20, num(o.h, P ? H * 0.26 : H * 0.4));
     var sc = h / 100, ws = num(o.ws, 1);
     var lw = clamp(h * 0.0165, u(3.0), u(6.4)) * ws, lwl = lw / sc;
@@ -1835,19 +1887,26 @@
     var p = (t - w.start) / Math.max(0.08, w.end - w.start);
     return clamp(Math.sin(PI * clamp(p, 0, 1)) * (0.55 + 0.45 * Math.abs(Math.sin((t - w.start) * 17 + idx))), 0, 1);
   }
+  var TALK_HANDS = { stand: 1, talk: 1, explain: 1, wave: 1, point: 1, "point-up": 1, "point-down": 1, present: 1, listen: 1, think: 1 };
   function skelAt(f, t) {
     var pv = f.poseTr.val(t), fv = f.faceTr.val(t), name = f.nameTr.val(t);
     pv = Object.assign({}, pv);
     var ph = f.seed * 0.37;
     // idle life: breathing and a slow sway
-    pv.breath = 0.55 * Math.sin(t * 2.1 + ph);
-    pv.a += 1.6 * Math.sin(t * 1.7 + ph); pv.b += 1.6 * Math.sin(t * 1.5 + ph + 1);
-    pv.lean += 0.8 * Math.sin(t * 0.9 + ph);
+    // (strong enough to read on a phone and in the qa motion check, slow enough not to look nervous)
+    pv.breath = 0.9 * Math.sin(t * 2.1 + ph);
+    pv.a += 3.4 * Math.sin(t * 1.7 + ph); pv.b += 3.4 * Math.sin(t * 1.5 + ph + 1);
+    pv.e += 3 * Math.sin(t * 1.3 + ph + 2); pv.f += 3 * Math.sin(t * 1.1 + ph + 3);
+    pv.lean += 1.3 * Math.sin(t * 0.9 + ph) + 1.5 * Math.sin(t * 2.4 + ph * 1.7) + 0.8 * Math.sin(t * 3.9 + ph * 2.3);   // a gentle weight shift
     if (name === "wave") pv.e += 26 * Math.sin(t * 2 * PI * 1.7);
     if (name === "panic") { pv.a += 16 * Math.sin(t * 2 * PI * 3.1); pv.b += 16 * Math.sin(t * 2 * PI * 3.1 + 2); pv.e += 10 * Math.sin(t * 19); pv.f += 10 * Math.sin(t * 17); }
     if (name === "celebrate") { pv.y += -5 * Math.abs(Math.sin(t * 2 * PI * 1.4)); pv.a += 8 * Math.sin(t * 2 * PI * 1.4); pv.b += 8 * Math.sin(t * 2 * PI * 1.4); }
     var o = talkOpen(f, t);
-    if (o > 0 && name !== "fallen") pv.nod += 3.5 * o - 1;
+    if (o > 0 && name !== "fallen") {
+      pv.nod += 5 * o - 1;
+      // beat gestures: a free hand moves a little on every spoken word (people talk with their hands)
+      if (TALK_HANDS[name]) { pv.b += 14 * o; pv.f += 22 * o; if (name === "talk" || name === "explain") pv.e += 12 * o; }
+    }
     // walk / run cycle from distance travelled
     f.walks.forEach(function (w) {
       if (t < w.t0 || t > w.t1 + 0.12) return;
@@ -1871,9 +1930,9 @@
       if (air >= 0) { var tuck = Math.sin(air * PI); pv.y -= j.hgt * 4 * air * (1 - air); pv.l = lerp(pv.l, 34, tuck); pv.k = lerp(pv.k, 60, tuck); pv.m = lerp(pv.m, -18, tuck); pv.n = lerp(pv.n, 55, tuck); pv.a = lerp(pv.a, 128, tuck); pv.b = lerp(pv.b, 128, tuck); pv.e = lerp(pv.e, 20, tuck); pv.f = lerp(pv.f, 20, tuck); }
     });
     var J = skeleton(pv, fv);
-    // line boil: small joint jitter that changes six times a second
+    // line boil: small joint jitter that changes BOIL_FPS times a second
     if (st.boil) {
-      var bf = Math.floor(t * BOIL_FPS + 1e-6), ks = ["eA", "hA", "eB", "hB", "kA", "kB", "neck", "head"], amp = [0.5, 0.6, 0.5, 0.6, 0.45, 0.45, 0.3, 0.25];
+      var bf = Math.floor(t * BOIL_FPS + 1e-6), ks = ["eA", "hA", "eB", "hB", "kA", "kB", "neck", "head"], amp = [0.6, 0.7, 0.6, 0.7, 0.55, 0.55, 0.35, 0.3];
       for (var i = 0; i < ks.length; i++) {
         var jx = (hash(bf * 13.7 + i * 3.1 + f.seed) - 0.5) * 2 * amp[i], jy = (hash(bf * 7.3 + i * 5.9 + f.seed * 1.3) - 0.5) * 2 * amp[i];
         J[ks[i]] = [J[ks[i]][0] + jx, J[ks[i]][1] + jy];
@@ -2985,9 +3044,76 @@
     if (words) write(words, { x: P ? sa.cx : sa.x0 + sa.w * 0.62, y: P ? sa.y0 + sa.h * 0.28 + dS * 0.62 + u(40) : di.y + di.h + u(70), size: u(52), maxWidth: P ? sa.w * 0.9 : sa.w * 0.55, maxLines: 2, at: di.t1 + 0.1, dur: Math.min(1.5, Math.max(0.3, D * 0.3)) });
   }
 
+  // ------------------------- authoring helpers for custom shots -------------------------
+  // S.at(phrase, lead, after): the time `phrase` is spoken, minus `lead` seconds (never below 0). V.at quietly falls
+  // back to 0 or a guess when a word is missing; S.at does too when the scene simply has no voice yet, but a phrase
+  // that is not in this scene's narration at all is a typo or a stale cue, so it is reported in __scene.errors.
+  var missed = {};
+  function inNarration(phrase) {
+    var toks = String(phrase).split(/\s+/).map(normWord).filter(Boolean), nar = String(V.narration || "").split(/\s+/).map(normWord).filter(Boolean);
+    if (!toks.length || !nar.length) return true;
+    for (var i = 0; i + toks.length <= nar.length; i++) {
+      var ok = true;
+      for (var j = 0; j < toks.length && ok; j++) { var a = nar[i + j], b = toks[j]; ok = a === b || (a.length >= 3 && b.length >= 3 && (a.indexOf(b) === 0 || b.indexOf(a) === 0)); }
+      if (ok) return true;
+    }
+    return false;
+  }
+  function atWord(phrase, lead, after) {
+    phrase = str(phrase);
+    lead = num(lead, 0); after = num(after, 0);
+    if (!phrase) return clamp(after, 0, D);
+    var t = V.find(phrase, after);
+    if (t == null && !inNarration(phrase) && !missed[phrase]) {
+      missed[phrase] = 1;
+      V.error('[stick-figure-folk] S.at("' + phrase + '"): not in this scene\'s narration, so nothing can land on it; cue a word the voice says');
+    }
+    if (t == null) t = kwFind(phrase, after);
+    if (t == null) t = after + (D - after) * 0.3;
+    return clamp(t - lead, 0, Math.max(0, D - 0.05));
+  }
+  // S.wiggle(item, {at, until, amp, rot, period, pulse}): idle life for a finished drawing: a small bob and sway
+  // (amp px, rot degrees, pulse = breathing scale share) from `at` (default: when it is drawn) until `until`.
+  // It adds to item.piece.to moves; keep it small (it is a webcomic, not a cartoon), and use it on the one thing
+  // the viewer should keep looking at.
+  function wiggle(item, o) {
+    o = obj(o);
+    if (!item || !item.piece) return item;
+    var pc = item.piece, sz = Math.max(1, Math.min(item.w || 0, item.h || 0));
+    track(pc);
+    pc.wig.push({ at: num(o.at, item.t1 != null ? item.t1 : 0), until: num(o.until, 1e9), ax: num(o.amp, clamp(sz * 0.025, u(3), u(14))), ay: num(o.amp, clamp(sz * 0.025, u(3), u(14))) * 0.6,
+      rot: num(o.rot, 2.2), period: Math.max(0.3, num(o.period, 1.8)), pulse: num(o.pulse, 0.015), ph: ensure().rnd() * 6.28 });
+    return item;
+  }
+  // S.zones(): ready-made layout boxes inside the safe area for the frame's shape. Portrait: a title band at the top,
+  // a stage in the middle, a caption band low down, the floor line for feet and a figure height that leaves room.
+  function zones() {
+    var sa = safe(), z = { safe: sa };
+    function bx(x, y, w, h) { return { x: x, y: y, w: w, h: h, cx: x + w / 2, cy: y + h / 2, r: x + w, b: y + h }; }
+    if (P) {
+      z.title = bx(sa.x0, sa.y0, sa.w, sa.h * 0.17);
+      z.stage = bx(sa.x0, sa.y0 + sa.h * 0.17, sa.w, sa.h * 0.55);
+      z.caption = bx(sa.x0, sa.y0 + sa.h * 0.72, sa.w, sa.h * 0.28);
+      z.floor = sa.y1 - u(6);
+      z.figH = sa.h * 0.44;
+      z.left = bx(sa.x0, sa.y0 + sa.h * 0.17, sa.w * 0.42, sa.h * 0.83);
+      z.right = bx(sa.x0 + sa.w * 0.42, sa.y0 + sa.h * 0.17, sa.w * 0.58, sa.h * 0.83);
+    } else {
+      z.title = bx(sa.x0, sa.y0, sa.w, sa.h * 0.2);
+      z.stage = bx(sa.x0 + sa.w * 0.3, sa.y0 + sa.h * 0.2, sa.w * 0.7, sa.h * 0.8);
+      z.caption = bx(sa.x0 + sa.w * 0.3, sa.y0 + sa.h * 0.78, sa.w * 0.7, sa.h * 0.22);
+      z.floor = sa.y1 - u(6);
+      z.figH = sa.h * 0.62;
+      z.left = bx(sa.x0, sa.y0 + sa.h * 0.2, sa.w * 0.3, sa.h * 0.8);
+      z.right = z.stage;
+    }
+    return z;
+  }
+
   S.paper = paper;
   S.cameraTo = cameraTo;
   S.frameRect = frameRect;
+  S.zoomTo = zoomTo;
   S.camera = function (t) { return st ? camAt(t == null ? V.time() : t) : { cx: W / 2, cy: H / 2, z: 1 }; };
   S.figure = makeFigure;
   S.cast = Object.keys(CAST);
@@ -3014,6 +3140,10 @@
   S.box = box;
   S.graph = graph;
   S.syncAt = syncAt;
+  S.at = atWord;
+  S.zones = zones;
+  S.wiggle = wiggle;
+  S.squeeze = function () { fitToScene(); if (st) st.warned = false; };
   S.syncTimes = syncTimes;
   S.lineWindows = lineWindows;
   S.plan = plan;
