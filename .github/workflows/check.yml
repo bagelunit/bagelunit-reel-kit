@@ -13,6 +13,8 @@ jobs:
       matrix:
         os: [macos-latest, ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    env:
+      PYTHONIOENCODING: utf-8   # the tools print symbols such as the stress mark; a Windows console would crash on them
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
