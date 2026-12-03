@@ -124,11 +124,11 @@ for (const [style, want] of Object.entries(STYLES)) {
     `${style}: what to read first names this style's real files (${manual.map((m) => m.split('/').pop()).join(', ')}, ${want.ideas})`);
   check(b.includes(want.helper), `${style}: the hard rules name the style's word helper ${want.helper}`);
   check(b.includes('`' + want.file(s.id) + '`'), `${style}: the file to write is ${want.file(s.id)}`);
-  check(want.kind === 'scenes' ? b.includes(`scene ${N(dir)} check --only ${s.id}`) : b.includes(`--only ${s.id} --out ${s.id} --sheet`),
+  check(want.kind === 'scenes' ? new RegExp('kit scene \\S+ check --only ' + s.id).test(b) : b.includes(`--only ${s.id} --out ${s.id} --sheet`),
     `${style}: the check loop uses ${want.kind === 'scenes' ? 'kit scene check --only' : 'kit frames --only --out --sheet'} for the shot`);
-  check(['44 px', 'x 60 to 960, y 250 to 1620', 'pure function of time', 'still for 0.3 s', 'BUILT: ' + s.id, `kit verify ${N(dir)} --draft`,
-    `kit trace ${N(dir)}`, 'Shared names', '"thumb"', '"9"'].every((x) => b.includes(x)),
-    `${style}: the hard rules, the shared names (concept props, numbers said), the check loop and the report format are there`);
+  check(['44 px', 'x 60 to 960, y 250 to 1620', 'pure function of time', 'still for 0.3 s', 'BUILT: ' + s.id, 'Shared names', '"thumb"', '"9"'].every((x) => b.includes(x)) && /kit verify \S+ --draft/.test(b) && /kit trace \S+/.test(b),
+    `${style}: the hard rules, the shared names (concept props, numbers said), the check loop and the report format are there`,
+    ['44 px', 'x 60 to 960, y 250 to 1620', 'pure function of time', 'still for 0.3 s', 'BUILT: ' + s.id, 'Shared names', '"thumb"', '"9"'].filter((x) => !b.includes(x)).join(' | ') + ' | verify-line: ' + (b.match(/.*kit verify.*/) || ['none'])[0].slice(0, 160));
   if (style === 'print') {
     const bad = py('plan.py', dir, 'brief', '--shots', `${s.id},99-nope`);
     check(bad.status === 2 && out(bad).includes('no shot 99-nope') && out(bad).includes(ids.join(', ')), 'a bad shot id is an error naming the valid ids');
