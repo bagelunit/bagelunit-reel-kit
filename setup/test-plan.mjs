@@ -132,7 +132,7 @@ const PF = path.join(P, 'visual-plan.json');
     && x.tool === 'code' && x.beats.every((b) => b.action === '')) && !p.concept.world && !p.concept.props.length && !p.concept.wow.length && !p.concept.test;
   check(empty, 'init leaves concept, hero, zone, camera, alive, on_stage, new_props, sound and every action empty, tool "code"');
   check(s.every((x) => x.idea && x.name), 'name and idea start as drafts from the shot\'s words');
-  check(fs.readFileSync(PF, 'utf8').startsWith('{\n  "version": 1,'), 'written with a 2-space indent');
+  check(fs.readFileSync(PF, 'utf8').replace(/\r\n/g, '\n').startsWith('{\n  "version": 1,'), 'written with a 2-space indent');
   const before = fs.readFileSync(PF, 'utf8');
   const again = plan(P, 'init');
   check(again.status !== 0 && /already exists/.test(out(again)) && /--force/.test(out(again)) && fs.readFileSync(PF, 'utf8') === before,
