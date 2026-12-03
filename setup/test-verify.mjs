@@ -30,7 +30,7 @@ const fail = (m) => { failures++; console.error('FAIL: ' + m); };
 const check = (cond, m, extra = '') => (cond ? ok(m) : fail(m + (extra ? '\n' + extra : '')));
 const out = (r) => (r.stdout || '') + (r.stderr || '');
 const N = (x) => x.replace(/\r\n/g, '\n').replace(/\\/g, '/'); // one newline and one slash, so a Windows path and a CRLF file compare equal
-const run = (cmd, args, o = {}) => spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 1 << 26, cwd: tmp, ...o });
+const run = (cmd, args, o = {}) => spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 1 << 26, cwd: tmp, env: { ...process.env, PYTHONIOENCODING: 'utf-8' }, ...o });
 const py = (tool, ...a) => run(PY, [path.join(STUDIO, 'tools', tool), ...a]);
 const kit = (...a) => run('node', [path.join(STUDIO, 'tools', 'kit.mjs'), ...a]);
 const readJSON = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));

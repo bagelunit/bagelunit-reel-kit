@@ -49,7 +49,7 @@ function ffmpeg(args) {
   if (spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...args], { stdio: 'inherit' }).status !== 0) die(`ffmpeg failed: ${args.join(' ').slice(0, 300)}`);
 }
 function runPython(tool, args, required = false) {
-  const status = spawnSync(PY, [path.join(SKILL, 'tools', tool), ...args], { stdio: 'inherit' }).status;
+  const status = spawnSync(PY, [path.join(SKILL, 'tools', tool), ...args], { stdio: 'inherit', env: { ...process.env, PYTHONIOENCODING: 'utf-8' } }).status;
   if (required && status !== 0) die(`${tool} failed`);
   process.exitCode = status ?? 1;
 }
