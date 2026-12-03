@@ -2,7 +2,38 @@
 
 Newest first. The reel engine has its own, older log in `studio/CHANGELOG.md`. To update a brand workspace to the latest kit, see "Updating" in `template/README.md`.
 
-## 1.5.0 (unreleased)
+
+## 1.0.0 (2026-12-03)
+
+**Kit reset: one clean 1.0.0.** Every development build since the first release (1.1.0 to 1.5.0, below) is folded into this one version; the old numbers are gone. Small builds keep this number and carry a build stamp. The score bar is 80.
+
+**The first public release.** The kit makes short vertical videos (reels, Shorts, TikToks) for any brand, in any niche: baking, fitness, money, travel, pets, a local shop, software, a craft. Nothing in it is tied to one topic. Earlier development versions were folded into this one release.
+
+**What you get**
+
+- **A reel from an idea.** Script, voice, animated scenes, a self-check and an mp4, in three styles: Print, 3D and Talking head (your own camera take, cut clean). A sticker host (a cartoon of you or your mascot) can act on screen.
+- **19 scene styles on top of the three.** Besides Print, 3D and Talking head, a reel can be made in any of 19 more looks, each a set of ready scene templates: Anime, Dusty Archive, Toon World, Mini Chronicle, Skyline Rush, Comic, Doodle World, Clean Shapes, Origin Story, Inked Body, Tiny Cube World, Map, Brush Strokes, Icon Signal, Pixel World, Stick Figure Folk, Paper Theatre, Bedtime Story and Marker Board. `kit scene list` shows them, `kit start reels/<slug> --style <id>` starts a reel in one. Scenes open on real content instead of a blank flash. A 10-second sample of every look is in `docs/samples/`.
+- **A brand folder per brand.** `/brand-setup` makes it and asks the brand questions: name, handle, colours, logo, fonts, presenter, voice, call to action, how often to post, and the niche (topic, audience, search phrases, steady hashtags).
+- **Captions and hashtags tailored to the niche.** The caption, up to 5 hashtags from what has worked for the brand, and a keyword line, checked before approval.
+- **Three approvals you control.** Script, visual plan and final video, each a clickable question. A fact check runs before the script and before the final, and a reel must score 80 or more in review before it can be approved.
+- **A logo library.** Add other companies' marks with their rights recorded, and a reel can only show the ones you approved.
+- **A content calendar and dashboard.** Every reel from idea to posted, what needs you, open posting slots, followers and trends, competitors and post ideas from what is working for them.
+- **Posting through your own publisher.** Instagram, a Facebook Page, Threads, YouTube Shorts and TikTok, dry run first, only after your yes for each reel and its time.
+- **Comment replies and DMs.** Answer comments and send DMs one at a time after your yes, or set up a keyword auto-reply that you test first, with a follow check. Automatic replies need Meta's approval of your app, which takes days to weeks and cannot be sped up; until then you send each DM by hand, and the guides say exactly what Meta asks for.
+- **Instagram skills.** Thirteen ready-made skills for reels, captions, carousels, stories, comments, replies, DMs, profile scoring, weekly plans, audits, repurposing and a humanizer (`/ig-reel`, `/ig-caption` and so on).
+- **Reaction scoring.** `engagement.py` scores each posted reel by how people reacted (likes, comments, saves, shares, follows per person reached) against the brand's own usual, with weights you can change.
+- **Comment-to-DM, as Meta really works.** Optional button cards for the follow gate (Follow me, I'm following, Open the link), with a fallback to a chip and then plain text. The guides now say what Meta's review actually asks for: the Tech Provider step, one submission for every permission, test calls, the sections, the screen-recording upload problem, and the setting that lets Instagram share messages.
+- **Research and learning.** Audit an account, mine comments for questions, mine hooks, study a reel, and a loop that reads what posted reels did and changes one thing in the next.
+- **Web setup done for you.** Claude does each setup step on a website in your browser; you log in, paste secrets into the file it opens and click the last Delete.
+- **One-step updates.** `/kit-update` shows what changed, updates the workspace and then the engine.
+
+**Safe by default.** Nothing posts, sends or scrapes without your permission, only facts you have cleared appear in a video, and keys, renders, audio and photos of people stay out of the repo.
+
+**To start:** run `bash setup/install.sh` (Windows: `node setup/install.mjs`), then type `/brand-setup`.
+
+### Folded in from the development builds
+
+#### Development build 1.5.0
 
 - A reel is always voiced by a paid voice tool: the free built-in voice is no longer a fallback, and a reel with no paid voice stops and says how to connect one.
 - Reels meet the kit's own checks by default: the voice is sped up 1.05x (was 1.15x, which made fast captions), the handle sits clear of the platform buttons, the ducking check needs 2 s of real gaps and judges the bed by its median, and a small bare counter drawn in a picture (SPILLED 6, 9:41) is a DECOR-NUMBER warning, not a fact to clear
@@ -34,7 +65,7 @@ Newest first. The reel engine has its own, older log in `studio/CHANGELOG.md`. T
 - **One list of styles.** The three modes (Print, 3D, Talking head) and the 20 scene styles are now one set of 23 styles in `studio/styles/`, with one registry (`STYLES.json`), one command to list them (`kit styles`) and one rules page (`STYLE-RULES.md`). A style is built either from hand-written shot code or from templates, but the flow, gates and checks are the same. The styles are edited in this kit; the separate styles repo is no longer the source.
 - **ManyChat for the DMs.** `docs/auto-reply.md` route B is now ManyChat, step by step, with the rules that still apply (a tested keyword, no link in the public reply, the kit's own publisher kept off the same keyword). `brand.json` `cta.dm_tool` names the tool.
 
-## 1.4.0 (2026-11-23)
+#### Development build 1.4.0
 
 **Gate A scores what makes a reel get watched.** A fact-dense script was failing because it looked "too written by a machine", while the hook and the payoff barely counted. The fact check stays a hard pass or fail. The human score is now a floor (default 70). The 90 bar is a retention score.
 
@@ -50,7 +81,7 @@ Newest first. The reel engine has its own, older log in `studio/CHANGELOG.md`. T
 - **Several comment keywords.** `brand.json` `cta.keywords` lists each tested word and what it sends. `cta.first_comment` is the template for `out/first-comment.txt`. One reel still uses one word, and the word still has to have been tested from a second account.
 - **Frame 0 follows the brand.** `brand.json` `hook.frame0` is `moving` (the kit default: the eight-point checklist) or `static-headline` (a 3-to-5-word headline, readable at frame 0, held about 2 seconds). `/reel-review` and `scripts/qa/gate_qa.py` both read it. If your rule is the still headline, set `static-headline`. A brand that leaves the setting on `moving` is checked against the playbook.
 
-## 1.3.0 (2026-11-17)
+#### Development build 1.3.0
 
 **The kit works with no outside tool, and offers better ones.** A whole reel can now be made on pure code with a free built-in voice. Every outside tool (ElevenLabs, Uppbeat, Blender, Higgsfield, Canva, Adobe Firefly and others) is only a suggestion: the kit shows what each would add, with an example, and asks which you have.
 
@@ -63,7 +94,7 @@ Newest first. The reel engine has its own, older log in `studio/CHANGELOG.md`. T
 - **Tips at the right step.** One short line at start, cover, sound, export and the final render when a tool would help: at most one per command, each tool once a week, never blocking. Silence them with `kit suggest --dismiss`, `--no-tips`, `BAGELUNIT_NO_TIPS=1` or `tools.tips: false`. `/brand-setup` asks once near the end whether to show optional tools. `kit checkup` ends with what works without any tool.
 - **Questions are clickable.** Setup and posting questions that were asked as plain text (logo downloads, viral account lists, caption type, Meta confirmations, carousel approval) are now selectable question blocks.
 
-## 1.2.0 (2026-11-17)
+#### Development build 1.2.0
 
 **Your own renders, generated shots, terrain and better checks.** Your own Blender or code renders drop into a reel as clips and overlays, AI-generated shots are recorded and labelled honestly, and the 3D library can build real terrain maps. Every outside tool named here (Blender, Higgsfield, Canva, Firefly, Adobe and others) is only a suggestion: the kit works without any of them.
 
@@ -78,7 +109,7 @@ Newest first. The reel engine has its own, older log in `studio/CHANGELOG.md`. T
 - **Retention in the readout.** `/analytics-readout` gains a retention section: watch-through against length, the reels that beat the account median, what the best and worst hooks had in common, and one to three single-change tests. Real numbers only; under 10 reels it says the sample is small.
 - **Two new skills and a tools page.** `/generated-shots` (make and record an AI-generated shot with any provider) and `/thumbnail-design` (take a cover brief to Canva, Adobe or a Blender still, then `kit cover --image`), and `docs/suggested-tools.md`, one page of the outside tools we use and suggest and how each connects (none required).
 
-## 1.1.1 (2026-11-17)
+#### Development build 1.1.1
 
 **Updates keep your edits, and the publisher can post a first comment.**
 
@@ -88,7 +119,7 @@ Newest first. The reel engine has its own, older log in `studio/CHANGELOG.md`. T
 - **First comment on Instagram.** If a reel has `out/first-comment.txt`, `schedule.mjs` schedules it with the post (`--no-first-comment` leaves it out) and the publisher posts it as the first comment on the Instagram reel right after it is up. No links in it (house rule 12), up to 2,200 characters, never for stories. A failed comment is retried a few times and never fails the post. Meta's API cannot pin a comment, so pin it by hand. Needs the `instagram_manage_comments` permission.
 - **`posting.since` in `brand/brand.json`.** A date (for example `2026-11-15`); the dashboard and `brand/publisher.json` then leave out posts scheduled before it and cancelled ones, for a brand that moved to a new account. Empty (the default) shows everything.
 
-## 1.1.0 (2026-11-17)
+#### Development build 1.1.0
 
 **A reel that checks itself end to end.** The script now goes through a staged flow with a hard gate before any paid voice, the final video is checked for the text it really shows, and the kit tells you why a connection fails instead of just counting failures.
 
@@ -146,29 +177,3 @@ Newest first. The reel engine has its own, older log in `studio/CHANGELOG.md`. T
 - **Skills say when to run, what they need, what they make and what comes next.** About 25 skills were rewritten for clarity: `/ig-caption` is for non-reel posts only (reels use `/caption-and-hashtags`) with one hashtag limit of 5, `/ig-plan` writes the real `plan.md` table, `/ig-dm` explains the follow gate, `/reel-review` and `/humanizer` run automatically in the loop, `/reel-review` names the pixel QA, the 90 bar and the `[video <12 hex>]` fingerprint and keeps scores out of the log, `/script-plan` writes the goal, the angle and the reel's folder into the plan, `/brand-setup` asks for 3 to 5 starting cleared facts, the shoot plan has "Tools per scene" and "Names on screen" sections, and Composio is gone from the content factory. Eleven skills gained an Inputs, Outputs and Next step line. `scripts/README.md` lists every tool and what calls it, the shell tools use bash (Windows: Git Bash or WSL), and `review_sheet.sh` asks before it spends a Claude run.
 - **House rules and docs that say exactly what each gate needs.** The brand folder's `CLAUDE.md` states Gates A, B and C exactly (script review line, video fingerprint, `kit qa`, the reel QA, and the owner-only overrides), the long rules are split into short sentences, and first-run setup is a short pointer to `/brand-setup` that keeps the safety essentials. `docs/craft-playbook.md` holds the one safe-zone and text-size table, the playbook says a reel below 90 is redone and not sent to the approver, scores stay out of `log.md`, and the final file is always `out/<slug>.mp4` (the real-sound original is kept in `build/pre-real/`). The starter `brand.json` drops two keys nothing reads and gains `host.logo_text`, `dashboard.previews_online` and `dashboard.competitors`, and the example reel shows the new script shape and the Script review, Fact check, Review and Posting lines.
 - To get all of this in an existing brand folder: `/kit-update`. A folder updated before builds existed has no stamp yet, so it is told about the newest build once and is current after that update.
-
-## 1.0.0 (2026-11-12)
-
-**The first public release.** The kit makes short vertical videos (reels, Shorts, TikToks) for any brand, in any niche: baking, fitness, money, travel, pets, a local shop, software, a craft. Nothing in it is tied to one topic. Earlier development versions were folded into this one release.
-
-**What you get**
-
-- **A reel from an idea.** Script, voice, animated scenes, a self-check and an mp4, in three styles: Print, 3D and Talking head (your own camera take, cut clean). A sticker host (a cartoon of you or your mascot) can act on screen.
-- **19 scene styles on top of the three.** Besides Print, 3D and Talking head, a reel can be made in any of 19 more looks, each a set of ready scene templates: Anime, Dusty Archive, Toon World, Mini Chronicle, Skyline Rush, Comic, Doodle World, Clean Shapes, Origin Story, Inked Body, Tiny Cube World, Map, Brush Strokes, Icon Signal, Pixel World, Stick Figure Folk, Paper Theatre, Bedtime Story and Marker Board. `kit scene list` shows them, `kit start reels/<slug> --style <id>` starts a reel in one. Scenes open on real content instead of a blank flash. A 10-second sample of every look is in `docs/samples/`.
-- **A brand folder per brand.** `/brand-setup` makes it and asks the brand questions: name, handle, colours, logo, fonts, presenter, voice, call to action, how often to post, and the niche (topic, audience, search phrases, steady hashtags).
-- **Captions and hashtags tailored to the niche.** The caption, up to 5 hashtags from what has worked for the brand, and a keyword line, checked before approval.
-- **Three approvals you control.** Script, visual plan and final video, each a clickable question. A fact check runs before the script and before the final, and a reel must score 90 or more in review before it can be approved.
-- **A logo library.** Add other companies' marks with their rights recorded, and a reel can only show the ones you approved.
-- **A content calendar and dashboard.** Every reel from idea to posted, what needs you, open posting slots, followers and trends, competitors and post ideas from what is working for them.
-- **Posting through your own publisher.** Instagram, a Facebook Page, Threads, YouTube Shorts and TikTok, dry run first, only after your yes for each reel and its time.
-- **Comment replies and DMs.** Answer comments and send DMs one at a time after your yes, or set up a keyword auto-reply that you test first, with a follow check. Automatic replies need Meta's approval of your app, which takes days to weeks and cannot be sped up; until then you send each DM by hand, and the guides say exactly what Meta asks for.
-- **Instagram skills.** Thirteen ready-made skills for reels, captions, carousels, stories, comments, replies, DMs, profile scoring, weekly plans, audits, repurposing and a humanizer (`/ig-reel`, `/ig-caption` and so on).
-- **Reaction scoring.** `engagement.py` scores each posted reel by how people reacted (likes, comments, saves, shares, follows per person reached) against the brand's own usual, with weights you can change.
-- **Comment-to-DM, as Meta really works.** Optional button cards for the follow gate (Follow me, I'm following, Open the link), with a fallback to a chip and then plain text. The guides now say what Meta's review actually asks for: the Tech Provider step, one submission for every permission, test calls, the sections, the screen-recording upload problem, and the setting that lets Instagram share messages.
-- **Research and learning.** Audit an account, mine comments for questions, mine hooks, study a reel, and a loop that reads what posted reels did and changes one thing in the next.
-- **Web setup done for you.** Claude does each setup step on a website in your browser; you log in, paste secrets into the file it opens and click the last Delete.
-- **One-step updates.** `/kit-update` shows what changed, updates the workspace and then the engine.
-
-**Safe by default.** Nothing posts, sends or scrapes without your permission, only facts you have cleared appear in a video, and keys, renders, audio and photos of people stay out of the repo.
-
-**To start:** run `bash setup/install.sh` (Windows: `node setup/install.mjs`), then type `/brand-setup`.
