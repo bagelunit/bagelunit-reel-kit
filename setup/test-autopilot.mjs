@@ -203,7 +203,7 @@ function ledger(r, n, lastScore, { verdict } = {}) {
   const later = new Date(Date.now() + 60000);
   fs.utimesSync(path.join(r, 'visual-plan.json'), later, later);
   res = run('--no-write');
-  check(/^# Final: p1\n\n\*\*STALE: the video is older than visual-plan\.json/.test(out(res)), 'a video older than the plan: STALE comes first');
+  check(/^# Final: p1\n\n\*\*STALE: the video is older than visual-plan\.json/.test(out(res).replace(/\r\n/g, '\n')), 'a video older than the plan: STALE comes first');
 }
 
 // ---------------------------------------------------------------- 5. kit gaps
