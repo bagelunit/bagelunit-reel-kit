@@ -1,6 +1,12 @@
 // kit defaults that every reel meets by construction: decorative counters are not claims, the voice speed, the handle clear of the buttons, a gap check that needs real gaps
-import fs from 'node:fs'; import path from 'node:path'; import assert from 'node:assert'; import { spawnSync } from 'node:child_process';
-const here = path.dirname(new URL(import.meta.url).pathname), root = path.join(here, '..'), tools = path.join(root, 'studio', 'tools');
+import fs from 'node:fs'; import path from 'node:path'; import assert from 'node:assert'; import { spawnSync as rawSpawn } from 'node:child_process'; import { fileURLToPath } from 'node:url';
+// Windows: python is not python3, tools print UTF-8, and output has CRLF
+const spawnSync = (c, a, o = {}) => {
+  const r = rawSpawn(c === 'python3' && process.platform === 'win32' ? 'python' : c, a, { ...o, env: { ...process.env, PYTHONIOENCODING: 'utf-8', ...(o.env || {}) } });
+  for (const k of ['stdout', 'stderr']) if (typeof r[k] === 'string') r[k] = r[k].replace(/\r\n/g, '\n');
+  return r;
+};
+const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '..'), tools = path.join(root, 'studio', 'tools');
 const py = (code) => spawnSync('python3', ['-c', code], { encoding: 'utf8', cwd: tools });
 let r = py(`import facts
 assert facts.is_decor_number('SPILLED 6', '6', '6')
