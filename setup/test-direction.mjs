@@ -449,7 +449,11 @@ w.close()
 }
 
 /* ── 4. direction.py on the command line ─────────────────────────────────────────────────────────────────────────────── */
-const cli = (reel, ...args) => spawnSync(PY, [path.join(tools, 'direction.py'), reel, ...args], { encoding: 'utf8', env: baseEnv });
+const cli = (reel, ...args) => {
+  const r = spawnSync(PY, [path.join(tools, 'direction.py'), reel, ...args], { encoding: 'utf8', env: baseEnv });
+  r.stdout = (r.stdout || '').replace(/\r\n/g, '\n'); r.stderr = (r.stderr || '').replace(/\r\n/g, '\n');   // Windows prints CRLF
+  return r;
+};
 const good = path.join(tmp, 'cli-good');
 W(path.join(good, 'reel.json'), { style: 'print', name: 'x', pronounce: { Zorp: 'zorp' } });
 W(path.join(good, 'script.txt'), GOLD);
