@@ -336,7 +336,19 @@ async function cover() {
     return;
   }
   const page = text('page') ?? set.page ?? (fs.existsSync(path.join(reel.dir, 'cover.html')) ? 'cover.html' : null);
-  const at = 'at' in flags ? num('at', 0) : set.at ?? (page ? 0 : null);
+  let at = 'at' in flags ? num('at', 0) : set.at ?? (page ? 0 : null);
+  let autoAt = false;
+  if (page == null && at == null) {
+    // No cover scene and no moment chosen: use the hook's strongest still (late in the first shot, when its hero and its headline are both up).
+    // A designed cover.html is better; this keeps a one-line reel from having no cover at all.
+    try {
+      const plan = JSON.parse(fs.readFileSync(path.join(reel.dir, 'visual-plan.json'), 'utf8'));
+      const t1 = plan.shots && plan.shots[0] && Number(plan.shots[0].t1);
+      if (t1 > 0) at = Math.max(0.8, Math.round((t1 - 0.5) * 10) / 10);
+    } catch { /* no plan: a fixed moment */ }
+    if (at == null) at = 2;
+    autoAt = true;
+  }
   if (page == null && at == null) die('no cover scene yet. Make cover.html (this reel\'s page showing only the cover: a big title, the subject, the host if any, the handle; keep words inside the middle 1080x1440), or set reel.json "cover": {"at": <seconds>} to use a still moment of the reel. Then run kit cover again.');
   fs.mkdirSync(path.join(reel.dir, 'out'), { recursive: true });
   fs.mkdirSync(path.join(reel.dir, 'build'), { recursive: true });
@@ -352,6 +364,7 @@ async function cover() {
   const shade = 'color=black@0.55:t=fill';
   ffmpeg(['-i', file, '-vf', `drawbox=x=0:y=0:w=1080:h=240:${shade},drawbox=x=0:y=1680:w=1080:h=240:${shade},drawbox=x=0:y=240:w=1080:h=1440:color=white@0.95:t=5,drawbox=x=0:y=420:w=1080:h=1080:color=yellow@0.95:t=5,scale=540:960`, '-q:v', '3', crops]);
   console.log(`cover: ${rel(reel, file)} (1080x1920, ${Math.round(fs.statSync(file).size / 1024)} KB, from ${page ? page : `the frame at ${at}s`})`);
+  if (autoAt) console.log(`note: no cover.html, so the cover is the frame at ${at} s (the end of the hook). A designed cover is better: make cover.html, or set reel.json "cover": {"at": <seconds>}.`);
   console.log(`check: ${rel(reel, crops)}  white box = what the profile grid shows (middle 3:4), yellow box = a feed post (middle square). The title must sit inside the white box.`);
   const badge = seriesBadge(reel.cfg.series);
   if (badge) console.log(`series: the cover and frame 0 should show "${badge}" in the top safe area (a Print reel draws it under the chapter mark).`);
@@ -512,7 +525,7 @@ const COMMANDS = {
   animatic: [async () => { try { await animaticRun(reelAt(target), flags); } catch (e) { die(e.message); } }, '<dir> [--scale 0.5] [--out build/animatic.mp4] [--no-audio] [--fps 30]', 'the visual plan as a wireframe video with the voice, for Gate B: build/animatic.mp4, build/animatic-sheet.jpg and build/animatic.json; only for a plan that passed kit plan check'],
   direct: [() => runPython('direction.py', [reelAt(target).dir, ...rest]), '<dir> [--check] [--json]', 'voice direction: lists every marker in the script (*stress*, {pause 0.3}, {slow}..{/slow}, {say "BAY-gul"}Bagel{/say}), flags problems and prints the text each voice provider gets'],
   hook: [() => runPython('hook.py', target && !target.startsWith('--') ? [folders.resolveReelArg(target), ...rest] : argv.slice(1)), '<hooks.txt | reel folder> [--topic "words"] [--pace 3] [--facts file] [--out file] [--json]  |  --hook "line" ...', 'take a batch of hooks apart and rank them: the ladder (steps, problem, outcome, time frame), the 5 s window, tension, the viewer, weak openers, claims not in the facts; says the next rung to add'],
-  script: [() => runPython('scriptlint.py', [reelAt(target).dir, ...rest]), '<dir> [--seconds 45]', 'does the script make sense heard once? count vs items, loops, long sentences, jargon, spoken menu paths, seconds; writes build/script-lint.md'],
+  script: [() => runPython('scriptlint.py', [reelAt(target).dir, ...rest]), '<dir> [--seconds 45] [--sync-plan]', 'does the script make sense heard once? count vs items, loops, long sentences, jargon, spoken menu paths, seconds; writes build/script-lint.md'],
   score: [() => runPython('score.py', [scoreArg(), ...rest]), '<script.md or reel folder> [--seconds 45] [--facts file] [--plan file] [--brief file] [--coldread file] [--judgment file] [--no-write] [--json]', 'Gate A on a draft, no Claude Code: lint, human floor (default 70), fact structure, retention score out of 100 (bar 90: hook 25, open loop and payoff 20, pace 15, payoff 15, one viewer 10, clear aloud 10, call to action 5). Exit 1 on fail'],
   effort: [() => runPython('effort.py', [reelAt(target).dir]), '<dir>', 'built for THIS script, or from ready-made pieces?'],
   lint: [() => runPython('lint.py', [reelAt(target).dir, ...rest]), '<dir> [video.mp4]', 'shot grammar: lengths, adjacent layouts, cuts on words, rhythm, first-frame motion'],

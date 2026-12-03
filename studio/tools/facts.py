@@ -298,6 +298,24 @@ def is_decor_number(chunk, raw, tok):
         return False
     return True
 
+CLAIM_PHRASE = re.compile(r"\b(?:studies|study|survey|surveys|according to|statistics|statistic|research (?:shows|says|finds|found)|data (?:shows|show)|scientists?|proven|proves|guaranteed)\b", re.I)
+
+
+def script_claims(project):
+    """What the spoken script states that needs a cleared fact: real names (a tool, brand, person, place) and claim phrases. [] = pure advice."""
+    path = Path(project) / 'script.txt'
+    if not path.is_file():
+        return []
+    text = strip_notes(path.read_text(encoding='utf-8'))
+    out = []
+    try:
+        from named import names_in
+        out += [f'the name {n}' for n in names_in(text)]
+    except ImportError:                                            # pragma: no cover
+        pass
+    out += [f'"{m.group(0)}"' for m in CLAIM_PHRASE.finditer(text)]
+    return out
+
 def check(project, scope, facts_path):
     findings = []   # (level, code, where, message)
     if not facts_path.exists():
@@ -306,7 +324,13 @@ def check(project, scope, facts_path):
     today = date.today()
 
     if not rows:
-        findings.append(('ERROR', 'NO-FACTS', 'facts.md', 'the table is empty: no claim has been cleared, so the reel can make none'))
+        # An empty table only blocks a script that states something claim-like (a real name, a study, a statistic). A plain advice script
+        # makes no claim, so there is nothing to clear (owner, 2026-12-03: "no facts shouldn't need facts"). Numbers are still checked below.
+        claims = script_claims(project)
+        if claims:
+            findings.append(('ERROR', 'NO-FACTS', 'facts.md', 'the table is empty: no claim has been cleared, but the script states: ' + '; '.join(claims[:4])))
+        else:
+            findings.append(('WARN', 'NO-CLAIMS', 'script.txt', 'the facts table is empty and the script states no real names, studies or statistics: it is advice, so nothing needs clearing'))
     for i, r in enumerate(rows, 1):
         if not r['claim']:
             continue
@@ -383,6 +407,13 @@ def check(project, scope, facts_path):
             hit = ABSOLUTES.search(sent)
             if hit:
                 findings.append(('WARN', 'ABSOLUTE', label, f'"{hit.group(0)}" in: {sent[:90]}. Needs a source that says exactly this'))
+            if label in ('script.txt', 'words.json', 'caption.txt'):
+                try:
+                    import redflags
+                    for flag, advice in redflags.scan(sent):
+                        findings.append(('WARN', 'RED-FLAG', label, f'{flag} in: {sent[:80]}. {advice}'))
+                except ImportError:                        # pragma: no cover
+                    pass
             if label in ('script.txt', 'words.json'):      # words.json: what a talking reel actually says
                 idx, sc = nearest(sent, rows)
                 claims.append({'sentence': sent, 'row': (idx + 1) if idx is not None else None, 'overlap': round(sc, 2), 'label': label})

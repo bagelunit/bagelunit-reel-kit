@@ -41,7 +41,7 @@ import base64, io, json, re, shutil, subprocess, sys, time, urllib.error, urllib
 from pathlib import Path
 
 from kitcore import (resolve_reel, Flags, CJK_CHAR, api_key, fail, ffmpeg, gate_a_problem, key_ready, media_length, saved_settings, reel_settings,
-                     tidy_word, voice_settings, whisper_words, write_words, brand_root)
+                     tidy_word, voice_settings, whisper_words, write_words, brand_root, brand_voice)
 from markers import Markers, MaybeBilled, digest, file_sha
 import localvoice
 import direction
@@ -440,7 +440,7 @@ def direct_cut(plan, provider, opts, engine, words):
 
 def explicit_speed(project):
     """Was a tempo chosen on purpose (saved config, brand.json or reel.json)? The built-in voice is not sped up unless it was."""
-    return any('speed' in (d or {}) for d in (saved_settings().get('voice'), reel_settings(project).get('voice')))
+    return any('speed' in (d or {}) for d in (saved_settings().get('voice'), brand_voice(project), reel_settings(project).get('voice')))
 
 
 def write_source(project, provider, info):

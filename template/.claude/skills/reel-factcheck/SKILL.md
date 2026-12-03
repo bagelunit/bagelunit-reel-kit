@@ -71,6 +71,9 @@ For every sentence of the reel that states something about the world (skip hooks
 Public pages can themselves be wrong or out of date. If a source looks stale, contradicts another official
 page, or is only a marketing line, say so and mark the claim OVERSTATED or NOT FOUND rather than SUPPORTED.
 
+## Step 2b: the skeptic pass (a different reader, a different question)
+After the source check, one more fresh reader (not the one who checked the sources) reads the spoken words and the on-screen text as the most annoying commenter would, and lists every line they could answer with "well, actually": a number with no date, a ranking, a present-tense claim about a person or a price, a quote with no source, a "first" or "only", a missing condition, a result with no context. For each line, say why and give a rewrite that stays true and stays short. Lines that depend on today's date (prices, rankings, who holds a job) get the safer wording or a date. The mechanical half also prints `RED-FLAG` warnings for these patterns (`tools/redflags.py`): answer each one in a line, as with every other WARN. A skeptic finding is fixed in the words, or the reel records why the line is fine.
+
 ## Step 3: the verdict
 - **PASS** only when every claim is SUPPORTED (N/A claims do not count against it) and nothing is implied that no source supports.
 - **FAIL** otherwise. List each problem with the sentence, what the source says, and the smallest change in

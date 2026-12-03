@@ -302,7 +302,7 @@ def loop_converged(project, kind='script'):
         else:
             gains = [r.get('retention', r.get('score', 0)) for r in rounds]
         stale = len(gains) > fixloop.STALE_ROUNDS and max(gains[-fixloop.STALE_ROUNDS:]) <= max(gains[:-fixloop.STALE_ROUNDS]) + 0.5
-        done = len(rounds) >= fixloop.MAX_ROUNDS or stale
+        done = len(rounds) >= fixloop.round_cap(project, fixloop.MAX_ROUNDS) or stale   # autopilot.max_rounds is the cap when autopilot is on
     if not done:
         return None, f'the fix loop has not converged yet (round {len(rounds)}, {score:g} against {bar:g}): keep running  kit fix <reel> status'
     if kind == 'script':

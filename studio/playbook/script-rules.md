@@ -18,6 +18,10 @@ Read this before drafting. Every rule below comes from one of two places: public
 5. The cover and the first line are about the same thing. **UNPROVEN, cheap**.
 6. Label the hook type in `script-plan.json` (value promise, statement of intent, question) so `kit learn` can compare them. **E (the platform says to test types)**.
 
+## Numbers and facts (found on the first one-line run, 2026-12-03)
+- The fact check clears every spoken number against `brand/facts.md`. Words like "three", "two" or "ten" count, "first", "second" and "third" do not. In a brand with few cleared rows, announce the list without a count ("avoid these mistakes"), label the items "First mistake", "Second mistake", "Third mistake", and say "a short list" instead of "three bullets". The tease "the third one..." still works.
+- Never spend a hook on a statistic the brand has not cleared. A how-to reel states no facts at all and needs none.
+
 ## The shape of a list script (the kit's own readers found these every time)
 7. **One thesis that covers every item. KIT.** If the opening says "it is not the tool, it is the list of steps", every item must be an example of exactly that, or the line must be general ("none of them is the tool, all three are how you set it up"). A tease that fits one item out of three is scored as half answered, and that one finding costs about 12 points in open loop.
 8. **One running example. KIT.** Pick the example in the opening (a signup that sends an email) and make every item a variation on it. A new thing in item three (texts and reports nobody has heard of) is the line a cold reader says they had to hear twice.

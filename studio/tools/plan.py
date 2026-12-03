@@ -967,7 +967,7 @@ def scaffold_print(reel, plan, files):
     lines = [
         '/* timeline: written by `kit plan <reel> scaffold` from visual-plan.json (the plan is the source of truth; change the plan,',
         '   then the code). It runs after build/words.json is loaded and before the scene files, so every scene sees the cuts.',
-        '   Each cut is a word, never a typed second: planCut() finds the word after the previous cut and starts the shot 0.1 s',
+        '   Each cut is a word, never a typed second: planCutAt(i) starts the shot on the plan\'s word i, 0.1 s',
         '   before it, never inside the word before it (the same rule plan.py uses). Helpers: styles/print/GUIDE.md 2.8. */',
         '',
         'SCENE_FILES = [' + ', '.join(js_str(s['id']) for s in shots) + '].map(id => `scenes/${id}.js`);',
@@ -976,6 +976,10 @@ def scaffold_print(reel, plan, files):
         'function planCut(word, after, nth, fallback) {',
         '  const i = wordIndex(word, after, nth);',
         '  if (i < 0) return fallback;',
+        '  return Math.min(wi(i), Math.max(wi(i) - 0.1, i > 0 ? wiE(i - 1) : 0));',
+        '}',
+        '// the shot that starts on word number `i` of build/words.json (the plan\'s own index), 0.1 s early: exact, never a repeated word by mistake',
+        'function planCutAt(i) {',
         '  return Math.min(wi(i), Math.max(wi(i) - 0.1, i > 0 ? wiE(i - 1) : 0));',
         '}',
     ]
@@ -988,7 +992,8 @@ def scaffold_print(reel, plan, files):
         name = f'CUT_{k + 1:02d}'
         cut_names.append(name)
         total = float(words[-1]['e']) or 1.0
-        lines.append(f'const {name} = planCut({js_str(w)}, {prev}, {nth}, frac({float(words[i0]["s"]) / total:.3f}));   '
+        # the plan's own word index, not "the nth word like it after the last cut": repeated words ("the", "so") made the counted version land on the wrong shot
+        lines.append(f'const {name} = planCutAt({i0});   '
                      f'// {s["id"]}: "{shot_text(words, i0, min(i0 + 5, s["words"][1]))}" (word {i0})')
         prev = name
     lines += ['', 'TIMELINE = () => [', f'  [{js_str(shots[0]["id"])}, 0],']

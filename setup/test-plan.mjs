@@ -336,7 +336,7 @@ if (!BROWSER) console.log('SKIPPED the browser parts (kit frames, kit scene chec
     'a scene stub registers SC[id], cues every beat with wordAt and lists the plan\'s actions in order');
   check(!/\b(fillRect|drawImage|fillText|stroke\(\))/.test(sc), 'a stub draws nothing (a valid empty shot)');
   const tl = fs.readFileSync(path.join(P, 'timeline.plan.js'), 'utf8');
-  check(/SCENE_FILES = \[/.test(tl) && /TIMELINE = \(\) => \[/.test(tl) && (tl.match(/const CUT_\d+ = planCut\(/g) || []).length === ids.length - 1, 'the timeline has SCENE_FILES, one cut constant per cut and TIMELINE');
+  check(/SCENE_FILES = \[/.test(tl) && /TIMELINE = \(\) => \[/.test(tl) && (tl.match(/const CUT_\d+ = planCutAt\(/g) || []).length === ids.length - 1, 'the timeline has SCENE_FILES, one cut constant per cut and TIMELINE');
   const marker = path.join(P, 'scenes', `${ids[1]}.js`);
   fs.writeFileSync(marker, '// mine\n');
   const again = plan(P, 'scaffold');

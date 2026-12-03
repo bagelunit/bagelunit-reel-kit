@@ -605,9 +605,9 @@ def main(argv):
         return 0
     mx = flags.get('max')
     try:
-        max_rounds = int(mx) if mx and mx is not True else MAX_ROUNDS
+        max_rounds = int(mx) if mx and mx is not True else round_cap(project, MAX_ROUNDS)
     except ValueError:
-        max_rounds = MAX_ROUNDS
+        max_rounds = round_cap(project, MAX_ROUNDS)
     rep = run_score(project)
     cur = summarise(rep)
     if cur['hash']:
@@ -626,7 +626,7 @@ def main(argv):
     out = {'verdict': 'PASS' if passed else 'NEXT', 'round': len(rounds), 'retention': cur['retention'], 'bar': cur['bar'],
            'best': best and {'hash': best['hash'], 'retention': best['retention'], 'round': best.get('n')}, 'next': '', 'step': ''}
     near_miss = bool(best) and best['hash'] == cur['hash'] and trusted(cur) and cur['retention'] >= cur['bar'] - NEAR and not stale
-    limit = max_rounds + (EXTRA_ROUNDS if near_miss else 0)
+    limit = max_rounds + (EXTRA_ROUNDS if near_miss and round_cap(project, None) is None else 0)   # an autopilot cap is the cap: no extra rounds
     if not passed and (len(rounds) >= limit or stale):
         out['verdict'] = 'CONVERGED'
         out['next'] = ('restore the best version with  kit fix <reel> restore-best  (it is already the current text)' if best and best['hash'] == cur['hash'] else 'run  kit fix <reel> restore-best') + \

@@ -49,4 +49,31 @@ const fake = path.join(tmp, 'rs'); fs.mkdirSync(path.join(fake, 'build'), { recu
 r = spawnSync('python3', [path.join(tools, 'realsound.py'), fake], { encoding: 'utf8', env: { ...process.env, HOME: path.join(tmp, 'nohome') } });
 assert.equal(r.status, 0, 'missing real-sound tools are a soft skip: ' + r.stderr); assert.match(r.stderr, /not installed/);
 assert.ok(fs.existsSync(path.join(root, 'template', '.claude', 'skills', 'make-reel', 'SKILL.md')), 'the one-line skill ships');
-console.log('test-defaults: 25 checks passed');
+// an empty facts table blocks a script that states something claim-like, not plain advice
+const fb = fs.mkdtempSync(path.join(os.tmpdir(), 'nofacts-')); fs.mkdirSync(path.join(fb, 'brand'), { recursive: true }); fs.mkdirSync(path.join(fb, 'reels', 'r'), { recursive: true });
+fs.writeFileSync(path.join(fb, 'brand', 'brand.json'), '{"name":"t"}'); fs.writeFileSync(path.join(fb, 'brand', 'facts.md'), '| Claim | Source | Cleared | Notes |\n|---|---|---|---|\n| | | | |\n');
+const factsOf = (txt) => { fs.writeFileSync(path.join(fb, 'reels', 'r', 'script.txt'), txt); return spawnSync('python3', [path.join(tools, 'facts.py'), path.join(fb, 'reels', 'r'), 'check', '--scope', 'script'], { encoding: 'utf8' }).stdout; };
+assert.match(factsOf('Write a short list first. Then give one person a timer.\n'), /NO-CLAIMS/, 'plain advice passes with an empty table');
+assert.doesNotMatch(factsOf('Write a short list first. Then give one person a timer.\n'), /ERROR\s+NO-FACTS/);
+assert.match(factsOf('Turn on an alert, like Sentry, that pings you.\n'), /ERROR\s+NO-FACTS/, 'a real name needs a cleared row');
+assert.match(factsOf('Studies show a short list helps.\n'), /ERROR\s+NO-FACTS/, 'a claim phrase needs a cleared row');
+assert.match(factsOf('Avoid these three mistakes.\n'), /ERROR\s+NUMBER-NOT-CLEARED/, 'a spoken number is still checked');
+// brand.json voice speed and voice are read (found ignored on the first one-line run)
+const vb = fs.mkdtempSync(path.join(os.tmpdir(), 'vspeed-')); fs.mkdirSync(path.join(vb, 'brand'), { recursive: true }); fs.mkdirSync(path.join(vb, 'reels', 'r'), { recursive: true });
+fs.writeFileSync(path.join(vb, 'brand', 'brand.json'), JSON.stringify({ name: 't', voice: { speed: 1.0, voice_id: 'abc123' } })); fs.writeFileSync(path.join(vb, 'reels', 'r', 'reel.json'), '{}');
+r = py(`import kitcore; o = kitcore.voice_settings(${JSON.stringify(path.join(vb, 'reels', 'r'))}); print(o['speed'], o['voice_id'])`); assert.equal(r.stdout.trim(), '1 abc123', r.stderr);
+// kit script --sync-plan: a cue that is no longer spoken is replaced, a payoff beat is added, the script is never touched
+const sp = path.join(tmp, 'sp'); fs.mkdirSync(sp, { recursive: true });
+fs.writeFileSync(path.join(sp, 'script.txt'), 'Avoid these mistakes today.\nThe third one hurts.\nFirst mistake: no agenda.\nSo write a short list first.\nSave this.\n');
+fs.writeFileSync(path.join(sp, 'script-plan.json'), JSON.stringify({ viewer: 'v', promise: 'p', announced_count: null, beats: [{ id: 1, role: 'context', says: 'Avoid these mistakes today.', words: 9, cue: 'table' }, { id: 2, role: 'item', says: 'First mistake: no agenda.', words: 5, cue: ['agenda', 'clock'] }] }));
+r = spawnSync('python3', [path.join(tools, 'scriptlint.py'), sp, '--sync-plan'], { encoding: 'utf8' });
+assert.match(r.stdout, /cue \['table'\] is not spoken any more; now "avoid"/); assert.match(r.stdout, /no payoff beat: added one/);
+const fixed = JSON.parse(fs.readFileSync(path.join(sp, 'script-plan.json'), 'utf8'));
+assert.equal(fixed.beats[0].cue, 'avoid'); assert.deepEqual(fixed.beats.find((b) => b.id === 2).cue, ['agenda']); assert.ok(fixed.beats.some((b) => b.role === 'payoff'));
+assert.match(fs.readFileSync(path.join(sp, 'script.txt'), 'utf8'), /^Avoid these mistakes today\./);
+// red flags: risky kinds of line are warned about, with the safer wording; plain advice is not
+const rf = (line) => spawnSync('python3', [path.join(tools, 'redflags.py'), line], { encoding: 'utf8' }).stdout;
+assert.match(rf('Now his company is worth more than the biggest rival.'), /ranking/); assert.match(rf('Now his company is worth more than the biggest rival.'), /price-or-worth/);
+assert.match(rf('He was the first company ever to do it.'), /first-or-only/); assert.match(rf('Ninety percent of people skip this.'), /round-stat/);
+assert.match(rf('She famously said we ship fast.'), /quote/); assert.match(rf('Write a short list before anyone sits down.'), /0 hit/);
+console.log('test-defaults: 44 checks passed');

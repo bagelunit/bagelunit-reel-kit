@@ -105,7 +105,8 @@ def reel_settings(project):
 
 
 # the brand's own voice choices (brand/brand.json "voice"): which provider, the built-in voice's settings, a user-supplied command
-BRAND_VOICE_KEYS = ('provider', 'command', 'local_engine', 'local_voice', 'local_rate', 'local_model', 'chunk_chars', 'timings')
+BRAND_VOICE_KEYS = ('provider', 'command', 'local_engine', 'local_voice', 'local_rate', 'local_model', 'chunk_chars', 'timings',
+                    'speed', 'gap', 'voice_id', 'voice_name', 'model')   # speed, gap, voice_id, voice_name, model: the brand's tempo and voice, found ignored on the first one-line run
 OWN_PROVIDERS = ('local', 'command', 'auto')
 
 

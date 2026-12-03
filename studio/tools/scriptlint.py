@@ -881,6 +881,9 @@ def main():
         return
     if not a or a[0].startswith('--'):
         sys.exit(__doc__)
+    if '--sync-plan' in a:
+        import scriptplansync
+        sys.exit(scriptplansync.main([a[0]]))
     reel = Path(a[0])
     f = reel / 'script.txt'
     plan_only = not f.exists() and (reel / 'script-plan.json').exists()   # /script-plan checks the outline before any draft exists

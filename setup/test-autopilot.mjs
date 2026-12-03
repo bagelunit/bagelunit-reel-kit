@@ -120,7 +120,7 @@ function ledger(r, n, lastScore, { verdict } = {}) {
     'under the bar with overrides off: refused, and it says why');
 
   // overrides on, but no ledger / not converged: refused
-  const b2 = brandFolder('ov-on', { gates: true, overrides: true });
+  const b2 = brandFolder('ov-on', { gates: true, overrides: true, max_rounds: 6 });
   const r2 = reelIn(b2, 'r', { review: 85 });
   res = gateAuto(r2, { SCORE: '85' }, '--gate', 'A');
   check(res.status === 1 && /no fix loop ledger/.test(out(res)) && !/Gate A \(script\) approved/.test(text(r2)), 'overrides on but no ledger: refused');
@@ -140,7 +140,7 @@ function ledger(r, n, lastScore, { verdict } = {}) {
     'the record carries "autopilot: loop converged at 85 against 90" and [AUTOPILOT]');
 
   // the script changed after the loop: no override
-  const b3 = brandFolder('ov-stale', { gates: true, overrides: true });
+  const b3 = brandFolder('ov-stale', { gates: true, overrides: true, max_rounds: 6 });
   const r3 = reelIn(b3, 'r', { review: 85 });
   ledger(r3, 6, 85);
   fs.appendFileSync(path.join(r3, 'script.txt'), 'One more line.\n');
