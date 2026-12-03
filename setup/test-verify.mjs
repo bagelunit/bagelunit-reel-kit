@@ -29,6 +29,7 @@ const ok = (m) => console.log('ok   ' + m);
 const fail = (m) => { failures++; console.error('FAIL: ' + m); };
 const check = (cond, m, extra = '') => (cond ? ok(m) : fail(m + (extra ? '\n' + extra : '')));
 const out = (r) => (r.stdout || '') + (r.stderr || '');
+const N = (x) => x.replace(/\r\n/g, '\n').replace(/\\/g, '/'); // one newline and one slash, so a Windows path and a CRLF file compare equal
 const run = (cmd, args, o = {}) => spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 1 << 26, cwd: tmp, ...o });
 const py = (tool, ...a) => run(PY, [path.join(STUDIO, 'tools', tool), ...a]);
 const kit = (...a) => run('node', [path.join(STUDIO, 'tools', 'kit.mjs'), ...a]);
@@ -106,9 +107,9 @@ for (const [style, want] of Object.entries(STYLES)) {
   const ids = plan.shots.map((s) => s.id);
   const k = 1, s = plan.shots[k], prev = plan.shots[k - 1], next = plan.shots[k + 1];
   const r = py('plan.py', dir, 'brief', '--shots', s.id);
-  const b = out(r);
+  const b = N(out(r));
   const file = path.join(dir, 'build', `brief-${s.id}.md`);
-  check(r.status === 0 && fs.existsSync(file) && fs.readFileSync(file, 'utf8') === r.stdout.replace(/brief: written to .*\n$/, ''),
+  check(r.status === 0 && fs.existsSync(file) && N(fs.readFileSync(file, 'utf8')) === N(r.stdout).replace(/brief: written to .*\n$/, ''),
     `${style}: brief prints and writes build/brief-${s.id}.md${r.status ? '\n' + b.slice(-500) : ''}`);
   check(s.beats.every((x) => b.includes(`word ${x.index} "`) && b.includes(`ACTION-${x.index} lands`)) && b.includes(`### ${s.id} (2 of ${ids.length})`)
     && b.includes(`Words ${s.words[0]} to ${s.words[1]}`) && b.includes(`${s.words[0]} ${WORDS[s.words[0]].w} (`),
@@ -118,21 +119,21 @@ for (const [style, want] of Object.entries(STYLES)) {
     `${style}: the hand-off has the previous shot's end state and the next shot's start state`);
   check(!plan.shots.filter((x, i) => i !== k).some((x) => b.includes(`### ${x.id}`)), `${style}: only the assigned shot has a card`);
   const manual = want.kind === 'shots' ? [`styles/${style}/GUIDE.md`] : [`styles/${style}/SKILL.md`, `styles/${style}/docs.md`, `styles/${style}/starter/01-intro.js`];
-  check(manual.every((m) => b.includes(path.join(STUDIO, m))) && b.includes(path.join(STUDIO, 'playbook', want.ideas))
-    && b.includes(path.join(STUDIO, 'playbook', 'taste.md')) && !/MISSING in this kit/.test(b) && (style === 'depth' || !b.includes('ideas-3d.md')),
+  check(manual.every((m) => b.includes(N(path.join(STUDIO, m)))) && b.includes(N(path.join(STUDIO, 'playbook', want.ideas)))
+    && b.includes(N(path.join(STUDIO, 'playbook', 'taste.md'))) && !/MISSING in this kit/.test(b) && (style === 'depth' || !b.includes('ideas-3d.md')),
     `${style}: what to read first names this style's real files (${manual.map((m) => m.split('/').pop()).join(', ')}, ${want.ideas})`);
   check(b.includes(want.helper), `${style}: the hard rules name the style's word helper ${want.helper}`);
   check(b.includes('`' + want.file(s.id) + '`'), `${style}: the file to write is ${want.file(s.id)}`);
-  check(want.kind === 'scenes' ? b.includes(`scene ${dir} check --only ${s.id}`) : b.includes(`--only ${s.id} --out ${s.id} --sheet`),
+  check(want.kind === 'scenes' ? b.includes(`scene ${N(dir)} check --only ${s.id}`) : b.includes(`--only ${s.id} --out ${s.id} --sheet`),
     `${style}: the check loop uses ${want.kind === 'scenes' ? 'kit scene check --only' : 'kit frames --only --out --sheet'} for the shot`);
-  check(['44 px', 'x 60 to 960, y 250 to 1620', 'pure function of time', 'still for 0.3 s', 'BUILT: ' + s.id, `kit verify ${dir} --draft`,
-    `kit trace ${dir}`, 'Shared names', '"thumb"', '"9"'].every((x) => b.includes(x)),
+  check(['44 px', 'x 60 to 960, y 250 to 1620', 'pure function of time', 'still for 0.3 s', 'BUILT: ' + s.id, `kit verify ${N(dir)} --draft`,
+    `kit trace ${N(dir)}`, 'Shared names', '"thumb"', '"9"'].every((x) => b.includes(x)),
     `${style}: the hard rules, the shared names (concept props, numbers said), the check loop and the report format are there`);
   if (style === 'print') {
     const bad = py('plan.py', dir, 'brief', '--shots', `${s.id},99-nope`);
     check(bad.status === 2 && out(bad).includes('no shot 99-nope') && out(bad).includes(ids.join(', ')), 'a bad shot id is an error naming the valid ids');
     const solo = py('plan.py', dir, 'brief', '--solo');
-    const sb = out(solo);
+    const sb = N(out(solo));
     check(solo.status === 0 && fs.existsSync(path.join(dir, 'build', 'brief-solo.md')) && ids.every((id) => sb.includes(`### ${id} (`))
       && ids.every((id) => sb.includes(`- [ ] ${id}: written`)) && /## Checklist/.test(sb) && /You own every file|you own every file/.test(sb),
       '--solo: every shot in order, with a checklist, written to build/brief-solo.md');

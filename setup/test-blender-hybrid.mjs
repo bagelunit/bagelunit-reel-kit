@@ -186,8 +186,9 @@ const PLAN_SHOT = shot('03-machine', [4, 12], { idea: 'the signup machine turns'
     'a scenes style starts the clip on the scene\'s own cut (on a frame) at full frame, so the overlay sits at 0');
 }
 
-// 5. check on synthetic frames (no Blender needed)
-{
+// 5. check on synthetic frames (no Blender needed, but ffprobe is)
+if (spawnSync('ffprobe', ['-version']).status !== 0) console.log('SKIPPED part 5: ffprobe (ffmpeg) is not installed, so the check on synthetic frames did not run');
+else {
   const d = reel('check', 'print', [shot('01', [0, 3]), PLAN_SHOT, shot('04', [13, 39])]);
   const j = json(blNo(d, 'plan', '--no-measure', '--json'), 'plan for check');
   const n = j.shots[0].frames, cues = j.shots[0].cues.map((c) => c.frame);

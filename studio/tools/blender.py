@@ -600,8 +600,11 @@ def check_shot(reel, job, args):
         return finish(reel, job, rows, errors, warns, args, {})
     # picture numbers, on a small copy of each frame
     first = fdir / f'{min(found):04d}.png'
-    probe = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', str(first)],
-                           capture_output=True, text=True).stdout.strip().split(',')
+    try:
+        probe = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', str(first)],
+                               capture_output=True, text=True).stdout.strip().split(',')
+    except FileNotFoundError:
+        probe = []
     try:
         fw, fh = int(probe[0]), int(probe[1])
     except (ValueError, IndexError):
