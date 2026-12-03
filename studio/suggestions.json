@@ -2,7 +2,7 @@
   "version": 2,
   "_note": "The catalog of OPTIONAL outside tools the kit suggests (read by tools/suggest.mjs and tools/tips.mjs). The kit works on its own code without any of them. detect = existence checks only (a command on PATH, an app path, a non-empty key FILE, an MCP server name): keys are never read, nothing goes over the network. No prices and no plan claims here: the user checks each site. Version 2 (2026-12-02): only connectors the kit is actually tied into (each has tied_in: the commands, tools or docs that use it) and a without path (what you do with no connector). A tool counts as tied in when a kit command, tool, skill or document uses it (Canva and Adobe through /thumbnail-design and kit cover --image); any other design tool works the same way through kit cover --image. Group reference-skills (2026-12-03): open-source skills and tools the kit REFERENCES (it never copies or bundles them); each carries reference {repo, license, stars, last_push, observed} read from GitHub, and the owner runs the install after reading the code. Judged and skipped: vargHQ/skills (small, depends on paid models), the Three.js skill packs (tiny; Depth already uses three), the awesome lists (no licence on the largest, directories only), MotionClone (heavy model downloads and clones another video's motion), Ghost Editor (deprecated).",
   "baseline": [
-    "a free built-in voice (your computer's own speech engine; basic quality, no account), so a whole reel can be made with no outside tool",
+    "every part of a reel except the voice (scripts, hooks, scenes, sound, checks and reviews) is the kit's own code; the voice is the one thing that needs a paid service",
     "scripts, hooks and captions, fact checks and the Gate A, B and C approvals",
     "animated reels drawn from code in every style (print, depth, talking and the scene styles), rendered on your own computer",
     "the built-in cover from your brand template, the on-screen text checks and the final-file checks",
@@ -17,7 +17,7 @@
         {
           "id": "elevenlabs",
           "name": "ElevenLabs",
-          "what_you_get": "A natural, steady voice-over for the whole reel, in a voice you pick or your own recorded voice, instead of the free built-in voice (your computer's own speech engine, basic quality).",
+          "what_you_get": "A natural, steady voice-over for the whole reel, in a voice you pick or your own recorded voice, (required: reels are never voiced with the free built-in voice).",
           "example": "a natural voice for the whole reel instead of the built-in basic voice",
           "kind": "key",
           "detect": {
@@ -47,7 +47,7 @@
             "kit budget",
             "kit direct"
           ],
-          "without": "The free built-in voice (your computer's own speech engine; basic quality) or your own voice-only recording (voice.py --provider file)."
+          "without": "Another paid voice service (voice.provider openai or command) or your own voice-only recording (voice.py --provider file). The free built-in voice is not used for reels."
         },
         {
           "id": "other-voice",
@@ -69,7 +69,7 @@
             "voicebank.py provider",
             "localvoice.py"
           ],
-          "without": "The free built-in voice, or your own recording."
+          "without": "Another paid voice service, or your own recording."
         }
       ]
     },

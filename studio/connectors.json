@@ -22,7 +22,7 @@
     {
       "id": "voice",
       "title": "Voice",
-      "builtin": "the free built-in voice (macOS say, Windows, piper or espeak-ng), or a voice-only recording of your own",
+      "builtin": "a voice-only recording of your own (the free built-in voice is for the kit's own tests, never for a reel)",
       "options": [
         {
           "tool": "elevenlabs",
