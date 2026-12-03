@@ -240,7 +240,8 @@ def main(argv):
         for name in COPY_FILES:
             if (reel / name).is_file():
                 shutil.copy2(reel / name, dest / name)
-        (dest / 'script.txt').write_text(text if text.endswith('\n') or not raw.endswith('\n') else text + '\n', encoding='utf-8')
+        with open(dest / 'script.txt', 'w', encoding='utf-8', newline='') as fh:  # \n stays \n on Windows too
+            fh.write(text if text.endswith('\n') or not raw.endswith('\n') else text + '\n')
         a = hook.analyze(h, topic=topic, facts_text=facts_text)
         lint = run_lint(dest, seconds)
         a.update(variant=letter, folder=dest.name, path=str(dest), replaced=replaced, lint_errors=int(lint.get('errors') or 0),

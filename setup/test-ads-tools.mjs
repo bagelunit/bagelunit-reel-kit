@@ -24,7 +24,7 @@ const ok = (m) => console.log('ok   ' + m);
 const fail = (m) => { failures++; console.error('FAIL: ' + m); };
 const check = (c, m) => (c ? ok(m) : fail(m));
 const out = (r) => (r.stdout || '') + (r.stderr || '');
-const py = (tool, args) => spawnSync(PY, [path.join(TOOLS, tool), ...args], { encoding: 'utf8', env: { ...process.env, BAGELUNIT_NO_TIPS: '1' } });
+const py = (tool, args) => spawnSync(PY, [path.join(TOOLS, tool), ...args], { encoding: 'utf8', env: { ...process.env, BAGELUNIT_NO_TIPS: '1', PYTHONIOENCODING: 'utf-8' } });
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ads-'));
 const write = (f, text) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, typeof text === 'string' ? text : JSON.stringify(text, null, 2)); };
 const read = (f) => fs.readFileSync(f, 'utf8');
