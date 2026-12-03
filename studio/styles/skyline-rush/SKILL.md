@@ -1,22 +1,24 @@
 # Skyline Rush - art direction
 
-Every scene is a **cinematic 3D aerial view of one city growing on its terrain**: wild coast and
-hills → a fort and huts → timber village → stone town with a spire → the grid of row houses →
-factories, smokestacks, rail and bridges → early skyscrapers → a glass skyline at golden hour.
-Buildings extrude out of the ground, roads draw along the grid, trees vanish as blocks fill, water
-shimmers, the sky and light change with the era, the camera slowly orbits. Signature overlays: the
-**huge ticking year counter**, the **era lower-third**, district labels and a small population counter.
-Think "evolution of a city 1609 → NOW" - *never* a slide with bullets, never a static frame.
+Every scene is a **cinematic aerial view of one city growing on its terrain**: wild coast and hills, then a fort and
+huts, a timber village, a stone town with a spire, the street grid of row houses, factories with smokestacks, rail
+and bridges, early skyscrapers, and finally a glass skyline at golden hour. Buildings extrude out of the ground,
+roads draw along the grid, trees give way to blocks, boats and trains move, cloud shadows race over the land, the
+light changes with the era and the camera never stops turning. The signature overlays: the **huge ticking year
+counter**, the **era lower-third**, district names and a small population line. Think "a city from 1609 to NOW in
+twelve seconds", never a slide with bullets and never a still frame.
 
-## One city, every scene (continuity - hard rule)
-- Decide the city ONCE: `city` (display name), `preset`, `style`, `seed`, `keyDates`, `districts`,
-  `population`. Repeat **exactly the same values in every scene** - same seed + preset + style =
-  identical streets, landmarks and district names across a 30-minute video. Changing any of them
-  silently produces a different city.
-- The city is procedural. It is *inspired by* a real city's geography, never its real map. Say
-  "an island between two rivers", not "this is the exact street of…". Use real history (dates,
-  population, events, landmark names are fine) with a generic/fictional landmark *look*.
-- Map a real city to the closest preset + style, and give its real era years as `keyDates`:
+Every scene is custom shot code written for that reel with `docs.md`; start from `starter/01-intro.js` and borrow
+from `examples/` (`examples/SHOTS.md`).
+
+## One city, every scene (continuity, hard rule)
+- Decide the city ONCE: `city` (display name), `preset`, `style`, `seed`, `keyDates`, `districts`, `population`.
+  Repeat exactly the same values in every scene: the same seed, preset and style give identical streets, landmarks
+  and district names across the whole reel. Changing any of them silently builds a different city.
+- The city is procedural. It is inspired by a real city's geography, never its real map: say "an island between two
+  rivers", not "this exact street". Real history is fine (dates, population, events, landmark names); the look of a
+  landmark stays generic. No real company names, logos or signage on anything.
+- Map a real city to the nearest preset and style and give its real era years as `keyDates`:
 
 | Real city | preset | style | keyDates (settlement, village, town, grid, industry, skyscraper, modern) |
 |---|---|---|---|
@@ -33,50 +35,44 @@ Think "evolution of a city 1609 → NOW" - *never* a slide with bullets, never a
 | Dubai / Las Vegas / Phoenix | desert | desert | 1833, 1900, 1930, 1950, 1970, 1990, 2005 |
 | Mumbai / Singapore | peninsula | asian | pick from history |
 
-If `preset`/`style` are omitted the engine guesses them from `city`, but set them explicitly.
+If `preset` or `style` is left out the engine guesses from `city`; set both explicitly.
 
-## Which template
-| Need | Template |
+## Shots that work (all custom code, see `examples/`)
+| The beat | How to draw it |
 |---|---|
-| Opener / chapter card | `title-card` (city name + "1609 → NOW" over the golden skyline) |
-| **Most scenes**: growth over a span of years | `timelapse` - give 1–5 `beats` with `keyword`s; one scene = one slice of time (e.g. 1811→1860), the next scene continues from where this ended |
-| Dwell on one year, point things out | `era-snapshot` with 1–4 `callouts` |
-| "And then they built…" | `landmark-rise` (tower, spire, dome, arch, obelisk, stadium, ferris, pagoda, tvtower…) |
-| Then vs now | `before-after` (wipe on a keyword) |
-| One quarter booms | `district-growth` |
-| Numbers over time | `population-chart` (any series: population, GDP, height…) |
-| Fire / flood / quake / storm chapter | `disaster-rebuild` (non-graphic: buildings darken and sink, then rise taller) |
-| The street plan / grid | `map-overlay` (top-down plan - use once or twice as a change of rhythm) |
-| Recap / chapter overview | `timeline-strip` (2–7 eras with thumbnails) |
-| Two cities | `skyline-compare` |
+| Opener: from nothing to a city | a year schedule across the whole span, `W.camera.grow()` so it opens tight on the fort and pulls back, the year counter with `pulse` on the beat words (the starter) |
+| Growth over a slice of years (most scenes) | `W.yearSchedule` from the last scene's year to this scene's, one key per spoken beat, `orbit` or `grow`, a lower-third per beat |
+| "And then they built..." | `S.city.addLandmark` + `L.qFn` cued on the word, `camera.frameOn` the landmark, `S.city.stat` counting its height, a `W.label` that `follow`s the rising top (`examples/02-tower.js`) |
+| One quarter changes | `W.focus` on the district, `camera.frameOn` it, `W.marker` on its centre, a light crossfade with `W.lightFn` (`examples/03-night-quarter.js`) |
+| A line across the city (rail, subway, a river crossing, a wall) | `W.fxFn` painting a route with `S.city.proj`, stations popping as the line reaches them, trains running on it (`examples/04-subway.js`) |
+| The street plan | `plan: true` (top-down ink plan that turns, with drifting cloud shadows, traffic, boats and pulsing districts) once or twice as a change of rhythm; give it a year schedule so the streets draw on |
+| Then vs now | two worlds with `rect` (or `viewport` `layout("top")` / `layout("bottom")`) at two years, chips with the years |
+| Fire, flood, quake, storm | `W.disaster` (non-graphic: buildings darken and sink, then rise taller) with `W.shakeFn` for a quake |
 
-Pacing: never more than two `timelapse` scenes in a row with the same camera - alternate `camera`
-(`orbit`, `dolly`, `flyover`, `reverse`) and drop in an `era-snapshot`, `landmark-rise` or
-`before-after` every 3–4 scenes. Put the big `title-card` first.
+Pacing: never two scenes in a row with the same camera move; alternate `grow`, `orbit` one way and the other,
+`frameOn` fly-ins and a `plan` scene. Something changes on every spoken beat: the year jumps, a lower-third lands, a
+marker pulses or a landmark rises.
 
-## Writing props
-- Years: a scene's `yearFrom` should equal the previous scene's `yearTo`. Keep slices short enough
-  that something visibly changes (≥ 20 years in early eras, ≥ 10 in modern ones). The counter ticks
-  to each beat's year exactly on its `keyword` - always use a word actually spoken in that scene,
-  in narration order.
-- Beat labels are lower-third titles: ≤ 32 chars, concrete ("The grid is laid out", "Steam and
-  steel"), captions ≤ 70 chars. 1–5 beats per scene.
-- `light`: leave `auto` (dawn mist → day → industrial haze → golden hour). Use `night` only for a
-  "the city never sleeps" moment, `golden` for openers and closers.
-- District names: ≤ 18 chars, 2–3 words, in order core, waterfront, then outer quarters (index 4 is
-  the industrial quarter). Reuse the same list in every scene.
-- Population: give today's real population once; the counter scales the whole curve.
-- Titles ≤ 50 chars, `*word*` for the accent colour; most scenes need no title - the year counter
-  and lower-third carry the text.
+## Writing
+- Years: a scene's first year is the previous scene's last. Keep slices long enough that something visibly changes
+  (20 years or more in early eras, 10 or more in modern ones). Put a schedule key on each beat word with
+  `S.city.cue`, in narration order.
+- Lower-thirds: titles of 32 characters or less, concrete ("The grid is laid out", "Steam and steel"); subs of 40
+  characters or less. One per beat, one to four per scene; give the last one `until` if the scene goes on past it.
+- `light`: leave `auto` (dawn mist, day, industrial haze, golden hour). `night` (or a `lightFn` crossfade) only for
+  a "the city never sleeps" moment, `golden` for openers and closers.
+- District names: 18 characters or less, two or three words, in order core, waterfront, then outer quarters (index
+  4 is the industrial quarter). Reuse the same list in every scene.
+- Population: give today's real figure once; the counter scales the whole curve.
+- Headlines: 50 characters or less, `*word*` for the accent colour. Most scenes need none: the year counter and the
+  lower-third carry the words.
 
-## Custom code (only if no template fits)
-```js
-const W = S.city.world(root, { city: "New Harbor", preset: "island", style: "american", seed: 7, yearFrom: 1609, yearTo: 2024, viewport: S.city.layout() });
-W.yearSchedule([[0.3, 1609], [V.at("grid"), 1811], [V.duration - 0.8, 2024]]);
-W.camera.orbit(14, 0.88);
-S.city.yearCounter(root, W, { population: true });
-S.city.lowerThird(root, [{ at: V.at("grid"), title: "The grid", sub: "Straight streets across the island" }]);
-```
-Everything must be a function of time: `W.yearSchedule`, `W.camera.to(...)`, `W.label(...)`,
-`V.timeline()`. No timers, no Math.random (use `S.city.hash(n)`). Keep DOM text inside the
-safe margins; the canvas handles the world.
+## Portrait (1080 x 1920)
+- The top of the frame is the stack (tag, year counter, optional headline or stat); the city fills the middle band
+  (`S.city.layout()`), the lower-third sits at the bottom of the safe zone (y up to 1590). Keep it that way: the
+  right 120 px and bottom 300 px are under the platform's buttons and caption.
+- Text is 44 px or more; the year number is huge (156 px). Do not shrink the overlays to fit more words: cut words.
+  The top stack and the district names carry their own adaptive scrims and pills, so they read over any terrain;
+  do not add your own dark boxes behind them.
+- The camera always drifts and pushes a little, cloud shadows always move, boats and trains always run. Do not turn
+  the drift off unless a frozen moment is the point.

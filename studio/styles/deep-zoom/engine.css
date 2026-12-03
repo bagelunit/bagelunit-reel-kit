@@ -7,6 +7,6 @@ html, body { background: #06080E; }
   inset: 0;
   overflow: hidden;
   background: #06080E;
-  font-family: Inter, "Helvetica Neue", Helvetica, "Avenir Next", system-ui, Arial, sans-serif;
+  font-family: Inter, "Helvetica Neue", Helvetica, "Avenir Next", Arial, "Fallback", system-ui, sans-serif;
 }
 .dz-canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }

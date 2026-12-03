@@ -23,10 +23,11 @@
   var SEED = Math.floor(num(input.seed, num(html.getAttribute("data-seed"), 1))) >>> 0;
   var NARRATION = typeof input.narration === "string" ? input.narration : "";
   // Opening ("enter"): "none" means the scene opens already built, so frame 0 shows the subject and the title instead
-  // of an empty build-in. Frame 0 shows the scene as it is at ENTER seconds; from there the scene runs at half speed
-  // until it meets the real clock at 2 x ENTER, so it never stands still (a frozen opening fails a reel's QA), and after
-  // that time is untouched, so the voice and the word cues stay in sync (a cue inside the first 2 x ENTER s lands up to
-  // ENTER s early). A number is ENTER in seconds (0 to 3); anything else (or nothing) keeps the normal build-in.
+  // of an empty build-in. Frame 0 shows the scene as it is at ENTER seconds; from there the scene runs at three quarters speed
+  // until it meets the real clock at 4 x ENTER, so it never stands still (a frozen opening fails a reel's QA) and loses only a
+  // quarter of its motion while it catches up (half speed lost half). After that time is untouched, so the voice and the word
+  // cues stay in sync (a cue inside the first 4 x ENTER s lands up to ENTER s early). A number is ENTER in seconds (0 to 3);
+  // anything else (or nothing) keeps the normal build-in.
   var ENTER_NONE = 1.0;
   var ENTER = input.enter === "none" ? ENTER_NONE : Math.max(0, Math.min(3, num(input.enter, 0)));
   ENTER = Math.min(ENTER, DURATION);
@@ -34,6 +35,15 @@
   // --------------------------- errors ---------------------------
   var errors = [];
   var errorSeen = {};
+  // warnings: things that still draw but are probably a mistake (a cue word that is not spoken). `kit scene check` reports them.
+  var warnings = [];
+  var warnSeen = {};
+  function pushWarning(msg) {
+    msg = String(msg).slice(0, 400);
+    if (warnSeen[msg]) return;
+    warnSeen[msg] = 1;
+    if (warnings.length < 100) warnings.push(msg);
+  }
   function pushError(msg) {
     msg = String(msg == null ? "Unknown error" : msg).slice(0, 2000);
     if (errorSeen[msg]) return;
@@ -624,6 +634,7 @@
   function at(phrase, after) {
     var t = find(phrase, after);
     if (t != null) return t;
+    if (words.length) pushWarning('cue word "' + String(phrase) + '" is not spoken in this scene, so its beat lands on an estimate. Cue a word that is in the narration (V.has("word") tells you).');
     after = Math.max(0, num(after, 0));
     // Proportional estimate from narration text position.
     var key = normWord(String(phrase).split(/\s+/)[0] || "");
@@ -637,6 +648,9 @@
     }
     return Math.min(after, DURATION);
   }
+
+  // true when the word or phrase is spoken in this scene's narration (at or after `after`)
+  function has(phrase, after) { return find(phrase, after) != null; }
 
   // --------------------------- DOM helper ---------------------------
   var SVG_NS = "http://www.w3.org/2000/svg";
@@ -745,7 +759,7 @@
   function seek(t) {
     t = num(t, 0);
     if (t < 0) t = 0;
-    if (t < 2 * ENTER) t = ENTER + t / 2;        // "enter": open on the built picture, then catch up at half speed (see input)
+    if (t < 4 * ENTER) t = ENTER + t * 0.75;     // "enter": open on the built picture, then catch up at three quarters speed (see input)
     now = t;
     try {
       if (dirty) compile();
@@ -907,6 +921,7 @@
     enter: ENTER,
     seek: seek,
     errors: errors,
+    warnings: warnings,
   };
 
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", start);

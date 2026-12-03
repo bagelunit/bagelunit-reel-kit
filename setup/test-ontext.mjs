@@ -225,7 +225,7 @@ else {
   const r2 = kit('render', 'reels/t');
   check(r2.status === 0, `talking: kit render draws the reel${r2.status ? '\n' + out(r2).slice(-500) : ''}`);
   const tl = fs.existsSync(path.join(tbd, 'on_screen_text.txt')) ? fs.readFileSync(path.join(tbd, 'on_screen_text.txt'), 'utf8') : '';
-  check(/\] YOUR TAKE GOES HERE/.test(tl) && /\] I'LL SEND YOU THE LINK/.test(tl) && /\] COMMENT/.test(tl), 'talking: the text the page draws in the DOM is in build/on_screen_text.txt');
+  check(/\] YOUR TAKE GOES HERE/.test(tl) && /\] REEL\.MP4/.test(tl) && /\] 4 HOURS/.test(tl), 'talking: the text the page draws in the DOM is in build/on_screen_text.txt');
   const ttb = jread(path.join(tbd, 'text_boxes.json'));
   check(ttb.boxes.length > 3 && ttb.boxes.every((b) => b.size > 0) && !fs.existsSync(path.join(tbd, 'shots.json')), 'talking: boxes measured from the page, and no shots.json (its cuts come from motion_mask.json)');
   check(!/SKIPPED/.test(textRow(T)), 'talking: kit qa measures the text: ' + textRow(T).slice(0, 120));

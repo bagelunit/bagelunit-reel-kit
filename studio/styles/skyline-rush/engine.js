@@ -40,6 +40,8 @@
   var PAL = { bg: "#15213A", fg: "#FFFFFF", accent: "#F2A33A", muted: "#C9D3E6" };
   var ACCENT = [242, 163, 58];
   var ARROW = String.fromCharCode(0x2192);
+  // Readability floor: in portrait no text is set below 44 px, and blocks in the top stack keep a clear gap.
+  var MIN_TXT = PORTRAIT ? 44 : 0, GAP = PORTRAIT ? 28 : 18;
 
   // ------------------------- small utils -------------------------
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -55,6 +57,8 @@
   function outBack(p) { p = clamp(p, 0, 1); var c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2); }
   function prog(t, a, d) { return d <= 0 ? (t >= a ? 1 : 0) : clamp((t - a) / d, 0, 1); }
   function frac(x) { return x - Math.floor(x); }
+  // the camera's default ease: in-out, but never at rest (30 % linear), so a move has no dead start or end
+  function glide(p) { p = clamp(p, 0, 1); return 0.3 * p + 0.7 * (0.5 - 0.5 * Math.cos(PI * p)); }
   function hash(n) {
     var h = Math.imul((n | 0) ^ 0x9e3779b9, 0x85ebca6b);
     h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
@@ -147,7 +151,7 @@
   function layoutText(text, o) {
     o = o || {};
     var weight = o.weight || 700, size = o.size || 48, maxW = o.maxW || FW * 0.8, maxLines = o.maxLines || 2;
-    var ls = o.ls || 0, lh = o.lh || 1.15, minSize = o.minSize || size * 0.45;
+    var ls = o.ls || 0, lh = o.lh || 1.15, minSize = o.minSize || Math.max(size * 0.45, Math.min(size, MIN_TXT));
     var toks = tokens(text, o.upper);
     function wrap(s, limit) {
       var sp = textW(" ", weight, s, 0) + ls * s, lines = [], line = { t: [], w: 0 };
@@ -264,7 +268,9 @@
   // ------------------------- safe area -------------------------
   function safe() {
     var x0, y0, x1, y1;
-    if (PORTRAIT) { x0 = Math.round(FW * 0.0556); x1 = Math.round(FW * 0.9444); y0 = Math.round(FH * 0.1302); y1 = Math.round(FH * 0.7552); }
+    // portrait: the kit's safe zone on 1080x1920 is x 60..960, y 250..1620 (the right ~120 px and the bottom ~300 px are
+    // covered by the platform's buttons and caption); y1 keeps 30 px of slack above 1620.
+    if (PORTRAIT) { x0 = Math.round(FW * 0.0556); x1 = Math.round(FW * 0.8889); y0 = Math.round(FH * 0.1302); y1 = Math.round(FH * 0.8281); }
     else { x0 = Math.round(FW * 0.07); x1 = Math.round(FW * 0.93); y0 = Math.round(FH * 0.07); y1 = Math.round(FH * 0.93); }
     return { x0: x0, y0: y0, x1: x1, y1: y1, w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
   }
@@ -1209,7 +1215,7 @@
   // ========================= camera keys =========================
   function Track(base) { this.base = base; this.k = []; }
   Track.prototype.to = function (v, at, dur, ease) {
-    this.k.push({ v: v, at: num(at, 0), d: Math.max(0, num(dur, 1)), e: typeof ease === "function" ? ease : ease === "linear" ? function (x) { return x; } : ease === "out" ? outCubic : inOutSine, i: this.k.length });
+    this.k.push({ v: v, at: num(at, 0), d: Math.max(0, num(dur, 1)), e: typeof ease === "function" ? ease : ease === "linear" ? function (x) { return x; } : ease === "out" ? outCubic : ease === "inOut" ? inOutSine : glide, i: this.k.length });
     this.k.sort(function (a, b) { return a.at - b.at || a.i - b.i; });
     return this;
   };
@@ -1241,7 +1247,7 @@
     for (var i = 0; i < STAGES.length; i++) if (STAGES[i].root === root) return STAGES[i];
     var st = div("ct-stage", root);
     var worlds = div("ct-worlds", st), ui = div("ct-ui", st);
-    var s = { root: root, el: st, worlds: worlds, ui: ui };
+    var s = { root: root, el: st, worlds: worlds, ui: ui, topY: SAFE.y0 };
     STAGES.push(s);
     return s;
   }
@@ -1250,9 +1256,11 @@
     mode = str(mode);
     if (mode === "full") return { x: 0, y: 0, w: 1, h: 1 };
     if (PORTRAIT) {
-      if (mode === "top") return { x: 0.04, y: 0.29, w: 0.92, h: 0.27 };
-      if (mode === "bottom") return { x: 0.04, y: 0.55, w: 0.92, h: 0.2 };
-      return { x: 0.04, y: 0.31, w: 0.92, h: 0.4 };
+      // the city sits in the tall middle band, between the year counter (top) and the lower-third (bottom)
+      if (mode === "top") return { x: 0.04, y: 0.27, w: 0.84, h: 0.3 };
+      if (mode === "bottom") return { x: 0.04, y: 0.5, w: 0.84, h: 0.26 };
+      if (mode === "tall") return { x: 0.02, y: 0.22, w: 0.88, h: 0.6 };
+      return { x: 0.04, y: 0.28, w: 0.84, h: 0.48 };
     }
     if (mode === "left") return { x: 0.03, y: 0.14, w: 0.5, h: 0.72 };
     if (mode === "right") return { x: 0.47, y: 0.14, w: 0.5, h: 0.72 };
@@ -1310,8 +1318,8 @@
       },
       orbit: function (deg, dolly, at, dur) {
         var a = num(at, 0), d = num(dur, Math.max(0.5, D - a - 0.4));
-        self.cam.yaw.to(self.cam.yaw.base + num(deg, 14), a, d, inOutSine);
-        self.cam.dist.to(self.cam.dist.base * num(dolly, 0.88), a, d, inOutSine);
+        self.cam.yaw.to(self.cam.yaw.base + num(deg, 14), a, d, glide);
+        self.cam.dist.to(self.cam.dist.base * num(dolly, 0.88), a, d, glide);
         return self.camera;
       },
       focus: function (x, y, z, dist, at, dur) {
@@ -1320,7 +1328,43 @@
         if (dist != null) self.cam.dist.to(num(dist, 0.6), a, d);
         return self.camera;
       },
+      // Constant drift on top of every other move, so the camera never stands still: deg of yaw per second and a
+      // slow push (fraction of the distance over the whole scene). drift(0, 0) turns it off.
+      drift: function (degPerSec, push) {
+        self.driftDeg = num(degPerSec, self.driftDeg);
+        if (push != null) self.driftPush = num(push, self.driftPush);
+        self.fitted = null; self._grown = null;
+        return self.camera;
+      },
+      // A camera that grows with the city: it starts framed on what is built at the first year (a fort fills the
+      // frame) and pulls back and re-centres, smoothly and without stopping, so the whole city fits at every moment.
+      // o: {from, to (seconds), margin (0..0.3, default 0.06), minR (smallest framed radius in cells, default 3.5),
+      // tight (0..1, 1 = hug the built area, 0 = the classic fit to the final city), samples}
+      grow: function (o) { self._growOpts = obj(o); self._grown = null; return self.camera; },
+      // Fly to a frame around a target: [[x, y, z], ...] points, or {x, y, r, h} (a ground circle of radius r cells,
+      // h = tallest thing inside it). o: {yaw, pitch (absolute targets for the move), margin (default 0.08), minDist,
+      // maxDist (clamp the distance multiplier), ease}. dur 0 = cut straight to it.
+      frameOn: function (target, at, dur, o) {
+        o = obj(o);
+        var pts = Array.isArray(target) ? target : [], tg = obj(target), a0 = num(at, 0), d0 = num(dur, 1.5);
+        if (!pts.length) {
+          var r = num(tg.r, 4), x = num(tg.x, self.M.origin[0]), y = num(tg.y, self.M.origin[1]);
+          for (var k = 0; k < 16; k++) pts.push([x + Math.cos((k / 16) * 2 * PI) * r, y + Math.sin((k / 16) * 2 * PI) * r, 0]);
+          if (tg.h) pts.push([x, y, num(tg.h, 0)]);
+        }
+        var tEnd = a0 + d0, yaw = o.yaw != null ? num(o.yaw, 0) : self.cam.yaw.val(tEnd), pitch = o.pitch != null ? num(o.pitch, 46) : self.cam.pitch.val(tEnd);
+        var f = self.fitTo(pts, num(o.margin, 0.08), yaw + self.driftAt(tEnd), pitch);
+        var c = { tx: f.tx, ty: f.ty, tz: f.tz, dist: clamp(f.dist, num(o.minDist, 0.15), num(o.maxDist, 1.5)) };
+        if (o.yaw != null) c.yaw = yaw;
+        if (o.pitch != null) c.pitch = pitch;
+        return self.camera.to(c, a0, d0, o.ease);
+      },
     };
+    // the plan is seen straight down, where a slow drift reads as a still map: it turns and pushes harder
+    W.driftDeg = num(o.drift, o.offscreen ? 0 : W.plan ? 2.4 : 1.6);
+    W.driftPush = num(o.driftPush, o.offscreen ? 0 : W.plan ? 0.032 : 0.016);
+    W.clouds = o.clouds === false || o.offscreen ? 0 : num(o.clouds, 1);
+    W.markers = [];
     if (!o.offscreen) { WORLDS.push(W); hook(); }
   }
   World.prototype.setYear = function (y) {
@@ -1415,8 +1459,8 @@
     var cx = 0, cy = 0;
     pts.forEach(function (q) { cx += q[0]; cy += q[1]; });
     cx /= pts.length; cy /= pts.length;
-    var endT = Math.max(0, D - 0.05), dEnd = Math.max(0.05, W.cam.dist.val(endT));
-    var auto = { yaw: W.presetYaw + W.cam.yaw.val(endT), pitch: W.cam.pitch.val(endT), fov: W.cam.fov.val(endT), tx: isFinite(c.tx) ? c.tx : cx, ty: isFinite(c.ty) ? c.ty : cy, tz: isFinite(c.tz) ? c.tz : 0 };
+    var endT = Math.max(0, D - 0.05), dEnd = Math.max(0.05, W.cam.dist.val(endT) * W.pushAt(endT));
+    var auto = { yaw: W.presetYaw + W.cam.yaw.val(endT) + W.driftAt(endT), pitch: W.cam.pitch.val(endT), fov: W.cam.fov.val(endT), tx: isFinite(c.tx) ? c.tx : cx, ty: isFinite(c.ty) ? c.ty : cy, tz: isFinite(c.tz) ? c.tz : 0 };
     var f = fitCam(pts, auto, W.vp, num(W.o.fill, 0.035), !isFinite(c.tx));
     if (!W.o.fitStart && !W.cam.tx.k.length && !W.cam.ty.k.length) f.dist /= dEnd;
     if (!isFinite(W.cam.tx.base)) W.cam.tx.base = f.tx;
@@ -1424,7 +1468,44 @@
     if (!isFinite(W.cam.tz.base)) W.cam.tz.base = f.tz;
     W.fitted = { dist: f.dist };
     W.fogScale = f.dist;
+    if (W._growOpts && !W._grown) W.buildGrow();
     return W.fitted;
+  };
+  World.prototype.driftAt = function (t) { return (this.driftDeg || 0) * (t - D * 0.5); };
+  World.prototype.pushAt = function (t) { return Math.max(0.5, 1 + (this.driftPush || 0) * (D * 0.5 - t)); };
+  // camera.grow(): sample the built city along the year schedule, fit the camera to each sample, then smooth the
+  // samples into tx/ty/dist keys. The distance only ever grows (a pull-back, never a pump) and the keys are linear,
+  // so the move has no stops; the constant drift rides on top.
+  World.prototype.buildGrow = function () {
+    var W = this, g = W._growOpts || {};
+    W._grown = true;
+    var t0 = clamp(num(g.from, W.sched ? W.sched[0][0] : 0), 0, D), t1 = clamp(num(g.to, D), t0 + 0.2, D);
+    var n = clamp(int(g.samples, Math.round((t1 - t0) / 0.5)), 4, 48);
+    var keepFP = W.frameP, keepMin = W.o.minFrame, tight = clamp(num(g.tight, 1), 0, 1), margin = clamp(num(g.margin, 0.06), 0, 0.3);
+    var full = W.fitTo(W.fitPoints(), margin, W.cam.yaw.val(t1) + W.driftAt(t1), W.cam.pitch.val(t1));
+    W.o.minFrame = num(g.minR, 3.5);
+    var S2 = [];
+    for (var i = 0; i <= n; i++) {
+      var t = lerp(t0, t1, i / n), p = W.stateAt(Math.min(D, t + RISE_T)).p;
+      W.frameP = p;
+      var f = W.fitTo(W.fitPoints(), margin, W.cam.yaw.val(t) + W.driftAt(t), W.cam.pitch.val(t));
+      S2.push({ t: t, tx: lerp(full.tx, f.tx, tight), ty: lerp(full.ty, f.ty, tight), tz: lerp(full.tz, f.tz, tight), dist: lerp(full.dist, f.dist, tight) });
+    }
+    W.frameP = keepFP; W.o.minFrame = keepMin;
+    // monotone pull-back, then a light moving average so the framing glides
+    for (i = 1; i < S2.length; i++) S2[i].dist = Math.max(S2[i].dist, S2[i - 1].dist);
+    var sm = S2.map(function (s, k) {
+      var a = Math.max(0, k - 1), b = Math.min(S2.length - 1, k + 1), o = { t: s.t, tx: 0, ty: 0, tz: 0, dist: 0 };
+      for (var j = a; j <= b; j++) { o.tx += S2[j].tx; o.ty += S2[j].ty; o.tz += S2[j].tz; o.dist += S2[j].dist; }
+      o.tx /= b - a + 1; o.ty /= b - a + 1; o.tz /= b - a + 1; o.dist /= b - a + 1;
+      return o;
+    });
+    sm[sm.length - 1].dist = Math.max(sm[sm.length - 1].dist, S2[S2.length - 1].dist);
+    ["tx", "ty", "tz", "dist"].forEach(function (k) { W.cam[k].k = []; W.cam[k].base = sm[0][k]; });
+    for (i = 1; i < sm.length; i++) {
+      var a0 = sm[i - 1].t, du = sm[i].t - a0;
+      W.cam.tx.to(sm[i].tx, a0, du, "linear"); W.cam.ty.to(sm[i].ty, a0, du, "linear"); W.cam.tz.to(sm[i].tz, a0, du, "linear"); W.cam.dist.to(sm[i].dist, a0, du, "linear");
+    }
   };
   function fitCam(pts, cam, vp, margin, recentre) {
     var c = { yaw: cam.yaw, pitch: cam.pitch, fov: cam.fov, tx: cam.tx, ty: cam.ty, tz: cam.tz };
@@ -1458,9 +1539,9 @@
   World.prototype.camAt = function (t) {
     var W = this, f = W.ensureCam(), c = {};
     CAMP.forEach(function (k) { c[k] = W.cam[k].val(t); });
-    var cam = { yaw: W.presetYaw + c.yaw, pitch: c.pitch, fov: c.fov, tx: c.tx, ty: c.ty, tz: c.tz };
+    var cam = { yaw: W.presetYaw + c.yaw + W.driftAt(t), pitch: c.pitch, fov: c.fov, tx: c.tx, ty: c.ty, tz: c.tz };
     if (W.shakeFn) { var s = W.shakeFn(t); cam.tx += s[0]; cam.ty += s[1]; cam.tz += s[2] || 0; }
-    return makeProj(cam, f.dist * c.dist, W.vp);
+    return makeProj(cam, f.dist * c.dist * W.pushAt(t), W.vp);
   };
   World.prototype.moving = function (t) { var W = this; return CAMP.some(function (k) { return W.cam[k].moving(t); }); };
   World.prototype.lightFor = function (p, t) {
@@ -2304,7 +2385,7 @@
     W.REC = [];
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
-    if (W.plan) { drawPlan(W, ctx, t, st); drawLabels(W, ctx, t, st); return; }
+    if (W.plan) { drawPlan(W, ctx, t, st); drawMarkers(W, ctx, t); if (W.fxFn) W.fxFn(W, ctx, t, st); drawLabels(W, ctx, t, st); return; }
     drawSky(W, ctx, t);
     drawTerrain(W, ctx, t, p);
     drawWater(W, ctx, t, p);
@@ -2315,9 +2396,73 @@
     drawLife(W, ctx, t, p);
     items.sort(function (a, b) { return b.d - a.d; });
     for (var i = 0; i < items.length; i++) items[i].fn(W, ctx, items[i], t);
+    drawClouds(W, ctx, t);
+    drawMarkers(W, ctx, t);
     if (W.fxFn) W.fxFn(W, ctx, t, st);
     drawAtmos(W, ctx);
     drawLabels(W, ctx, t, st);
+  };
+  // Cloud shadows racing over the land: the timelapse tell, and idle life that never stops (W.clouds = 0 hides them,
+  // 2 doubles them). Each shadow is three soft rings of a projected ground ellipse, fading in and out at the edges.
+  function groundPoly(W, ctx, x, y, z, rx, ry, n) {
+    var P = W.P;
+    ctx.beginPath();
+    for (var i = 0; i < n; i++) {
+      var a = (i / n) * 2 * PI, s = proj(P, x + Math.cos(a) * rx, y + Math.sin(a) * ry, z);
+      if (i) ctx.lineTo(s[0], s[1]); else ctx.moveTo(s[0], s[1]);
+    }
+    ctx.closePath();
+  }
+  function drawClouds(W, ctx, t) {
+    var k = W.clouds;
+    if (!k) return;
+    var L = W.L, B = W.M.bbox, al0 = W.plan ? 0.08 : 0.24 * (1 - clamp(L.lit || 0, 0, 1)) * clamp(1 - (L.haze || 0) * 0.4, 0.5, 1);
+    var cc = W.plan ? "96,120,140," : "10,18,40,";
+    if (al0 < 0.005) return;
+    var n = Math.round(8 * k), spanX = B.x1 - B.x0 + 16, spanY = B.y1 - B.y0, wind = W.windFn ? W.windFn(t) : 2.4;
+    for (var i = 0; i < n; i++) {
+      var h1 = hash(i * 13 + 5), h2 = hash(i * 31 + 7), h3 = hash(i * 7 + 11);
+      var u = frac(h1 + (t * wind * (0.8 + 0.4 * h3)) / spanX), cx = B.x0 - 8 + u * spanX, cy = B.y0 + h2 * spanY;
+      var r = 4 + h3 * 4, a = al0 * Math.sin(PI * u);
+      if (a < 0.004) continue;
+      // an affine map of the unit disc onto the projected ground ellipse, filled with a soft radial gradient
+      var P = W.P, o0 = proj(P, cx, cy, 0.02), ox = proj(P, cx + r * 1.35, cy, 0.02), oy = proj(P, cx, cy + r, 0.02);
+      if (o0[2] < P.near * 2 || ox[2] < P.near * 2 || oy[2] < P.near * 2) continue;
+      ctx.save();
+      ctx.setTransform(ox[0] - o0[0], ox[1] - o0[1], oy[0] - o0[0], oy[1] - o0[1], o0[0], o0[1]);
+      var g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      g.addColorStop(0, "rgba(" + cc + a.toFixed(4) + ")");
+      g.addColorStop(0.55, "rgba(" + cc + (a * 0.7).toFixed(4) + ")");
+      g.addColorStop(1, "rgba(" + cc + "0)");
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, 0, 1, 0, 2 * PI); ctx.fill();
+      ctx.restore();
+    }
+  }
+  // Pulsing ground markers from W.marker(): a ring that keeps breathing while it is shown.
+  function drawMarkers(W, ctx, t) {
+    for (var i = 0; i < W.markers.length; i++) {
+      var m = W.markers[i];
+      if (t < m.at || t >= m.until) continue;
+      var a = smooth((t - m.at) / 0.35) * (m.until < 1e8 ? 1 - smooth((t - (m.until - 0.35)) / 0.35) : 1);
+      if (a < 0.01) continue;
+      var z = m.z != null ? m.z : W.M.heightAt(m.x, m.y) + 0.03, grow = outBack(clamp((t - m.at) / 0.6, 0, 1));
+      ctx.lineJoin = "round";
+      for (var w = 0; w < 2; w++) {
+        var ph = frac((t - m.at) / 1.4 + w * 0.5), rr = m.r * (0.6 + ph * 1.1) * grow;
+        groundPoly(W, ctx, m.x, m.y, z, rr, rr, 40);
+        ctx.strokeStyle = css(m.color, a * (1 - ph) * 0.9); ctx.lineWidth = 4; ctx.stroke();
+      }
+      groundPoly(W, ctx, m.x, m.y, z, m.r * 0.55 * grow, m.r * 0.55 * grow, 40);
+      ctx.fillStyle = css(m.color, a * 0.22); ctx.fill();
+      ctx.strokeStyle = css(m.color, a); ctx.lineWidth = 5; ctx.stroke();
+    }
+  }
+  World.prototype.marker = function (x, y, o) {
+    o = obj(o);
+    var m = { x: num(x, 0), y: num(y, 0), z: o.z != null ? num(o.z, 0) : null, r: num(o.r, 1.6), at: num(o.at, 0), until: num(o.until, 1e9), color: toRGB(o.color, ACCENT) };
+    this.markers.push(m);
+    return m;
   };
 
   // ========================= plan mode (map-overlay) =========================
@@ -2417,6 +2562,8 @@
       [-1, 1].forEach(function (s) { var a = proj(P, B.a[0] + nx2 * s, B.a[1] + ny2 * s, 0), b = proj(P, B.b[0] + nx2 * s, B.b[1] + ny2 * s, 0); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); });
       ctx.strokeStyle = css(INK, 0.9); ctx.lineWidth = lw; ctx.stroke();
     });
+    drawPlanLife(W, ctx, t, p, lw);
+    drawClouds(W, ctx, t);
     // map frame and compass (inside the safe area)
     var sa = W.labelRegion();
     ctx.strokeStyle = css(INK, 0.75); ctx.lineWidth = 3; ctx.strokeRect(sa.x0 + 4, sa.y0 + 4, sa.x1 - sa.x0 - 8, sa.y1 - sa.y0 - 8);
@@ -2428,9 +2575,59 @@
     ctx.fillStyle = css(INK, 0.35); ctx.fill();
     ctx.beginPath(); ctx.moveTo(0, -rr * 0.9); ctx.lineTo(rr * 0.22, 0); ctx.lineTo(-rr * 0.22, 0); ctx.closePath(); ctx.fillStyle = css(INK, 0.85); ctx.fill();
     ctx.restore();
-    ctx.fillStyle = css(INK, 0.85); ctx.font = mfont(800, 20); ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    var nx3 = Math.cos(-nAng - PI / 2 - PI / 2), ny3 = Math.sin(-nAng - PI / 2 - PI / 2);
-    ctx.fillText("N", cx + nx3 * (rr + 16), cy + ny3 * (rr + 16));
+    ctx.fillStyle = css(INK, 0.9); ctx.font = mfont(800, Math.max(20, MIN_TXT)); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    var nx3 = Math.cos(-nAng - PI / 2 - PI / 2), ny3 = Math.sin(-nAng - PI / 2 - PI / 2), nr = rr + (MIN_TXT ? 30 : 16);
+    ctx.fillText("N", cx + nx3 * nr, cy + ny3 * nr);
+  }
+  // Constant life on the plan, so a top-down map never reads as a still: ink traffic running along the built avenues,
+  // boats on the water lanes and a slow breathing ring on every district that exists. All of it is a function of t.
+  function drawPlanLife(W, ctx, t, p, lw) {
+    var M = W.M, P = W.P, i;
+    if (!W.life) return;
+    ctx.lineJoin = "round";
+    for (i = 0; i < M.districts.length; i++) {
+      var d = M.districts[i];
+      if (p < d.born + 0.01 || !d.lots.length) continue;
+      var k = smooth((p - d.born) / 0.04);
+      for (var w = 0; w < 2; w++) {
+        var ph = frac(t / 2.4 + w * 0.5 + i * 0.137), rr = 1.1 + ph * 2.8;
+        groundPoly(W, ctx, d.cx, d.cy, 0, rr, rr, 40);
+        ctx.strokeStyle = css([181, 101, 43], 0.6 * k * Math.sin(PI * ph)); ctx.lineWidth = Math.max(2.5, lw * 1.6); ctx.stroke();
+      }
+    }
+    var dot = clamp(lw * 2.4, 4, 8), n = 0;
+    function car(x, y, c) { var s0 = proj(P, x, y, 0); ctx.beginPath(); ctx.arc(s0[0], s0[1], dot, 0, 2 * PI); ctx.fillStyle = c ? css(INK, 0.85) : css([181, 101, 43], 0.95); ctx.fill(); }
+    // carts on the old roads (every era), then cars on the long built avenues
+    for (i = 0; i < M.oldRoads.length && n < 24; i++) {
+      var road = M.oldRoads[i], pts = [], cum = [0];
+      for (var q = 0; q < road.length && p >= road[q][2]; q++) { pts.push(road[q]); if (q) cum.push(cum[q - 1] + Math.hypot(road[q][0] - road[q - 1][0], road[q][1] - road[q - 1][1])); }
+      var len = cum[cum.length - 1];
+      if (pts.length < 2 || len < 2) continue;
+      for (var c2 = 0; c2 < 3; c2++, n++) {
+        var f2 = frac(hash(i * 13 + c2 * 7 + 1) + (t * (0.5 + hash(i + c2 * 5) * 0.5) * (c2 % 2 ? 1 : -1)) / len), u2 = f2 * len, j = 1;
+        while (j < cum.length - 1 && cum[j] < u2) j++;
+        var g2 = (u2 - cum[j - 1]) / Math.max(1e-6, cum[j] - cum[j - 1]);
+        car(lerp(pts[j - 1][0], pts[j][0], g2), lerp(pts[j - 1][1], pts[j][1], g2), c2);
+      }
+    }
+    for (i = 0; i < M.carRuns.length && n < 60; i++) {
+      var run = M.carRuns[i];
+      if (p < run.born + 0.01) continue;
+      for (var c = 0; c < 3; c++, n++) {
+        var sgn = (i + c) % 2 ? 1 : -1, uu = frac(hash(i * 7 + c * 31 + 3) + (t * (0.05 + hash(i * 3 + c + 9) * 0.05) * sgn * 8) / Math.max(4, run.n));
+        var rl = Math.hypot(run.bx - run.ax, run.by - run.ay) || 1, ox = (-(run.by - run.ay) / rl) * 0.09 * sgn, oy = ((run.bx - run.ax) / rl) * 0.09 * sgn;
+        car(lerp(run.ax, run.bx, uu) + ox, lerp(run.ay, run.by, uu) + oy, c);
+      }
+    }
+    var nl = M.boatLanes.length, nb = p < 0.08 ? 0 : p < 0.3 ? 3 : 6;
+    for (i = 0; i < nb && nl; i++) {
+      var lane = M.boatLanes[i % nl], dir = i % 2 ? 1 : -1, u = frac(lane.ph + i * 0.37 + (t * lane.sp * dir) / lane.len);
+      var dx = ((lane.b[0] - lane.a[0]) / lane.len) * dir, dy = ((lane.b[1] - lane.a[1]) / lane.len) * dir, x = lerp(lane.a[0], lane.b[0], u), y = lerp(lane.a[1], lane.b[1], u);
+      var a = proj(P, x + dx * 0.35, y + dy * 0.35, 0), b = proj(P, x - dx * 0.3 - dy * 0.14, y - dy * 0.3 + dx * 0.14, 0), e = proj(P, x - dx * 0.3 + dy * 0.14, y - dy * 0.3 - dx * 0.14, 0);
+      var wk = proj(P, x - dx * 1.3, y - dy * 1.3, 0);
+      ctx.beginPath(); ctx.moveTo(b[0] / 2 + e[0] / 2, b[1] / 2 + e[1] / 2); ctx.lineTo(wk[0], wk[1]); ctx.strokeStyle = css(INK, 0.35); ctx.lineWidth = Math.max(1, lw * 0.7); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(e[0], e[1]); ctx.closePath(); ctx.fillStyle = css(INK, 0.85); ctx.fill();
+    }
   }
 
   // ========================= canvas labels =========================
@@ -2440,7 +2637,7 @@
   };
   function lblMetrics(L) {
     if (L._m) return L._m;
-    var size = L.size || (L.big ? (PORTRAIT ? 50 : 44) : PORTRAIT ? 32 : 28), sub = Math.round(size * 0.56);
+    var size = Math.max(MIN_TXT, L.size || (L.big ? (PORTRAIT ? 60 : 44) : PORTRAIT ? 44 : 28)), sub = Math.max(MIN_TXT, Math.round(size * (PORTRAIT ? 0.78 : 0.56)));
     var tw = textW(L.text, 800, size, 0), sw = L.sub ? textW(L.sub, 500, sub, 0) : 0;
     var padX = size * 0.55, padY = size * 0.3;
     var w = Math.max(tw, sw) + padX * 2 + 6, h = size * 1.16 + (L.sub ? sub * 1.3 : 0) + padY * 2;
@@ -2505,7 +2702,7 @@
     var P = W.P, R = W.labelRegion(), resv = reservedAt(W, t), placed = resv.slice(), ink = W.plan, i;
     for (i = 0; i < W.labels.length; i++) {
       var L = W.labels[i];
-      if (t < L.at || t >= L.until) continue;
+      if (t < L.at || t >= L.until || !L.text) continue;
       if (L.pFrom != null && st.p < L.pFrom) continue;
       var a = smooth((t - L.at) / 0.35) * (L.until < 1e8 ? 1 - smooth((t - (L.until - 0.35)) / 0.35) : 1);
       if (a < 0.01) continue;
@@ -2537,7 +2734,7 @@
       ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
       ctx.font = mfont(800, m.size); ctx.fillStyle = ink ? css(INK) : "#fff";
       ctx.fillText(L.text, b.x + m.padX + 3, b.y + m.padY + m.size * 0.9);
-      if (L.sub) { ctx.font = mfont(500, m.sub); ctx.fillStyle = ink ? css(INK, 0.8) : PAL.muted; ctx.fillText(L.sub, b.x + m.padX + 3, b.y + m.padY + m.size * 1.16 + m.sub * 1.0); }
+      if (L.sub) { ctx.font = mfont(600, m.sub); ctx.fillStyle = ink ? css(INK, 0.8) : PAL.muted; ctx.fillText(L.sub, b.x + m.padX + 3, b.y + m.padY + m.size * 1.16 + m.sub * 1.0); }
       ctx.globalAlpha = 1;
       placed.push(b);
       W.REC.push({ kind: "label", label: L.text, x: b.x + W.rect.x, y: b.y + W.rect.y, w: b.w, h: b.h });
@@ -2545,9 +2742,12 @@
     if (!W.showDistricts) return;
     var la = W.labelAlpha ? clamp(num(W.labelAlpha(t), 1), 0, 1) : smooth((t - 0.25) / 0.6);
     if (la < 0.01) return;
-    var size = PORTRAIT ? 24 : 21;
+    // district names: 44 px (portrait) white caps on a soft dark pill (paper pill on the plan), so they read over any
+    // terrain; a name that would touch another label or an overlay fades out instead of overlapping it
+    var size = PORTRAIT ? 44 : 22, shown = 0, maxD = num(W.districtMax, PORTRAIT ? 4 : 8), padD = Math.round(size * 0.42);
     for (i = 0; i < W.M.districts.length; i++) {
       var d = W.M.districts[i];
+      if (shown >= maxD) break;
       if (st.p < d.born || !d.lots.length) continue;
       var al = la * smooth((st.p - d.born) / 0.035);
       if (al < 0.02) continue;
@@ -2558,28 +2758,85 @@
       if (s3[2] < P.near) continue;
       var txt = d.name.toUpperCase();
       if (!d._w || d._ws !== size) { d._w = textW(txt, 800, size, 0.12); d._ws = size; }
-      var bx = clampBox({ x: s3[0] - d._w / 2 - 6, y: s3[1] - 24 - size * 1.1, w: d._w + 12, h: size * 1.3 }, R);
-      var ov = 0;
-      placed.forEach(function (o) { ov = Math.max(ov, overlapArea(bx, o) / (bx.w * bx.h)); });
-      al *= clamp(1 - ov * 2.5, 0, 1);
+      var bx = clampBox({ x: s3[0] - d._w / 2 - padD, y: s3[1] - 26 - size * 1.36, w: d._w + padD * 2, h: size * 1.36 }, R);
+      var ov = 0, bxm = { x: bx.x - 10, y: bx.y - 10, w: bx.w + 20, h: bx.h + 20 };
+      placed.forEach(function (o) { ov = Math.max(ov, overlapArea(bxm, o) / (bx.w * bx.h)); });
+      al *= clamp(1 - ov * 80, 0, 1);
       if (al < 0.02) continue;
       ctx.globalAlpha = al;
       ctx.beginPath(); ctx.moveTo(s3[0], s3[1]); ctx.lineTo(s3[0], bx.y + bx.h);
-      ctx.strokeStyle = ink ? css(INK, 0.8) : "rgba(255,255,255,0.75)"; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.strokeStyle = ink ? css(INK, 0.85) : "rgba(255,255,255,0.85)"; ctx.lineWidth = 2.2; ctx.stroke();
+      ctx.beginPath(); ctx.arc(s3[0], s3[1], 4.5, 0, 2 * PI); ctx.fillStyle = ink ? css(INK) : "#fff"; ctx.fill();
+      roundRect(ctx, bx.x, bx.y, bx.w, bx.h, bx.h / 2);
+      ctx.fillStyle = ink ? "rgba(250,242,222,0.9)" : "rgba(8,13,30,0.7)"; ctx.fill();
+      if (ink) { ctx.strokeStyle = css(INK, 0.6); ctx.lineWidth = 1.6; ctx.stroke(); }
       ctx.font = mfont(800, size); ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.letterSpacing = "0.12em";
-      var tx = bx.x + bx.w / 2, ty = bx.y + bx.h / 2;
-      if (!ink) { ctx.lineWidth = 4; ctx.strokeStyle = "rgba(8,14,30,0.72)"; ctx.lineJoin = "round"; ctx.strokeText(txt, tx + size * 0.06, ty); }
+      var tx = bx.x + bx.w / 2, ty = bx.y + bx.h / 2 + size * 0.04;
       ctx.fillStyle = ink ? css(INK) : "#fff";
       ctx.fillText(txt, tx + size * 0.06, ty);
       ctx.letterSpacing = "0px";
       ctx.globalAlpha = 1;
       placed.push(bx);
       W.REC.push({ kind: "district", label: d.name, x: bx.x + W.rect.x, y: bx.y + W.rect.y, w: bx.w, h: bx.h });
+      shown++;
     }
   }
 
   // ========================= DOM overlays =========================
+  // Background probe: once per frame and stage the world canvases are drawn into a canvas 1/8 the size and read back,
+  // so every text block can measure the terrain right under it. Deterministic: the worlds are a pure function of t and
+  // are always drawn before the overlays update (hook, S.flush).
+  var PK = 8;
+  function probeData(st, t) {
+    if (st._pt === t && st._pd) return st._pd;
+    var w = Math.ceil(FW / PK), h = Math.ceil(FH / PK);
+    if (!st._pc) { var cv = doc.createElement("canvas"); cv.width = w; cv.height = h; st._pc = cv.getContext("2d", { willReadFrequently: true }); }
+    var c = st._pc;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.fillStyle = PAL.bg; c.fillRect(0, 0, w, h);
+    for (var i = 0; i < WORLDS.length; i++) {
+      var W = WORLDS[i];
+      if (W.stage === st) c.drawImage(W.canvas, W.rect.x / PK, W.rect.y / PK, W.cw / PK, W.ch / PK);
+    }
+    st._pd = c.getImageData(0, 0, w, h).data; st._pw = w; st._ph = h; st._pt = t;
+    return st._pd;
+  }
+  // The luminance-weighted grey (0..255) under a frame box: {lo, hi} = 10th and 90th percentile.
+  function bgUnder(st, t, b) {
+    var d = probeData(st, t), w = st._pw, h = st._ph, vals = [];
+    var x0 = clamp(Math.floor(b.x / PK), 0, w - 1), x1 = clamp(Math.ceil((b.x + b.w) / PK), x0 + 1, w);
+    var y0 = clamp(Math.floor(b.y / PK), 0, h - 1), y1 = clamp(Math.ceil((b.y + b.h) / PK), y0 + 1, h);
+    for (var y = y0; y < y1; y++) for (var x = x0; x < x1; x++) { var i = (y * w + x) * 4; vals.push(0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]); }
+    vals.sort(function (a, c) { return a - c; });
+    var n = vals.length;
+    return { lo: vals[Math.floor(0.1 * (n - 1))], hi: vals[Math.floor(0.9 * (n - 1))] };
+  }
+  // A soft scrim behind one text block: a rounded veil with a wide feathered edge (box-shadow), its strength set every
+  // frame from what is underneath. Light text gets a dark veil dense enough to bring the brightest tenth of the terrain
+  // under it down to a deep grey (bright sand, haze or a golden sky get a dense veil, dark water a light one); ink text
+  // on the plan gets a paper veil the same way. Never below a floor, so the look stays consistent.
+  function scrim(st, el, ink, pad) {
+    var s = div("ct-scrim" + (ink ? " ct-scrim-ink" : ""));
+    st.ui.insertBefore(s, el);
+    showEl(s, false);
+    pad = pad == null ? 12 : pad;
+    var cur = null;
+    return {
+      el: s,
+      // box: the block in frame pixels; alpha: the block's own opacity; tf: its transform (so the veil moves with it)
+      update: function (t, box, alpha, tf) {
+        if (alpha < 0.004) { showEl(s, false); return; }
+        var b = { x: box.x - pad, y: box.y - pad, w: box.w + pad * 2, h: box.h + pad * 2 };
+        var key = b.x + "," + b.y + "," + b.w + "," + b.h;
+        if (key !== cur) { cur = key; s.style.left = px(b.x); s.style.top = px(b.y); s.style.width = px(b.w); s.style.height = px(b.h); }
+        var g = bgUnder(st, t, b);
+        var k = ink ? clamp((214 - g.lo) / Math.max(1, 248 - g.lo), 0.32, 0.9) : clamp((g.hi - 46) / Math.max(1, g.hi - 8), 0.36, 0.88);
+        showEl(s, true);
+        setS(s, "opacity", (Math.round(k * alpha * 200) / 200).toFixed(3));
+        setS(s, "transform", tf || "none");
+      },
+    };
+  }
   function fadeAB(t, at, until, fi, fo) {
     fi = fi || 0.4; fo = fo || 0.35;
     var a = smooth((t - at) / fi);
@@ -2599,7 +2856,7 @@
     el.setAttribute("data-ctbox", "year");
     if (o.ink) el.classList.add("ct-ink");
     var now = o.now != null && isFinite(+o.now) ? +o.now : null;
-    var big = num(o.size, o.small ? (PORTRAIT ? 104 : 84) : PORTRAIT ? 168 : 128);
+    var big = num(o.size, o.small ? (PORTRAIT ? 112 : 84) : PORTRAIT ? 156 : 128);
     var cands = [];
     if (W.sched) W.sched.forEach(function (k) { cands.push(fmtYear(k[1], { now: now })); });
     else for (var i = 0; i <= 4; i++) cands.push(fmtYear(W.yearFn((D * i) / 4), { now: now }));
@@ -2607,18 +2864,23 @@
     var maxW = num(o.maxW, PORTRAIT ? 900 : 600), widest = 0;
     cands.forEach(function (c) { widest = Math.max(widest, textW(c, 800, big, -0.02)); });
     if (widest > maxW) { big *= maxW / widest; widest = maxW; }
-    var eraSize = clamp(big * 0.17, 17, 30), popSize = clamp(big * 0.2, 20, 34);
+    var eraSize = PORTRAIT ? clamp(big * 0.3, 44, 52) : clamp(big * 0.17, 17, 30), popSize = PORTRAIT ? clamp(big * 0.32, 44, 54) : clamp(big * 0.2, 20, 34);
     numEl.style.fontSize = px(big); era.style.fontSize = px(eraSize); pop.style.fontSize = px(popSize);
     var align = o.align || o.pos || (PORTRAIT ? "center" : "left");
-    var x = num(o.x, align === "right" ? SAFE.x1 : align === "center" ? FW / 2 : SAFE.x0), y = num(o.y, SAFE.y0);
+    var x = num(o.x, align === "right" ? SAFE.x1 : align === "center" ? SAFE.cx : SAFE.x0), y = num(o.y, st.topY);
     el.style.top = px(y);
-    var h = eraSize * 1.25 + big * 0.95 + (o.population ? popSize * 1.45 : 0), w = Math.max(widest, 360);
+    // era: one line plus a 0.28em gap; number: 0.95 line; population: a 0.3em gap plus one line (see engine.css)
+    var h = (o.era === false ? 0 : eraSize * 1.28) + big * 0.95 + (o.population ? popSize * 1.3 : 0);
+    var w = Math.max(widest, 360, textW("SKYSCRAPERS", 800, eraSize, 0.16) + 8);
+    if (o.y == null) st.topY = y + h + GAP;
     var bx = x;
-    if (align === "center") { w = Math.max(widest, 420); el.style.left = px(x - w / 2); el.style.width = px(w); el.style.textAlign = "center"; numEl.style.transformOrigin = "center center"; bx = x - w / 2; }
+    if (align === "center") { w = Math.max(w, 420); el.style.left = px(x - w / 2); el.style.width = px(w); el.style.textAlign = "center"; numEl.style.transformOrigin = "center center"; bx = x - w / 2; }
     else if (align === "right") { el.style.right = px(FW - x); el.style.textAlign = "right"; numEl.style.transformOrigin = "right center"; bx = x - w; }
     else el.style.left = px(x);
     var at = num(o.at, 0.05);
-    reserve({ x: bx, y: y, w: w, h: h }, at, 1e9);
+    var box = { x: bx, y: y, w: w, h: h };
+    reserve(box, at, 1e9);
+    var sc0 = o.scrim === false ? null : scrim(st, el, o.ink);
     if (o.era === false) showEl(era, false);
     showEl(pop, !!o.population);
     var popLabel = o.popLabel != null ? str(o.popLabel) : "people";
@@ -2638,6 +2900,7 @@
         var a = smooth((t - at) / 0.3);
         setS(el, "opacity", a.toFixed(3));
         showEl(el, a > 0.004);
+        if (sc0) sc0.update(t, box, a);
       },
     };
     OVERLAYS.push(ov);
@@ -2648,7 +2911,7 @@
     var st = stageOf(root);
     var list = arr(items).map(function (it) { it = obj(it); return { at: num(it.at, 0.4), title: str(it.title), sub: str(it.sub), until: it.until != null ? num(it.until, 1e9) : null }; })
       .filter(function (it) { return it.title || it.sub; }).sort(function (a, b) { return a.at - b.at; });
-    var maxW = num(o.maxW, PORTRAIT ? 960 : 860), bottom = num(o.bottom, SAFE.y1);
+    var maxW = num(o.maxW, PORTRAIT ? SAFE.w : 860), bottom = num(o.bottom, SAFE.y1);
     var padX = 26, padY = 16, barW = 8, gapB = 20, inner = maxW - padX - barW - gapB;
     var els = list.map(function (it, i) {
       var el = div("ct-lt", st.ui);
@@ -2657,10 +2920,10 @@
       div("ct-lt-bar", el);
       var body = div("ct-lt-body", el);
       var tl = it.title ? layoutText(it.title, { weight: 800, size: num(o.size, PORTRAIT ? 56 : 48), maxW: inner, maxLines: 2, lh: 1.08 }) : null;
-      var sl = it.sub ? layoutText(it.sub, { weight: 500, size: PORTRAIT ? 32 : 28, maxW: inner, maxLines: 2, lh: 1.22 }) : null;
+      var sl = it.sub ? layoutText(it.sub, { weight: 600, size: PORTRAIT ? 44 : 28, maxW: inner, maxLines: 2, lh: 1.2 }) : null;
       if (tl) fillText(div("ct-lt-title", body), tl);
-      if (sl) { var se = fillText(div("ct-lt-sub", body), sl); if (tl) se.style.marginTop = "6px"; }
-      var w = Math.ceil(Math.max(tl ? tl.w : 0, sl ? sl.w : 0) + padX + barW + gapB + 4), h = Math.ceil((tl ? tl.h : 0) + (sl ? sl.h + (tl ? 6 : 0) : 0) + padY * 2);
+      if (sl) { var se = fillText(div("ct-lt-sub", body), sl); if (tl) se.style.marginTop = "8px"; }
+      var w = Math.ceil(Math.max(tl ? tl.w : 0, sl ? sl.w : 0) + padX + barW + gapB + 4), h = Math.ceil((tl ? tl.h : 0) + (sl ? sl.h + (tl ? 8 : 0) : 0) + padY * 2);
       var left = o.right ? SAFE.x1 - w : num(o.x, SAFE.x0), top = bottom - h;
       el.style.left = px(left); el.style.top = px(top); el.style.width = px(w); el.style.height = px(h);
       var end = it.until != null ? it.until : i + 1 < list.length ? list[i + 1].at : 1e9;
@@ -2689,9 +2952,9 @@
     if (o.ink) el.classList.add("ct-ink");
     if (o.panel === false) el.classList.add("ct-nopanel");
     var maxW = num(o.maxW, PORTRAIT ? 900 : 1180), padX = o.panel === false ? 0 : 30, padY = o.panel === false ? 0 : 22, inner = maxW - padX * 2;
-    var kl = o.kicker ? layoutText(o.kicker, { weight: 800, size: num(o.kickerSize, PORTRAIT ? 28 : 24), maxW: inner, maxLines: 1, upper: true, ls: 0.16, balance: false }) : null;
+    var kl = o.kicker ? layoutText(o.kicker, { weight: 800, size: num(o.kickerSize, PORTRAIT ? 44 : 24), maxW: inner, maxLines: 1, upper: true, ls: 0.16, balance: false }) : null;
     var tl = o.title ? layoutText(o.title, { weight: 800, size: num(o.size, PORTRAIT ? 80 : 72), maxW: inner, maxLines: num(o.maxLines, 2), lh: 1.06 }) : null;
-    var sl = o.sub ? layoutText(o.sub, { weight: 500, size: num(o.subSize, PORTRAIT ? 34 : 30), maxW: inner, maxLines: 2, lh: 1.22 }) : null;
+    var sl = o.sub ? layoutText(o.sub, { weight: 500, size: num(o.subSize, PORTRAIT ? 44 : 30), maxW: inner, maxLines: 2, lh: 1.2 }) : null;
     var align = o.align || "center", gap = 12, h = padY * 2, w = 0;
     [kl, tl, sl].forEach(function (l, i) {
       if (!l) return;
@@ -2703,18 +2966,22 @@
     w = Math.ceil(w + padX * 2 + 2); h = Math.ceil(h);
     var pos = o.pos || "top", y;
     if (o.y != null) y = num(o.y, SAFE.y0) - (pos === "center" ? h / 2 : pos === "bottom" ? h : 0);
-    else y = pos === "center" ? FH * (PORTRAIT ? 0.4 : 0.42) - h / 2 : pos === "bottom" ? SAFE.y1 - h : SAFE.y0;
-    var x = align === "left" ? num(o.x, SAFE.x0) : align === "right" ? num(o.x, SAFE.x1) - w : num(o.cx, FW / 2) - w / 2;
+    else if (pos === "top") { y = st.topY; if (o.until == null) st.topY = y + h + GAP; }
+    else y = pos === "center" ? FH * (PORTRAIT ? 0.4 : 0.42) - h / 2 : SAFE.y1 - h;
+    var x = align === "left" ? num(o.x, SAFE.x0) : align === "right" ? num(o.x, SAFE.x1) - w : num(o.cx, SAFE.cx) - w / 2;
     el.style.left = px(x); el.style.top = px(y); el.style.width = px(w);
     var at = num(o.at, 0.3), until = o.until != null ? num(o.until, 1e9) : 1e9;
     reserve({ x: x, y: y, w: w, h: h }, at, until);
+    // a panel-less (or ink) headline sits straight on the terrain: give it the adaptive scrim
+    var sc0 = o.scrim === false || (o.panel !== false && !o.ink) ? null : scrim(st, el, o.ink, 16);
     var ov = {
       el: el, box: { x: x, y: y, w: w, h: h },
       update: function (t) {
-        var a = fadeAB(t, at, until, 0.5, 0.45);
+        var a = fadeAB(t, at, until, 0.5, 0.45), tf = "translateY(" + ((1 - outCubic(smooth((t - at) / 0.5))) * 18).toFixed(1) + "px)";
         showEl(el, a > 0.004);
         setS(el, "opacity", a.toFixed(3));
-        setS(el, "transform", "translateY(" + ((1 - outCubic(smooth((t - at) / 0.5))) * 18).toFixed(1) + "px)");
+        setS(el, "transform", tf);
+        if (sc0) sc0.update(t, ov.box, a, tf);
       },
     };
     OVERLAYS.push(ov);
@@ -2730,17 +2997,19 @@
     el.setAttribute("data-ctbox", "tag");
     if (o.ink) el.classList.add("ct-ink");
     var maxW = num(o.maxW, PORTRAIT ? 900 : 620);
-    var nl = layoutText(str(name) || "City", { weight: 800, size: PORTRAIT ? 28 : 28, maxW: maxW, maxLines: 1, upper: true, ls: 0.14, balance: false });
-    var sl = sub ? layoutText(sub, { weight: 500, size: PORTRAIT ? 22 : 20, maxW: maxW, maxLines: 1, balance: false }) : null;
+    var nl = layoutText(str(name) || "City", { weight: 800, size: PORTRAIT ? 48 : 28, maxW: maxW, maxLines: 1, upper: true, ls: 0.14, balance: false });
+    var sl = sub ? layoutText(sub, { weight: 600, size: PORTRAIT ? 44 : 20, maxW: maxW, maxLines: PORTRAIT ? 2 : 1, balance: false }) : null;
     var align = o.align || (PORTRAIT ? "center" : "right");
     fillText(div("ct-tag-name", el), nl, align);
-    if (sl) { var se = fillText(div("ct-tag-sub", el), sl, align); se.style.marginTop = "4px"; }
-    var w = Math.ceil(Math.max(nl.w, sl ? sl.w : 0)), h = Math.ceil(nl.h + (sl ? sl.h + 4 : 0));
-    var x = align === "left" ? num(o.x, SAFE.x0) : align === "center" ? num(o.x, FW / 2) - w / 2 : num(o.x, SAFE.x1) - w, y = num(o.y, SAFE.y0);
+    if (sl) { var se = fillText(div("ct-tag-sub", el), sl, align); se.style.marginTop = "6px"; }
+    var w = Math.ceil(Math.max(nl.w, sl ? sl.w : 0)), h = Math.ceil(nl.h + (sl ? sl.h + 6 : 0));
+    var x = align === "left" ? num(o.x, SAFE.x0) : align === "center" ? num(o.x, SAFE.cx) - w / 2 : num(o.x, SAFE.x1) - w, y = num(o.y, st.topY);
+    if (o.y == null) st.topY = y + h + GAP;
     el.style.left = px(x); el.style.top = px(y); el.style.width = px(w + 2);
-    var a0 = num(at, 0.15);
-    reserve({ x: x, y: y, w: w, h: h }, a0, 1e9);
-    var ov = { el: el, h: h, update: function (t) { var a = smooth((t - a0) / 0.4); showEl(el, a > 0.004); setS(el, "opacity", a.toFixed(3)); } };
+    var a0 = num(at, 0.15), box = { x: x, y: y, w: w, h: h };
+    reserve(box, a0, 1e9);
+    var sc0 = o.scrim === false ? null : scrim(st, el, o.ink);
+    var ov = { el: el, h: h, update: function (t) { var a = smooth((t - a0) / 0.4); showEl(el, a > 0.004); setS(el, "opacity", a.toFixed(3)); if (sc0) sc0.update(t, box, a); } };
     OVERLAYS.push(ov);
     return ov;
   }
@@ -2750,9 +3019,9 @@
     var st = stageOf(root), el = div("ct-chip", st.ui);
     el.setAttribute("data-ctbox", "chip");
     var ys = PORTRAIT ? 64 : 58, maxW = num(o.maxW, PORTRAIT ? 440 : 520);
-    var top = o.kicker ? layoutText(o.kicker, { weight: 800, size: PORTRAIT ? 22 : 20, maxW: maxW - 44, maxLines: 1, upper: true, ls: 0.14, balance: false }) : null;
+    var top = o.kicker ? layoutText(o.kicker, { weight: 800, size: PORTRAIT ? 44 : 20, maxW: maxW - 44, maxLines: 1, upper: true, ls: 0.14, balance: false }) : null;
     var yl = layoutText(str(o.big), { weight: 800, size: num(o.size, ys), maxW: maxW - 44, maxLines: 1, balance: false });
-    var ll = o.label ? layoutText(o.label, { weight: 600, size: PORTRAIT ? 28 : 24, maxW: maxW - 44, maxLines: 2, lh: 1.2 }) : null;
+    var ll = o.label ? layoutText(o.label, { weight: 600, size: PORTRAIT ? 44 : 24, maxW: maxW - 44, maxLines: 2, lh: 1.2 }) : null;
     var align = o.align || "left";
     if (top) fillText(div("ct-chip-k", el), top, align);
     fillText(div("ct-chip-y", el), yl, align);
@@ -2784,15 +3053,17 @@
     var nEl = div("ct-stat-n", el), lEl = div("ct-stat-l", el);
     var size = PORTRAIT ? 92 : 84, unit = str(o.unit), maxV = Math.max(1, num(o.max, 100));
     var wN = textW(V.format(maxV) + unit, 800, size, 0) + 10;
-    var ll = layoutText(str(o.label) || "height", { weight: 700, size: PORTRAIT ? 26 : 24, maxW: 420, maxLines: 1, upper: true, ls: 0.14, balance: false });
+    var ll = layoutText(str(o.label) || "height", { weight: 800, size: PORTRAIT ? 44 : 24, maxW: 560, maxLines: 1, upper: true, ls: 0.14, balance: false });
     nEl.style.fontSize = px(size);
     fillText(lEl, ll, o.align || "right");
     var w = Math.ceil(Math.max(wN, ll.w)), h = Math.ceil(size * 1.0 + ll.h + 6);
     var align = o.align || "right";
-    var x = align === "right" ? num(o.x, SAFE.x1) - w : num(o.x, SAFE.x0), y = num(o.y, SAFE.y0 + 120);
+    var x = align === "right" ? num(o.x, SAFE.x1) - w : num(o.x, SAFE.x0), y = num(o.y, st.topY);
+    if (o.y == null) st.topY = y + h + GAP;
     el.style.left = px(x); el.style.top = px(y); el.style.width = px(w); el.style.textAlign = align;
-    var at = num(o.at, 0.5);
-    reserve({ x: x, y: y, w: w, h: h }, at, 1e9);
+    var at = num(o.at, 0.5), box = { x: x, y: y, w: w, h: h };
+    reserve(box, at, 1e9);
+    var sc0 = o.scrim === false ? null : scrim(st, el, o.ink);
     var last = null;
     var ov = {
       el: el,
@@ -2800,6 +3071,7 @@
         var a = smooth((t - at) / 0.4);
         showEl(el, a > 0.004);
         setS(el, "opacity", a.toFixed(3));
+        if (sc0) sc0.update(t, box, a);
         var v = Math.round(clamp(num(o.value(t), 0), 0, maxV)), txt = V.format(v) + unit;
         if (txt !== last) { last = txt; nEl.textContent = txt; }
       },
@@ -3495,5 +3767,20 @@
     mixLight: function (a, b, k) { return mixLight(a, b, clamp(num(k, 0), 0, 1)); },
     applyCamera: applyCamera,
     hash: function (n) { return hash(Math.round(num(n, 0) * 9973)); },
+    cue: cue,
   };
+  // S.city.cue(word, fallback, after): the second a word is spoken in this scene (V.find), else a safe fallback.
+  // fallback is a fraction of the scene (0..1, default 0.5). A word that is not in the narration at all is a typo in
+  // the shot code, so it is reported (V.error) instead of silently landing at 0 s the way V.at does.
+  function cue(word, fallback, after) {
+    var t = V.find(word, num(after, 0));
+    if (t != null) return t;
+    if (V.words.length) {
+      var key = normWord(String(word).split(/\s+/)[0] || ""), hit = false;
+      str(V.narration).split(/\s+/).forEach(function (w) { if (normWord(w) === key) hit = true; });
+      if (!hit) V.error('[skyline-rush] cue word "' + word + '" is not in this scene\'s narration');
+    }
+    var est = narrationEstimate(word, num(after, 0));
+    return clamp(est != null ? est : num(fallback, 0.5) * D, 0, D);
+  }
 })();

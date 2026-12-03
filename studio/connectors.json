@@ -1,0 +1,209 @@
+{
+  "version": 1,
+  "note": "Which outside tool does which job at which stage, and what the kit does with none of them. Only connectors the kit is tied into are listed (see tied_in in suggestions.json). Every stage works on the kit's own code alone, so a connector only ever adds. Each stage shows two paths: with the connector, and without.",
+  "stages": [
+    {
+      "id": "research",
+      "title": "Research (topics, competitors, what people ask)",
+      "builtin": "web search in the session, kit sources, kit hook",
+      "options": [
+        {
+          "tool": "apify",
+          "role": "pull other accounts' posts and a hashtag's top posts with their numbers"
+        }
+      ]
+    },
+    {
+      "id": "script",
+      "title": "Hook and script",
+      "builtin": "kit hook, kit script, kit score, kit direct (all code, no outside tool)",
+      "options": []
+    },
+    {
+      "id": "voice",
+      "title": "Voice",
+      "builtin": "a voice-only recording of your own (the free built-in voice is for the kit's own tests, never for a reel)",
+      "options": [
+        {
+          "tool": "elevenlabs",
+          "role": "a natural voice with stress and pauses"
+        },
+        {
+          "tool": "other-voice",
+          "role": "any other voice you connect"
+        }
+      ]
+    },
+    {
+      "id": "shots",
+      "title": "Shots (the picture)",
+      "builtin": "every shot is code the style draws (the norm)",
+      "options": [
+        {
+          "tool": "blender",
+          "role": "a 3D clip made with /blender-shot, used as a component inside a shot"
+        },
+        {
+          "tool": "higgsfield",
+          "role": "a generated clip or image for one shot, quoted first and kept under the reel's ceiling"
+        },
+        {
+          "tool": "other-generated-video",
+          "role": "any other generator, recorded the same way"
+        }
+      ]
+    },
+    {
+      "id": "motion",
+      "title": "Motion design (titles, kinetic type, stings)",
+      "builtin": "the kit's own styles, shot vocabulary and Blender recipes",
+      "options": [
+        {
+          "tool": "hyperframes",
+          "role": "a ready HTML motion block or a second renderer"
+        },
+        {
+          "tool": "motion-skills",
+          "role": "a motion-design skill pack for kinetic type, data-viz, lower thirds"
+        },
+        {
+          "tool": "motion-graphics-skills",
+          "role": "a motion brief writer"
+        }
+      ]
+    },
+    {
+      "id": "footage",
+      "title": "Your own footage (UGC, recordings)",
+      "builtin": "the kit renders reels from code; bring your own clips and edit them in your editor",
+      "options": [
+        {
+          "tool": "ffmpeg-skill",
+          "role": "cut, silence removal, captions, reframe, loudness and delivery checks on your footage"
+        },
+        {
+          "tool": "claude-shorts",
+          "role": "long recording into vertical shorts"
+        },
+        {
+          "tool": "yt-dlp",
+          "role": "fetch a video you name for analysis"
+        }
+      ]
+    },
+    {
+      "id": "stills",
+      "title": "Covers and stills",
+      "builtin": "kit cover and the style's own drawing; or any picture you made in your own design tool, put on with kit cover --image",
+      "options": [
+        {
+          "tool": "canva",
+          "role": "Claude designs, exports and imports a cover, slide or ad image itself (/canva-design), and redoes it until the words sit inside the safe area"
+        },
+        {
+          "tool": "adobe-firefly",
+          "role": "a generated or edited still"
+        },
+        {
+          "tool": "adobe-connector",
+          "role": "assets from the brand's Adobe library"
+        },
+        {
+          "tool": "blender",
+          "role": "a 3D still for the cover (/blender-shot)"
+        }
+      ]
+    },
+    {
+      "id": "music",
+      "title": "Music",
+      "builtin": "no music: voice and effects only",
+      "options": [
+        {
+          "tool": "uppbeat",
+          "role": "licensed music, recorded with kit licensed add"
+        },
+        {
+          "tool": "epidemic-sound",
+          "role": "licensed music and effects, recorded with kit licensed add"
+        }
+      ]
+    },
+    {
+      "id": "sfx",
+      "title": "Sound effects",
+      "builtin": "the real-sound step (CC0 recordings placed on the words, kit soundplan)",
+      "options": [
+        {
+          "tool": "epidemic-sound",
+          "role": "licensed effects"
+        }
+      ]
+    },
+    {
+      "id": "dm",
+      "title": "Comment-to-DM replies",
+      "builtin": "end the reel on a save or follow ask (the kit does this until a keyword is tested)",
+      "options": [
+        {
+          "tool": "manychat",
+          "role": "comment the keyword, get a public reply and then the DM"
+        }
+      ],
+      "doc": "template/docs/auto-reply.md"
+    },
+    {
+      "id": "post",
+      "title": "Posting",
+      "builtin": "a posting card: you post the exported mp4 by hand",
+      "options": [
+        {
+          "tool": "meta",
+          "role": "schedule the approved reel to Instagram, a Facebook Page and Threads through the publisher"
+        },
+        {
+          "tool": "cloudflare",
+          "role": "hosts the publisher so it posts at the time you chose"
+        },
+        {
+          "tool": "youtube",
+          "role": "also post it as a YouTube Short"
+        },
+        {
+          "tool": "tiktok",
+          "role": "also post it to TikTok"
+        }
+      ],
+      "doc": "template/docs/connect.md (the publisher, Meta app, Cloudflare)"
+    },
+    {
+      "id": "feedback",
+      "title": "Feedback (your numbers)",
+      "builtin": "type each posted reel's numbers into brand/insights.csv, then kit learn",
+      "options": [
+        {
+          "tool": "meta",
+          "role": "your real numbers read for you, matched to each reel"
+        },
+        {
+          "tool": "telegram",
+          "role": "a daily summary on your phone"
+        }
+      ],
+      "doc": "template/docs/after-posting.md (or connect Instagram numbers, docs/connect.md)"
+    }
+  ],
+  "plan_tools": {
+    "blender": [
+      "blender"
+    ],
+    "generated": [
+      "higgsfield",
+      "other-generated-video"
+    ],
+    "clip": [
+      "uppbeat",
+      "epidemic-sound"
+    ]
+  }
+}

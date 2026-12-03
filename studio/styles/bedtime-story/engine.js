@@ -619,33 +619,113 @@
   // ------------------------- the book (page, layers, frame loop) -------------------------
   var B = null;
   function SAFE() {
-    if (PORT) return { x0: (60 / 1080) * W, y0: (250 / 1920) * H, x1: (1020 / 1080) * W, y1: (1450 / 1920) * H };
+    // the kit's one safe zone for 9:16 (Instagram / TikTok cover the right 120 px and the bottom 300 px)
+    if (PORT) return { x0: (60 / 1080) * W, y0: (250 / 1920) * H, x1: (960 / 1080) * W, y1: (1620 / 1920) * H };
     return { x0: W * 0.07, y0: H * 0.07, x1: W * 0.93, y1: H * 0.93 };
   }
+  var PM = 0; // paper overscan (px on each side) so the floating page never shows its own edge
   function book(root, o) {
     o = obj(o);
     root = root || V.root();
     var el = div("sb", root);
     place(el, 0, 0, W, H);
-    paperCanvas = paintPaper(W, H, 77);
-    el.appendChild(paperCanvas);
+    var pg = div("sb-pagecam", el);           // the whole page floats in this (the camera's float)
+    place(pg, 0, 0, W, H);
+    PM = Math.round(u(44));
+    paperCanvas = paintPaper(W + 2 * PM, H + 2 * PM, 77);
+    paperCanvas.style.left = -PM + "px"; paperCanvas.style.top = -PM + "px";
+    pg.appendChild(paperCanvas);
     var L = {};
-    ["back", "mid", "cast", "front", "text", "fx"].forEach(function (k) { L[k] = div("sb-layer sb-" + k, el); });
+    ["back", "mid", "cast", "front", "text", "fx"].forEach(function (k) { L[k] = div("sb-layer sb-" + k, pg); });
     var gr = mkCanvas(W, H, "sb-grain"), gctx = gr.getContext("2d");
     grainFill(gctx, W, H, 0.55, 1);
     grainFill(gctx, W, H, 0.35, 1.9);
     el.appendChild(gr);
     L.top = div("sb-layer sb-top", el);
-    var st = { el: el, L: L, ups: [], boxes: [], chars: [], tl: V.timeline(), id: (B ? B.id + 1 : 1) };
+    var st = { el: el, pg: pg, L: L, ups: [], boxes: [], chars: [], tl: V.timeline(), id: (B ? B.id + 1 : 1), cam: newCam(o.camera), M: camAt(null, 0) };
     B = st;
-    V.onFrame(function (t) { for (var i = 0; i < st.ups.length; i++) st.ups[i](t); });
-    st.api = { el: el, back: L.back, mid: L.mid, cast: L.cast, front: L.front, text: L.text, fx: L.fx, top: L.top, tl: st.tl, safe: SAFE(), onFrame: function (fn) { onFrame(fn); return st.api; } };
+    V.onFrame(function (t) {
+      st.M = camAt(st.cam, t);
+      applyCam(st, st.M);
+      for (var i = 0; i < st.ups.length; i++) st.ups[i](t);
+    });
+    st.api = { el: el, back: L.back, mid: L.mid, cast: L.cast, front: L.front, text: L.text, fx: L.fx, top: L.top, tl: st.tl, safe: SAFE(), camera: camApi(st), onFrame: function (fn) { onFrame(fn); return st.api; } };
     if (o.turn !== false) pageTurn(0, o.turnDur);
     return st.api;
   }
   function ensure() { if (!B) book(V.root(), { turn: false }); return B; }
+
+  // ------------------------- the camera (a filmed book: the page floats, the picture pushes in) -------------------------
+  // Two parts, both pure functions of t, so no frame ever stands still:
+  // - float: the whole page (paper, painting frames, cast, text) drifts on a slow loop, translation only, at most
+  //   FLOAT_X px sideways and FLOAT_Y px up/down, so text laid out inside S.layout() rects stays in the safe zone;
+  // - zoom: the picture (the paint inside each painting's frame, washes in mid, the cast, objects, particles) pushes in
+  //   slowly about a focus (the first painting's centre unless set). Type, the paper and the page turn never zoom.
+  // A picture point P is shown at ox(1-s) + s P + float; a type point at P + float.
+  function floatR() { return { x: u(28), y: u(17) }; }
+  function newCam(o) {
+    var c = { on: o !== false, zoom: 1.06, push: 0.06, float: 1, period: 8, ox: W / 2, oy: H * 0.4, keys: [] };
+    if (o && typeof o === "object") camSet(c, o);
+    return c;
+  }
+  function camSet(c, o) {
+    o = obj(o);
+    if (o.zoom != null) c.zoom = clamp(num(o.zoom, c.zoom), 1, 3);
+    if (o.push != null) c.push = clamp(num(o.push, c.push), -0.3, 1);
+    if (o.float != null) c.float = clamp(num(o.float, c.float), 0, 1);
+    if (o.period != null) c.period = Math.max(2, num(o.period, c.period));
+    var f = focusOf(o.focus);
+    if (f) { c.ox = f[0]; c.oy = f[1]; c.focusSet = true; }
+    if (o.on != null) c.on = !!o.on;
+  }
+  function focusOf(f) {
+    if (!f) return null;
+    if (Array.isArray(f)) return [num(f[0], W / 2), num(f[1], H / 2)];
+    if (f.headCenter) { var h = f.headCenter(0); return [h.x, h.y]; }
+    if (f.x != null && f.y != null) return [num(f.x, W / 2), num(f.y, H / 2)];
+    return null;
+  }
+  function camAt(c, t) {
+    if (!c || !c.on) return { s: 1, ox: W / 2, oy: H / 2, tx: 0, ty: 0, ax: 0, ay: 0 };
+    var z = c.zoom, ox = c.ox, oy = c.oy;
+    for (var i = 0; i < c.keys.length; i++) {
+      var k = c.keys[i];
+      if (t < k.at) break;
+      var p = soft(prog(t, k.at, k.dur));
+      if (k.zoom != null) z = lerp(z, k.zoom, p);
+      if (k.f) { ox = lerp(ox, k.f[0], p); oy = lerp(oy, k.f[1], p); }
+    }
+    var s = z + c.push * clamp(t / Math.max(1, D), 0, 1); // linear: the push never stalls
+    var R = floatR(), w = TAU / c.period;
+    var tx = R.x * c.float * Math.cos(w * t + 0.7), ty = R.y * c.float * Math.sin(w * t + 0.7);
+    return { s: s, ox: ox, oy: oy, tx: tx, ty: ty, ax: ox * (1 - s), ay: oy * (1 - s) };
+  }
+  function applyCam(st, M) {
+    setS(st.pg, "transform", M.tx || M.ty ? "translate(" + f2(M.tx) + "px," + f2(M.ty) + "px)" : "none");
+    var tf = "matrix(" + (+M.s.toFixed(5)) + ",0,0," + (+M.s.toFixed(5)) + "," + f2(M.ax) + "," + f2(M.ay) + ")";
+    ["mid", "cast", "front"].forEach(function (k) { setS(st.L[k], "transform", tf); });
+    var s2 = 1 + (M.s - 1) * 1.15; // particles sit a little nearer the lens
+    setS(st.L.fx, "transform", "matrix(" + (+s2.toFixed(5)) + ",0,0," + (+s2.toFixed(5)) + "," + f2(M.ox * (1 - s2)) + "," + f2(M.oy * (1 - s2)) + ")");
+  }
+  // a frame-space box as the viewer sees it: picture boxes zoom and float, type boxes only float
+  function camBox(b, M, picture) {
+    if (!b || !M) return b;
+    if (!picture) return { x: b.x + M.tx, y: b.y + M.ty, w: b.w, h: b.h, moving: b.moving };
+    return { x: M.ax + M.s * b.x + M.tx, y: M.ay + M.s * b.y + M.ty, w: b.w * M.s, h: b.h * M.s, moving: b.moving };
+  }
+  function camApi(st) {
+    var api = {
+      set: function (o) { camSet(st.cam, o); return api; },
+      to: function (at, dur, o) { o = obj(o); st.cam.keys.push({ at: num(at, 0), dur: Math.max(0.1, num(dur, 1.5)), zoom: o.zoom != null ? clamp(num(o.zoom, 1), 1, 3) : null, f: focusOf(o.focus) }); st.cam.keys.sort(function (a, b) { return a.at - b.at; }); return api; },
+      off: function () { st.cam.on = false; return api; },
+      at: function (t) { return camAt(st.cam, num(t, 0)); },
+      map: function (x, y, t) { var M = camAt(st.cam, t == null ? V.time() : t); return { x: M.ax + M.s * x + M.tx, y: M.ay + M.s * y + M.ty }; },
+    };
+    return api;
+  }
   function onFrame(fn) { if (typeof fn === "function") ensure().ups.push(fn); }
-  function addBox(kind, label, from, to, get) { ensure().boxes.push({ kind: kind, label: label, from: from, to: to == null ? 1e9 : to, get: get }); }
+  // cam: the box is in the camera's picture space (characters, objects), so inspect maps it to the screen
+  function addBox(kind, label, from, to, get, cam) { ensure().boxes.push({ kind: kind, label: label, from: from, to: to == null ? 1e9 : to, get: get, cam: !!cam }); }
   function fixedBox(x, y, w, h) { return function () { return { x: x, y: y, w: w, h: h }; }; }
 
   // A page lifts from the right and turns over to the left (spine at the left edge).
@@ -656,7 +736,7 @@
     place(wrap, 0, 0, W, H);
     wrap.style.perspective = f1(W * 2.2) + "px";
     var face = mkCanvas(W, H, "sb-leaf-paper");
-    face.getContext("2d").drawImage(paperCanvas, 0, 0);
+    face.getContext("2d").drawImage(paperCanvas, PM, PM, W, H, 0, 0, W, H);
     leaf.appendChild(face);
     var shine = div("sb-leaf-shade", leaf);
     var th0 = 68, th1 = 93;
@@ -1063,7 +1143,7 @@
     if (edge === "none") return null;
     var c = mkCanvas(w, h, "sb-edge"), ctx = c.getContext("2d"), r = rng(seed), mn = Math.min(w, h);
     ctx.fillStyle = C.paper; ctx.fillRect(0, 0, w, h);
-    try { ctx.drawImage(paperCanvas, x, y, w, h, 0, 0, w, h); } catch (e) {}
+    try { ctx.drawImage(paperCanvas, x + PM, y + PM, w, h, 0, 0, w, h); } catch (e) {}
     var sides = edge === "soft" || edge === "oval" ? "tblr" : edge, m = mn * 0.075, F = mn * 0.03;
     var x0 = sides.indexOf("l") >= 0 ? m : -m * 3, x1 = sides.indexOf("r") >= 0 ? w - m : w + m * 3;
     var y0 = sides.indexOf("t") >= 0 ? m : -m * 3, y1 = sides.indexOf("b") >= 0 ? h - m : h + m * 3;
@@ -1092,10 +1172,25 @@
     if (loc === "night-sky" && time === "dusk" && o.time !== "dusk") time = "night";
     var x = num(o.x, 0), y = num(o.y, 0), w = Math.max(40, num(o.w, W)), h = Math.max(40, num(o.h, H)), seed = num(o.seed, hstr(loc) % 997 + 3);
     var hz0 = HZ[loc] || [0.5, 0.78];
-    var P = { w: w, h: h, s: Math.min(w / 1.3, h) / 1000, time: time, loc: loc, seed: seed, col: todCol(time), hz: num(o.horizon, hz0[0]), gt: num(o.groundTop, hz0[1]) };
+    // a side that touches the frame is painted PM px further out, so the floating page never shows past it.
+    // Fractions (horizon, groundTop, sun, ground(fx)) stay relative to the box you asked for.
+    var rx = x, ry = y, rw = w, rh = h;
+    var eL = x <= 0.5 ? PM : 0, eT = y <= 0.5 ? PM : 0, eR = x + w >= W - 0.5 ? PM : 0, eB = y + h >= H - 0.5 ? PM : 0;
+    x -= eL; y -= eT; w += eL + eR; h += eT + eB;
+    var fy = function (f) { return (ry + f * rh - y) / h; }, fx = function (f) { return (rx + f * rw - x) / w; };
+    var P = { w: w, h: h, s: Math.min(w / 1.3, h) / 1000, time: time, loc: loc, seed: seed, col: todCol(time), hz: fy(num(o.horizon, hz0[0])), gt: fy(num(o.groundTop, hz0[1])) };
     var el = div("sb-painting", o.parent || st.L.back);
     place(el, x, y, w, h);
-    var inner = div("sb-pt-inner", el);
+    // the camera moves the paint inside the painting's own frame; its deckled edge stays on the page.
+    // A painting put in a camera layer (parent: b.mid ...) already moves with it.
+    var camClip = div("sb-pt-cam", el), camWrap = div("sb-pt-cam", camClip), camInside = !o.parent || o.parent === st.L.back || o.parent === st.L.text;
+    place(camClip, 0, 0, w, h); place(camWrap, 0, 0, w, h);
+    // the camera centres on the first painting unless a focus was set, so the picture zooms into itself
+    if (camInside && !st.cam.focusSet) { st.cam.ox = rx + rw / 2; st.cam.oy = ry + rh * 0.55; st.cam.focusSet = true; }
+    // the paint under a feathered edge is clipped 3 px inside it, so no hairline of paint shows at a sub-pixel float
+    var esides = str(o.edge || "soft").toLowerCase(), es = esides === "none" ? "" : esides === "soft" || esides === "oval" ? "tblr" : esides;
+    if (es) camClip.style.clipPath = "inset(" + ["t", "r", "b", "l"].map(function (k) { return es.indexOf(k) >= 0 ? "3px" : "0px"; }).join(" ") + ")";
+    var inner = div("sb-pt-inner", camWrap);
     place(inner, 0, 0, w, h);
     var ov = 0.05, farW = w * (1 + ov * 2);
     var cSky = mkCanvas(w, h, "sb-pt-layer"), cFar = mkCanvas(farW, h, "sb-pt-layer"), cNear = mkCanvas(w, h, "sb-pt-layer");
@@ -1103,7 +1198,7 @@
     P.far.translate(w * ov, 0);
     if (loc !== "forest" && loc !== "cottage") skyPaint(P, P.sky);
     else { P.sky.fillStyle = C.paper; P.sky.fillRect(0, 0, w, h); }
-    if (Array.isArray(o.sun)) P.sunAt = o.sun; if (o.sun === false) P.noSun = true;
+    if (Array.isArray(o.sun)) P.sunAt = [fx(num(o.sun[0], 0.5)), fy(num(o.sun[1], 0.2))]; if (o.sun === false) P.noSun = true;
     var res = (PAINT[loc] || PAINT.meadow)(P);
     [[P.sky, w, 0.3], [P.far, farW, 0.45], [P.near, w, 0.45]].forEach(function (q, i) { // the paint soaks into the paper
       q[0].save(); if (i === 1) q[0].setTransform(1, 0, 0, 1, 0, 0);
@@ -1126,14 +1221,18 @@
     if (ambient) arr(res.amb).forEach(function (k) { if (k && AMB[k]) sprites.push(AMB[k](P, res, k === "clouds" || k === "birds" || k === "smoke" || k === "boat" || k === "waves" ? ambBack : ambFront)); });
     onFrame(function (t) {
       bm(prog(t, bAt, bDur));
+      if (camInside) {
+        var M = st.M, s = M.s, lx = clamp((1 - s) * (M.ox - x), w - s * w, 0), ly = clamp((1 - s) * (M.oy - y), h - s * h, 0);
+        setS(camWrap, "transform", s === 1 && !lx && !ly ? "none" : "matrix(" + (+s.toFixed(5)) + ",0,0," + (+s.toFixed(5)) + "," + f2(lx) + "," + f2(ly) + ")");
+      }
       var e = soft(t / Math.max(1, D));
       setS(farWrap, "transform", "translateX(" + f1(panPx * (0.5 - e)) + "px)");
       setS(cSky, "transform", "translateX(" + f1(panPx * 0.3 * (0.5 - e)) + "px)");
       for (var i = 0; i < sprites.length; i++) sprites[i](t);
     });
-    var ground = function (fx) { return y + res.ground(clamp(num(fx, 0.5), 0, 1)) * h; };
+    var ground = function (f) { return y + res.ground(clamp(fx(num(f, 0.5)), 0, 1)) * h; };
     return {
-      el: el, x: x, y: y, w: w, h: h, location: loc, time: time, groundY: ground(0.5), ground: ground,
+      el: el, x: rx, y: ry, w: rw, h: rh, location: loc, time: time, groundY: ground(0.5), ground: ground,
       bloom: function (at, dur) { bAt = num(at, bAt); bDur = num(dur, bDur); return this; },
     };
   }
@@ -1512,7 +1611,8 @@
       '<g class="sb-o-rot"><g class="sb-o-w" mask="url(#' + id + 'm)">' + m + '</g><g class="sb-o-p">' + m + "</g></g>";
     (o.parent || st.L.front).appendChild(s);
     var rot = s.querySelector(".sb-o-rot"), circ = s.querySelector("circle"), pens = s.querySelector(".sb-o-p");
-    if (o.rotate) rot.setAttribute("transform", "rotate(" + num(o.rotate, 0) + ")");
+    var rot0 = num(o.rotate, 0);
+    if (rot0) rot.setAttribute("transform", "rotate(" + rot0 + ")");
     var api = { el: s, name: objKey(name) || str(name), x: x, y: y, size: size };
     var mode = null, at = 0, dur = 1, outAt = null, outDur = 0.5, bobA = 0, bobS = 1, bobFrom = 0;
     api.paintOn = function (t0, d) { mode = "paint"; at = num(t0, 0.3); dur = Math.max(0.2, num(d, 1.0)); return api; };
@@ -1522,8 +1622,18 @@
     api.box = function () { return { x: x - size * 0.46, y: y - size * 0.46, w: size * 0.92, h: size * 0.92 }; };
     api.paintOn(o.at == null ? 0.3 : o.at, o.dur);
     if (o.show === true) mode = null;
+    // idle life: a painted thing never freezes once it has landed (a slow sway; .still() turns it off)
+    var idle = o.idle === false ? 0 : num(o.idle, 1), ph = hash(uidN * 3.1) * TAU;
+    api.still = function () { idle = 0; return api; };
+    var parent = o.parent || st.L.front, inCam = parent !== st.L.text && parent !== st.L.top;
+    addBox("object", api.name, 0, null, function (t) {
+      if (mode && t < at) return null;
+      if (outAt != null && t >= outAt + outDur) return null;
+      var b = api.box(); b.moving = mode === "paint" ? t < at + dur : mode === "fade" ? t < at + dur : false; return b;
+    }, inCam);
     onFrame(function (t) {
-      var vis = true, op = 1, dy = 0, sc = 1;
+      var vis = true, op = 1, dy = 0, sc = 1, sway = idle ? Math.sin(t * 0.9 + ph) * 2.2 * idle : 0;
+      if (idle) dy += Math.sin(t * 1.3 + ph * 1.7) * size * 0.012 * idle;
       if (mode === "paint") {
         if (t < at) vis = false;
         else {
@@ -1542,6 +1652,8 @@
       if (!vis) return;
       setS(s, "opacity", f2(op));
       setS(s, "transform", "translate(" + f1(x - size / 2) + "px," + f1(y - size / 2 + dy) + "px) scale(" + f2(sc) + ")");
+      // the sway is an SVG attribute (re-drawn as vectors every frame), so a frame is identical however it was reached
+      setA(rot, "transform", "rotate(" + f2(rot0 + sway) + ")");
     });
     return api;
   }
@@ -1875,7 +1987,7 @@
     function visAt(t) {
       var op = 1, dy = 0, pen = 0, washO = 1;
       if (enterAt != null) {
-        if (t < enterAt && enterHow.indexOf("walk") !== 0) return null;
+        if (t < enterAt) return null; // a walk-in waits off the page, hidden
         var p = prog(t, enterAt, enterDur);
         if (enterHow === "fade") { op = outC(p); dy = (1 - outC(p)) * 14; }
         else if (enterHow === "paint") { pen = 1 - outC(prog(t, enterAt, enterDur * 0.6)); washO = outC(prog(t, enterAt + enterDur * 0.3, enterDur * 0.7)); }
@@ -1972,7 +2084,7 @@
     api.visible = function (t) { return !!visAt(t); };
     api.moving = function (t) { if (follow) { var fo = follow(t) || {}; return !!fo.moving; } var wp = walkPhase(t); return wp.on; };
     st.chars.push(api);
-    addBox("character", key, 0, null, function (t) { if (!visAt(t)) return null; var b = api.box(t); b.moving = api.moving(t); return b; });
+    addBox("character", key, 0, null, function (t) { if (!visAt(t)) return null; var b = api.box(t); b.moving = api.moving(t); return b; }, (o.parent || st.L.cast) !== st.L.text && (o.parent || st.L.cast) !== st.L.top);
     return api;
   }
 
@@ -2001,10 +2113,13 @@
       ind = { lines: capLines, w: capW };
     }
     if (o.maxSize) size = Math.min(size, num(o.maxSize, size));
-    var lay = layoutText(tokens, { size: size, maxW: w, maxH: h, lh: lh, italic: italic, indent: ind, minSize: num(o.minSize, size * 0.45), balanceMin: ind ? 0.78 : 0.45 });
+    // readable on a phone: body text never shrinks under ~40 px unless minSize says so (then it overflows its box and
+    // S.inspect reports the real block, so the safe-area check catches a box that is too small)
+    var minSz = num(o.minSize, Math.min(size, Math.max(u(40), size * 0.6)));
+    var lay = layoutText(tokens, { size: size, maxW: w, maxH: h, lh: lh, italic: italic, indent: ind, minSize: minSz, balanceMin: ind ? 0.78 : 0.45 });
     if (cap && lay.lines.length < capLines) { // too short for a drop cap: fall back to plain text
       tokens = parseRich(text); cap = null; ind = null;
-      lay = layoutText(tokens, { size: size, maxW: w, maxH: h, lh: lh, italic: italic, minSize: size * 0.45 });
+      lay = layoutText(tokens, { size: size, maxW: w, maxH: h, lh: lh, italic: italic, minSize: minSz });
     }
     var el = div("sb-ptext" + (italic ? " sb-it" : ""), o.parent || st.L.text);
     place(el, x, y, w, h);
@@ -2105,7 +2220,7 @@
   // Small-caps line (headings, chapter lines, captions). Shrinks to fit w on one line.
   function label(text, o) {
     o = obj(o);
-    var st = ensure(), x = num(o.x, W * 0.1), y = num(o.y, H * 0.1), w = Math.max(20, num(o.w, W * 0.5)), size = num(o.size, u(34));
+    var st = ensure(), x = num(o.x, W * 0.1), y = num(o.y, H * 0.1), w = Math.max(20, num(o.w, W * 0.5)), size = num(o.size, u(44)), floor = num(o.minSize, Math.min(size, u(34)));
     var el = div("sb-label", o.parent || st.L.text), spn = doc.createElement("span");
     spn.textContent = plain(text); el.appendChild(spn);
     var align = str(o.align) || "left";
@@ -2115,7 +2230,7 @@
     var fs = size;
     el.style.fontSize = f1(fs) + "px";
     place(el, x, y, w);
-    for (var i = 0; i < 24 && spn.getBoundingClientRect().width > w + 1 && fs > 10; i++) { fs *= 0.93; el.style.fontSize = f1(fs) + "px"; }
+    for (var i = 0; i < 24 && spn.getBoundingClientRect().width > w + 1 && fs > floor; i++) { fs = Math.max(floor, fs * 0.93); el.style.fontSize = f1(fs) + "px"; }
     var hh = fs * 1.25, showAt = num(o.at, 0.3), dur = 0.6;
     var tw = Math.min(w, spn.getBoundingClientRect().width), lx = align === "center" ? x + (w - tw) / 2 : align === "right" ? x + w - tw : x;
     var api = { el: el, size: fs, h: hh, box: function () { return { x: lx, y: y, w: tw, h: hh }; } };
@@ -2141,7 +2256,7 @@
     var cols = arr(o.colors).length ? arr(o.colors).map(function (c) { return colorOf(c, C.rust); }) : [C.rust, C.terracotta, C.ochre, C.rose];
     var italic = o.italic !== false, all = !!o.all, tokens = parseRich(text);
     if (all) tokens = tokens.map(function (t) { return { w: t.w, em: true }; });
-    var lay = layoutText(tokens, { size: num(o.size, u(120)), maxW: w, maxH: h, maxLines: num(o.maxLines, 3), lh: num(o.lh, 1.08), italic: false, minSize: u(28) });
+    var lay = layoutText(tokens, { size: num(o.size, u(120)), maxW: w, maxH: h, maxLines: num(o.maxLines, 3), lh: num(o.lh, 1.08), italic: false, minSize: num(o.minSize, u(44)) });
     var el = div("sb-ptitle", o.parent || st.L.text);
     place(el, x, y, w, h);
     el.style.fontSize = f1(lay.size) + "px";
@@ -2181,9 +2296,9 @@
   function bubble(text, o) {
     o = obj(o);
     var st = ensure(), sf = SAFE(), kind = str(o.kind) === "thought" ? "thought" : "speech";
-    var size = num(o.size, u(40)), maxW = Math.max(u(160), Math.min(num(o.maxW, W * 0.42), sf.x1 - sf.x0));
+    var size = num(o.size, u(46)), maxW = Math.max(u(160), Math.min(num(o.maxW, PORT ? W * 0.7 : W * 0.42), sf.x1 - sf.x0));
     var padX = size * (kind === "thought" ? 1.1 : 0.8), padY = size * (kind === "thought" ? 0.85 : 0.6);
-    var lay = layoutText(parseRich(text), { size: size, maxW: maxW - padX * 2, maxLines: num(o.maxLines, 4), lh: 1.3, minSize: size * 0.6 });
+    var lay = layoutText(parseRich(text), { size: size, maxW: maxW - padX * 2, maxLines: num(o.maxLines, 4), lh: 1.3, minSize: num(o.minSize, Math.min(size, u(38))) });
     var bw = lay.w + padX * 2, bh = lay.h + padY * 2;
     var cx = num(o.cx, W / 2), bottom = num(o.bottom, H * 0.5);
     var bx = clamp(cx - bw / 2, sf.x0, sf.x1 - bw), by = Math.max(sf.y0, bottom - bh);
@@ -2557,7 +2672,7 @@
     dottedTrail(path, stopProgress(path, times, 0.1), C.rust, u(5));
     places.forEach(function (q, i) {
       var ob = object(q.landmark || q.name, { x: pos[i][0], y: pos[i][1], size: lsz }).paintOn(tc(times[i] - 0.25), 1.0);
-      addBox("object", q.landmark, 0, null, function (t) { return t < times[i] - 0.25 ? null : ob.box(); });
+      addBox("object", q.landmark, 0, null, function (t) { return t < times[i] - 0.25 ? null : ob.box(); }, true);
       var lw = Math.min(u(340), R.w / Math.max(2, STACK ? 1.6 : n) * 1.3);
       label(q.name, { x: clamp(pos[i][0] - lw / 2, sf.x0, sf.x1 - lw), y: pos[i][1] - lsz * 0.44 - u(44), w: lw, size: u(STACK ? 36 : 34), align: "center", color: C.ink, at: tc(times[i] - 0.1) });
     });
@@ -2590,7 +2705,7 @@
         var t = times[i], cy = y0r + rowH * i + rowH / 2, ox = colX + oS * 0.6;
         wash({ x: ox - oS * 0.7, y: cy - oS * 0.58, w: oS * 1.4, h: oS * 1.16, color: wc[i % wc.length], alpha: 0.6 }).bloom(tc(t - 0.35), 0.8);
         var ob = object(q.object || q.label, { x: ox, y: cy, size: oS }).paintOn(tc(t - 0.2), 1.0);
-        addBox("object", q.object, 0, null, function (tt) { return tt < t - 0.2 ? null : ob.box(); });
+        addBox("object", q.object, 0, null, function (tt) { return tt < t - 0.2 ? null : ob.box(); }, true);
         var lx = colX + oS * 1.3, lw2 = sf.x1 - lx, hasN = str(q.note), lh2 = u(hasN ? 104 : 120);
         var lt = pageText(q.label || q.object, { x: lx, y: cy - (hasN ? u(66) : lh2 / 2), w: lw2, h: lh2, size: u(44), align: "left", valign: hasN ? "bottom" : "center", minSize: u(24) });
         lt.show(tc(t - 0.1), 0.5);
@@ -2632,7 +2747,7 @@
         var nw = labelTime(q.note, "", t);
         if (nw != null) nt.speak(nw - 0.2, nw + 1.5);
       }
-      addBox("object", q.object, 0, null, function (tt) { return tt < t - 0.2 ? null : ob.box(); });
+      addBox("object", q.object, 0, null, function (tt) { return tt < t - 0.2 ? null : ob.box(); }, true);
     });
     if (who) {
       var feet, x, hgt;
@@ -2677,7 +2792,7 @@
       var ox = B.x + B.w / 2, oy = hy + hl.h + u(STACK ? 10 : 20) + objS / 2, tx = ix, tw = iw, ty = oy + objS / 2 + u(STACK ? 16 : 30), th = B.y + B.h * 0.95 - ty;
       wash({ x: ox - objS * 0.7, y: oy - objS * 0.58, w: objS * 1.4, h: objS * 1.16, color: isRight ? C.spring : C.skyLt, alpha: 0.6 }).bloom(t0 + 0.05, 0.8);
       var ob = object(P.object || head, { x: ox, y: oy, size: objS }).paintOn(t0 + 0.15, 1.0);
-      addBox("object", P.object, 0, null, function (t) { return t < t0 + 0.15 ? null : ob.box(); });
+      addBox("object", P.object, 0, null, function (t) { return t < t0 + 0.15 ? null : ob.box(); }, true);
       var n = Math.max(1, pts.length), rowH = Math.min(th / n, u(STACK ? 96 : 120)), after = t0;
       var bsz = u(STACK ? 42 : 44);
       pts.forEach(function (line, i) {
@@ -2937,7 +3052,7 @@
     dreams.forEach(function (q, i) {
       var ox = ccx + (i - (nd - 1) / 2) * (cloud.w * 0.8 / nd), oy = ccy + (i % 2 ? osz * 0.06 : -osz * 0.06);
       var ob = object(q.object, { x: ox, y: oy, size: osz }).paintOn(tc(Math.max(tCloud + 0.4, times[i] - 0.25)), 1.1).bob(u(5), 0.6 + i * 0.15);
-      addBox("object", q.object, 0, null, function (t) { return t < times[i] - 0.25 ? null : ob.box(); });
+      addBox("object", q.object, 0, null, function (t) { return t < times[i] - 0.25 ? null : ob.box(); }, true);
     });
     // a shooting star
     var ss = svg("svg", { class: "sb-amb-svg", width: f1(W), height: f1(H) }, ensure().L.fx), line = svg("path", { fill: "none", stroke: "#F7EBC6", "stroke-width": f1(u(3)), "stroke-linecap": "round" }, ss);
@@ -2996,10 +3111,125 @@
     fireflies({ x: W * 0.05, y: H * 0.1, w: W * 0.9, h: H * 0.8, n: PORT ? 10 : 14, seed: 12, from: 0.6 });
   };
 
+  // ------------------------- authoring helpers (portrait layouts, cues, trails, numbers, cards) -------------------------
+  // Page layouts for the frame. Every rect is px in the frame; text rects sit inside the safe zone, art rects are where
+  // to put S.painting (they may bleed off the frame), feet is a good floor line for the cast inside the safe zone and
+  // castHeight the adult height (300 units) that fills the picture without leaving it (children are ~0.7 of it).
+  function layout(kind, o) {
+    o = obj(o);
+    var sf = SAFE(), sx = W / 1080, sy = H / 1920, R = function (x, y, w, h) { return { x: x * sx, y: y * sy, w: w * sx, h: h * sy }; };
+    var tx = sf.x0 + u(30), tw = sf.x1 - sf.x0 - u(60);
+    kind = str(kind) || "art-top";
+    var L;
+    if (!PORT) {
+      var land = { art: { x: 0, y: 0, w: W * 0.62, h: H }, text: { x: W * 0.66, y: sf.y0 + H * 0.1, w: sf.x1 - W * 0.66, h: (sf.y1 - sf.y0) * 0.8 }, title: { x: W * 0.66, y: sf.y0, w: sf.x1 - W * 0.66, h: H * 0.12 }, feet: H * 0.86, castHeight: H * 0.62 };
+      L = land;
+    } else if (kind === "art-bottom") {
+      L = { title: R(90, 272, 840, 160), text: R(90, 440, 840, 320), art: R(0, 760, 1080, 1160), feet: 1560 * sy, castHeight: 860 * sy };
+    } else if (kind === "full") {
+      L = { title: R(90, 272, 840, 180), art: R(0, 0, 1080, 1920), text: R(110, 1290, 820, 290), card: R(84, 1262, 852, 346), feet: 1190 * sy, castHeight: 820 * sy };
+    } else if (kind === "inset") {
+      L = { title: R(90, 272, 840, 150), art: R(60, 430, 900, 900), text: R(90, 1362, 840, 238), feet: 1250 * sy, castHeight: 640 * sy, edge: "oval" };
+    } else {
+      kind = "art-top";
+      L = { title: R(90, 272, 840, 160), art: R(0, 0, 1080, 1290), text: R(90, 1318, 840, 282), feet: 1170 * sy, castHeight: 820 * sy };
+    }
+    L.kind = kind; L.safe = sf;
+    if (L.text) { L.text.x = Math.max(L.text.x, tx); L.text.w = Math.min(L.text.w, sf.x1 - u(30) - L.text.x); }
+    if (L.title) { L.title.x = Math.max(L.title.x, tx); L.title.w = Math.min(L.title.w, tw); }
+    // the floor line of a painting laid on L.art that puts the feet at L.feet (pass to S.painting as groundTop)
+    L.groundTop = clamp((L.feet - L.art.y) / L.art.h - 0.03, 0.3, 0.92);
+    L.horizon = Math.max(0.18, L.groundTop - 0.24);
+    return L;
+  }
+  // A word's time: the spoken word, else where it sits in the narration, else the fallback (or a proportional guess).
+  // Unlike V.at it never collapses a missing word to 0.
+  function cue(word, after, fallback) {
+    var t = kwFind(word, num(after, 0));
+    if (t == null) t = fallback != null ? num(fallback, 0.5) : clamp(num(after, 0) + 0.4, 0.2, endLimit());
+    return clamp(t, 0, Math.max(0, D - 0.05));
+  }
+  // A painted path (a sandy road and a dotted trail) through points [[x, y], ...] in frame px. The trail draws itself
+  // from `at` over `dur`, or stop by stop with { times: [t0, t1, ...] } (one time per point). Returns
+  // { el, at(f) -> [x, y], point(i), progress(t), walker(name, { height, face }) }. Lives in the camera layer.
+  function trail(points, o) {
+    o = obj(o);
+    var st = ensure(), pts = arr(points).filter(function (p) { return Array.isArray(p) && isFinite(p[0]) && isFinite(p[1]); });
+    if (pts.length < 2) { V.error("[bedtime-story] S.trail needs at least two points"); pts = [[W * 0.3, H * 0.6], [W * 0.7, H * 0.5]]; }
+    var path = smoothPathSamples(pts), times = arr(o.times).map(function (t) { return num(t, 0); });
+    var at = num(o.at, 0.4), dur = Math.max(0.3, num(o.dur, 2.2));
+    var progress = times.length === pts.length ? stopProgress(path, times, 0.1) : function (t) { return path.fr[0] + (path.fr[path.fr.length - 1] - path.fr[0]) * soft(prog(t, at, dur)); };
+    var wd = num(o.width, u(64)), road = o.road !== false;
+    var pc = null;
+    if (road) {
+      pc = mkCanvas(W, H, "sb-pathc"); var pctx = pc.getContext("2d");
+      cbrush(pctx, path.smp, wd, colorOf(o.color, C.sand), 0.9, { passes: 2, blur: 2, seed: 11 });
+      cbrush(pctx, path.smp, wd * 0.66, "#EFE2C2", 0.7, { passes: 1, blur: 3, seed: 12 });
+      pctx.globalCompositeOperation = "source-atop"; grainFill(pctx, W, H, 0.5, 1.2);
+      st.L.mid.insertBefore(pc, st.L.mid.firstChild); place(pc, 0, 0);
+      var bmP = bloomMask(pc, W, H, 5), rAt = num(o.roadAt, Math.max(0, at - 0.6));
+      onFrame(function (t) { show(pc, t >= rAt); bmP(prog(t, rAt, 1.0)); });
+    }
+    var dots = dottedTrail(path, progress, colorOf(o.dots, C.rust), u(6));
+    var api = { el: dots, road: pc, path: path, at: path.at, progress: progress, point: function (i) { return path.at(path.fr[clamp(Math.round(num(i, 0)), 0, path.fr.length - 1)]); } };
+    api.walker = function (name, wo) {
+      wo = obj(wo);
+      var h = num(wo.height, u(420)), c = character(name, { x: pts[0][0], y: pts[0][1], height: h, face: 1 });
+      c.follow(function (t) {
+        var f = progress(t), p = path.at(f), p2 = path.at(progress(t + 0.05)), moving = Math.hypot(p2[0] - p[0], p2[1] - p[1]) > 0.3;
+        return { x: p[0], y: p[1], moving: moving, dir: p2[0] > p[0] + 0.01 ? 1 : p2[0] < p[0] - 0.01 ? -1 : 0, dist: f * path.L };
+      });
+      return c;
+    };
+    return api;
+  }
+  // A big painted numeral that counts up as it is said: S.bigNumber(1200, { x, y, w, size, prefix, suffix, at, dur,
+  // decimals, colors }). x, y is the top-left of the line; w its width (the number is centred in it). Steady type.
+  function bigNumber(value, o) {
+    o = obj(o);
+    var st = ensure(), val = num(value, 0), pre = str(o.prefix), suf = str(o.suffix);
+    var dec = o.decimals != null ? clamp(Math.round(num(o.decimals, 0)), 0, 3) : Math.abs(val % 1) > 1e-9 ? Math.min(2, (String(val).split(".")[1] || "").length) : 0;
+    var finalTxt = pre + V.format(val, dec, true) + suf, sf = SAFE();
+    var x = num(o.x, sf.x0), w = num(o.w, sf.x1 - x), y = num(o.y, H * 0.3);
+    var size = Math.min(num(o.size, u(300)), (w * 0.98) / Math.max(1, measure(finalTxt, 100, false) / 100));
+    var at = num(o.at, 0.5), dur = Math.max(0.2, num(o.dur, 1.2));
+    var cols = arr(o.colors).length ? arr(o.colors).map(function (c) { return colorOf(c, C.rust); }) : [C.rust, C.terracotta, C.ochre, C.rose];
+    var nEl = div("sb-number", o.parent || st.L.text), url = textureURL(600, 360, cols, num(o.seed, 77));
+    place(nEl, x, y, w, size * 1.05);
+    nEl.style.fontSize = f1(size) + "px";
+    var span = doc.createElement("span");
+    span.className = "sb-paint"; span.style.backgroundImage = "url(" + url + ")";
+    nEl.appendChild(span);
+    var nw = measure(finalTxt, size, false);
+    onFrame(function (t) {
+      var q = prog(t, at, dur), vis = t >= at;
+      show(nEl, vis);
+      if (!vis) return;
+      var v = val * outC(q), txt = pre + (q >= 1 ? V.format(val, dec, true) : V.format(dec ? v : Math.round(v), dec, true)) + suf;
+      if (span.textContent !== txt) span.textContent = txt;
+      setS(nEl, "opacity", f2(outC(prog(t, at, 0.3))));
+      // once counted it keeps a slow breath, so the number never freezes
+      setS(nEl, "transform", "scale(" + f3(0.9 + 0.1 * outC(prog(t, at, 0.6)) + 0.012 * Math.sin((t - at) * 1.6)) + ")");
+    });
+    var api = { el: nEl, size: size, box: function () { return { x: x + (w - nw) / 2, y: y + size * 0.1, w: nw, h: size * 0.9 }; }, top: y, bottom: y + size * 1.05 };
+    addBox("number", finalTxt, 0, null, function (t) { return t < at ? null : api.box(); });
+    return api;
+  }
+  // A cream paper card (a solid wash) for text over a painting; steady, in the text layer under the words.
+  function card(o) {
+    o = obj(o);
+    var st = ensure();
+    var c = wash({ x: num(o.x, SAFE().x0), y: num(o.y, H * 0.66), w: num(o.w, SAFE().x1 - SAFE().x0), h: num(o.h, u(300)), color: o.color || C.cream, shape: o.shape || "rect", alpha: num(o.alpha, 0.9), solid: true, pencil: o.pencil !== false, parent: o.parent || st.L.text, seed: o.seed }).bloom(num(o.at, 0.2), num(o.dur, 0.7));
+    var par = c.el.parentNode; if (par) par.insertBefore(c.el, par.firstChild); // under any words already set
+    return c;
+  }
+  function f3(n) { return Math.round(n * 1000) / 1000; }
+
   // ------------------------- render, fallback, inspect -------------------------
   function render(id, root, props) {
     if (!TPL[id]) throw new Error("Unknown template: " + id);
     TPL[id](root || V.root(), obj(props));
+    if (B) B.cam.float = 0; // the internal templates lay text edge to edge in the safe zone: keep their page still
   }
   function fallback(root, narration) {
     try {
@@ -3012,7 +3242,7 @@
       var pt = painting({ location: "meadow", time: "day", x: pr.x, y: pr.y, w: pr.w, h: pr.h });
       var c = character("wren", { x: pr.x + pr.w * 0.5, y: pt.ground(0.5), height: pr.h * 0.6, face: 1 }).enter(0.2);
       talkAll(c);
-      var tb = !STACK ? { x: W * 0.66, y: sf.y0, w: sf.x1 - W * 0.66, h: sf.y1 - sf.y0 } : { x: sf.x0, y: H * 0.56, w: sf.x1 - sf.x0, h: sf.y1 - H * 0.56 };
+      var tb = !STACK ? { x: W * 0.66, y: sf.y0, w: sf.x1 - W * 0.66, h: sf.y1 - sf.y0 } : { x: sf.x0 + u(30), y: H * 0.56, w: sf.x1 - sf.x0 - u(60), h: sf.y1 - H * 0.56 - u(20) }; // room for the float
       pageText(text, { x: tb.x, y: tb.y, w: tb.w, h: tb.h, size: u(46) }).show(0.3).speak(0.3, endLimit());
     } catch (e) { V.error("[storybook fallback] " + (e && e.message ? e.message : e)); }
   }
@@ -3024,6 +3254,7 @@
       var b = null;
       try { b = bx.get(t); } catch (e) { b = null; }
       if (!b) return;
+      b = camBox(b, camAt(B.cam, t), bx.cam);
       out.push({ kind: bx.kind, label: bx.label, x: b.x, y: b.y, w: b.w, h: b.h, moving: !!b.moving });
     });
     return out;
@@ -3063,5 +3294,11 @@
   S.render = render;
   S.fallback = fallback;
   S.inspect = inspect;
+  S.layout = layout;
+  S.cue = cue;
+  S.trail = trail;
+  S.bigNumber = bigNumber;
+  S.card = card;
+  S.camera = function (o) { var st = ensure(); if (o) camSet(st.cam, o); return st.api ? st.api.camera : camApi(st); };
   S.flush = function () { if (B) for (var i = 0; i < B.ups.length; i++) B.ups[i](V.time()); };
 })();

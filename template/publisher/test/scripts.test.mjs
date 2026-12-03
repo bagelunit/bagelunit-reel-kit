@@ -91,15 +91,15 @@ test('the video length is checked for every place it goes', () => {
   const c = checkReel(workspace({ seconds: 42.5 }).reel, { at, platforms: 'instagram,facebook' });
   assert.deepEqual(c.problems, []); assert.equal(c.seconds, 42.5);
 });
-test('review bar: a reel with no review or under 90/100 is refused, the owner\'s recorded override is accepted', () => {
+test('review bar: a reel with no review or under 80/100 is refused, the owner\'s recorded override is accepted', () => {
   assert.equal(reviewScore('Review: meets the bar (92/100; weakest: x)'), 92);
   assert.equal(reviewScore('Review: close (4.3/5; weakest: x)'), 86);
   assert.equal(reviewScore('Review: meets the bar'), null);
   const T = (review, extra = '') => `## Gate C\n\n### t\n- File: r.mp4 | sha256: aaaaaaaaaaaa\n${review ? `- ${review}\n` : ''}${extra}`;
-  assert.equal(reviewProblem(T('Review: meets the bar (90/100; ok)')), '');
-  assert.equal(reviewProblem(T('Review: meets the bar (4.5/5; ok)')), '');                      // the older scale: 4.5 out of 5 is 90
+  assert.equal(reviewProblem(T('Review: meets the bar (80/100; ok)')), '');
+  assert.equal(reviewProblem(T('Review: meets the bar (4/5; ok)')), '');                      // the older scale: 4 out of 5 is 80
   assert.match(reviewProblem(T(null)), /no review on record/);
-  assert.match(reviewProblem(T('Review: close (89/100; ok)')), /scores 89\/100 .* 90 or more/);
+  assert.match(reviewProblem(T('Review: close (79/100; ok)')), /scores 79\/100 .* 80 or more/);
   assert.match(reviewProblem(T('Review: close (95/100; says close)')), /scores 95\/100/);       // the verdict words must say "meets the bar" too
   assert.match(reviewProblem(T('Review: meets the bar')), /no score/);
   assert.match(reviewProblem(T('Review: close (60/100; x)')), /--skip-review/);

@@ -9,9 +9,9 @@ Errors fail the run (exit 3); warnings and notes do not. No findings prints "lin
 Rule codes
   SHOT-LEN       error    a shot is shorter than 1.0 s or longer than 5.0 s
   FACE-LEN       error    a shot that shows the presenter or the face holds longer than 2.0 s (talking reels: 3.0 s, the cadence
-                          in modes/talking/GUIDE.md is a cut every 1.5-3 s, so the face layouts there are allowed that long)
+                          in styles/talking/GUIDE.md is a cut every 1.5-3 s, so the face layouts there are allowed that long)
   ADJ-SAME       error    two neighbouring shots share a layout (talking reels: a warning for a pair, an error from the third in a
-                          row, because modes/talking/GUIDE.md allows one layout twice but never three times)
+                          row, because styles/talking/GUIDE.md allows one layout twice but never three times)
   CUT-WORD       error    a cut lands inside a spoken word: it must fall in a gap between words, or at most 2 frames (at 30 fps)
                           after a word starts (build/words.json)
   RHYTHM         error    three shots in a row whose lengths are all within 0.3 s of each other (a metronome)
@@ -102,7 +102,7 @@ console.log(JSON.stringify(out.cuts.map((c) => ({ id: c.id, t0: c.t0, t1: c.t1, 
 def from_depth_cuts(project, mode):
     if mode != 'depth' or not (project / 'cuts.js').is_file() or not load_words(project):
         return [], ''
-    runtime = (KIT_ROOT / 'modes' / 'depth' / 'runtime' / 'cutlist.js').as_uri()
+    runtime = (KIT_ROOT / 'styles' / 'depth' / 'runtime' / 'cutlist.js').as_uri()
     try:
         done = subprocess.run(['node', '--input-type=module', '-e', DEPTH_PLAN % json.dumps(runtime), str(project / 'reel.json'),
                                str(project / 'build' / 'words.json'), (project.as_uri() + '/')], capture_output=True, text=True, timeout=60)

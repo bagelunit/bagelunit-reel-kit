@@ -8,6 +8,7 @@
 }
 .iso-canvas { position: absolute; left: 0; top: 0; display: block; }
 .iso-head { position: absolute; width: max-content; z-index: 2; }
+.iso-scrim { position: absolute; left: 0; top: 0; width: 100%; z-index: 1; pointer-events: none; }
 .iso-head-c { text-align: center; }
 .iso-kicker {
   display: inline-block;
@@ -23,6 +24,7 @@
 .iso-sub { font-weight: 700; line-height: 1.25; margin-top: 0.35em; text-wrap: balance; }
 .iso-caption {
   position: absolute;
+  box-sizing: border-box;
   z-index: 2;
   width: max-content;
   padding: 0.42em 1em 0.48em;
@@ -48,6 +50,7 @@
   box-shadow: 0 8px 22px rgba(20, 24, 56, 0.25);
 }
 .iso-plate {
+  box-sizing: border-box;
   padding: 0.28em 0.75em 0.36em;
   border-radius: 18px;
   box-shadow: 0 6px 18px rgba(20, 24, 56, 0.16);

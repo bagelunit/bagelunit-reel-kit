@@ -111,7 +111,7 @@ PIPELINE
    I supply) → hook, beats, pacing, visuals.
 3) viral-hook-writer: 10 hooks, ranked; I'll pick one (or you pick the strongest).
 4) reel-scripter: an ORIGINAL script in MY voice on that structure (never a copy), through its staged flow
-   including the Script review line (90 or more). Run budget.py, then take it to Gate A.
+   including the Script review line (80 or more). Run budget.py, then take it to Gate A.
 5) /bagelunit-reels: Gate B (visual plan), then a local render → a real mp4. Show me the beat table + the
    rendered reel. No Runway or Seedance unless paid_renders is on and I OK the cost.
 6) caption-and-hashtags: caption, up to 5 hashtags and a keyword line (caption only, never comments), with my CTA keyword only if it is

@@ -1,0 +1,66 @@
+{
+ "viewer": "a renter who is about to move out",
+ "promise": "get your rental deposit back on time with one email on move-out day",
+ "announced_count": 0,
+ "beats": [
+  {
+   "id": 1,
+   "role": "context",
+   "says": "waiting can lose the deposit",
+   "so_what": "",
+   "opens": [
+    "what-to-do"
+   ],
+   "closes": [],
+   "words": 12,
+   "visual": "keys on an empty floor, money fading",
+   "cue": "deposit"
+  },
+  {
+   "id": 2,
+   "role": "lean",
+   "says": "fourteen days to pay",
+   "so_what": "",
+   "opens": [],
+   "closes": [],
+   "words": 12,
+   "visual": "a calendar starts counting",
+   "cue": "fourteen"
+  },
+  {
+   "id": 3,
+   "role": "snapback",
+   "says": "only from a date you can prove",
+   "so_what": "",
+   "opens": [],
+   "closes": [],
+   "words": 12,
+   "visual": "a phone call with no paper trail",
+   "cue": "prove"
+  },
+  {
+   "id": 4,
+   "role": "payoff",
+   "says": "send one email with the date and photos",
+   "so_what": "send one email on move-out day with the key date and photos of every room",
+   "opens": [],
+   "closes": [
+    "what-to-do"
+   ],
+   "words": 40,
+   "visual": "an email with the date and photos attached",
+   "cue": "email"
+  },
+  {
+   "id": 5,
+   "role": "ask",
+   "says": "send to a friend",
+   "so_what": "",
+   "opens": [],
+   "closes": [],
+   "words": 12,
+   "visual": "a share arrow to a friend",
+   "cue": "friend"
+  }
+ ]
+}

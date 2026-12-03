@@ -7,7 +7,7 @@
       "type": "object",
       "properties": {
         "company": { "type": "string", "description": "Company name shown on the plate in bold caps (1-3 words). Plain type only, never a logo." },
-        "years": { "type": "string", "description": "Year band under the name, e.g. \"1937 – 2026\" or \"EST. 1976\"." },
+        "years": { "type": "string", "description": "Year band under the name, e.g. \"1937 - 2026\" or \"EST. 1976\"." },
         "kicker": { "type": "string", "description": "Optional tiny caps line above the company name (1-4 words), e.g. \"THE ENTIRE HISTORY OF\"." },
         "archetype": { "type": "string", "enum": ["founder", "engineer", "inventor", "retailer", "techie", "investor", "executive"], "description": "Generic caricature archetype. Keep the same one for the same company across the video." },
         "empire": { "type": "string", "enum": ["tech", "factory", "auto", "retail", "shipping", "finance", "energy", "food", "garage", "city"], "description": "Aerial landscape behind the figure. Keep it consistent for a company; use garage for early days." },
@@ -24,7 +24,7 @@
       "required": ["company", "headline"],
       "additionalProperties": false
     },
-    "exampleProps": { "company": "Halvorine Motors", "years": "1937 – 2026", "kicker": "THE ENTIRE HISTORY OF", "archetype": "founder", "empire": "auto", "growth": "growing", "headline": "From one garage to *forty* factories", "keyword": "forty", "stat": { "value": "$48B", "label": "annual revenue today", "word": "billion" }, "beats": [{ "word": "nobody", "pose": "shrug", "expression": "skeptical" }] },
+    "exampleProps": { "company": "Halvorine Motors", "years": "1937 - 2026", "kicker": "THE ENTIRE HISTORY OF", "archetype": "founder", "empire": "auto", "growth": "growing", "headline": "From one garage to *forty* factories", "keyword": "forty", "stat": { "value": "$48B", "label": "annual revenue today", "word": "billion" }, "beats": [{ "word": "nobody", "pose": "shrug", "expression": "skeptical" }] },
     "exampleNarration": "This is the entire history of Halvorine Motors. From one garage to forty factories, and forty eight billion dollars in annual revenue. And nobody believed it would work."
   },
   {
@@ -106,7 +106,7 @@
       "required": ["company", "pins"],
       "additionalProperties": false
     },
-    "exampleProps": { "company": "Halvorine Motors", "years": "1970 – 1985", "kicker": "GOING GLOBAL", "archetype": "executive", "empire": "auto", "region": "world", "pins": [{ "place": "Detroit" }, { "place": "Mexico City", "word": "Mexico" }, { "place": "Germany" }, { "place": "Japan" }, { "place": "Brazil" }], "counterLabel": "countries", "headline": "Five countries in *ten* years", "keyword": "ten" },
+    "exampleProps": { "company": "Halvorine Motors", "years": "1970 - 1985", "kicker": "GOING GLOBAL", "archetype": "executive", "empire": "auto", "region": "world", "pins": [{ "place": "Detroit" }, { "place": "Mexico City", "word": "Mexico" }, { "place": "Germany" }, { "place": "Japan" }, { "place": "Brazil" }], "counterLabel": "countries", "headline": "Five countries in *ten* years", "keyword": "ten" },
     "exampleNarration": "From Detroit they pushed into Mexico, then Germany, then Japan, then Brazil. Five countries in ten years."
   },
   {
@@ -287,7 +287,7 @@
       "required": ["company", "stats"],
       "additionalProperties": false
     },
-    "exampleProps": { "company": "Halvorine Motors", "years": "1937 – 2026", "archetype": "founder", "empire": "auto", "sky": "sunset", "stats": [{ "value": "89", "label": "years", "word": "years" }, { "value": "210000", "label": "employees", "word": "employees" }, { "value": "$48B", "label": "in revenue", "word": "revenue" }], "headline": "All from one *garage*", "keyword": "garage" },
+    "exampleProps": { "company": "Halvorine Motors", "years": "1937 - 2026", "archetype": "founder", "empire": "auto", "sky": "sunset", "stats": [{ "value": "89", "label": "years", "word": "years" }, { "value": "210000", "label": "employees", "word": "employees" }, { "value": "$48B", "label": "in revenue", "word": "revenue" }], "headline": "All from one *garage*", "keyword": "garage" },
     "exampleNarration": "Eighty nine years later, two hundred and ten thousand employees and forty eight billion dollars in revenue. All of it from one rented garage."
   }
 ]

@@ -229,7 +229,9 @@ def main():
     work = os.path.join(reel, "build", "realsound")
     os.makedirs(work, exist_ok=True)
     if not os.path.exists(os.path.join(KIT, "catalog.json")):
-        sys.exit("opus-sound-layer library missing: run `uv run scripts/sfx.py kit` in " + OPUS)
+        print("real sound: the real-sound tools are not installed here (looked for " + KIT + "), so the kit's own sound stays in the video. "
+              "To add the real sound, run  bash setup/install.sh  (or  node setup/install.mjs )  and then this step again.", file=sys.stderr)
+        sys.exit(0)
 
     sfx = os.path.join(reel, "build", "sfx.json")
     try:
@@ -237,6 +239,13 @@ def main():
     except ValueError:
         sys.exit(f"{sfx} is not valid JSON: render again (kit render) so the page writes it")
     if not os.path.exists(sfx): print("no build/sfx.json: no sound cues, so this mixes the voice (and music) only")
+    try:                                                 # add the cues planned on words (kit soundplan)
+        from soundplan import merged_cues
+        if os.path.exists(os.path.join(reel, "build", "sfx.plan.json")):
+            raw_cues = merged_cues(reel)
+            print(f"sound plan: {sum(1 for _ in json.load(open(os.path.join(reel, 'build', 'sfx.plan.json'))))} cue(s) planned on words added to the engine's")
+    except (ImportError, ValueError):
+        pass
     plan, skipped = map_cues(raw_cues if isinstance(raw_cues, list) else [])
     if skipped: print(f"skipped {len(skipped)} cue(s) with a name this step does not know: {', '.join(sorted(set(skipped)))}")
     plan.sort(key=lambda c: c["t"])
@@ -254,7 +263,7 @@ def main():
 
     reel_json = json.load(open(os.path.join(reel, "reel.json")))
     sheet = {"fps": round(fps), "duration_s": round(dur, 3), "energy": "punchy", "lufs": a.lufs, "kit": KIT,
-             "room": {"decay_s": 0.6, "wet_db": -16}, "duck_db": 10, "cues": []}
+             "room": {"decay_s": 0.6, "wet_db": -16}, "duck_db": float(reel_json.get("duck_db", 18)), "cues": []}
     vo = os.path.join(reel, "audio", "vo.mp3")
     if os.path.exists(vo): sheet["voice"] = [{"file": vo, "start_s": 0}]
     music = reel_json.get("music")

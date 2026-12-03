@@ -92,7 +92,7 @@ async function elevenlabsKey() {
   const file = [path.join(CONFIG_DIR, 'elevenlabs.key'), path.join(os.homedir(), '.config', 'elevenlabs', 'key')].find((f) => fs.existsSync(f));
   const key = process.env.ELEVENLABS_API_KEY || (file ? fs.readFileSync(file, 'utf8').trim() : '');
   if (!key) {
-    return maybe('ElevenLabs key (optional)', `not set: the free built-in voice speaks instead (basic quality). For a natural voice make a key at https://elevenlabs.io/app/settings/api-keys and save it as ONE line in\n           ${path.join(CONFIG_DIR, 'elevenlabs.key')}\n           (or set ELEVENLABS_API_KEY), or run kit suggest elevenlabs. Never paste a key into the chat.`);
+    return bad('ElevenLabs key (a reel needs a paid voice)', `not set. Every reel is voiced by a paid voice tool; the free built-in voice is never used for one. Make a key at https://elevenlabs.io/app/settings/api-keys and save it as ONE line in\n           ${path.join(CONFIG_DIR, 'elevenlabs.key')}\n           (or set ELEVENLABS_API_KEY), or run kit suggest elevenlabs (another paid voice service connects with brand.json voice.provider "openai" or "command"). Never paste a key into the chat.`);
   }
   let res;
   try { res = await fetch('https://api.elevenlabs.io/v1/user/subscription', { headers: { 'xi-api-key': key } }); }
@@ -115,7 +115,7 @@ async function voice() {
     process.env.OPENAI_API_KEY || fs.existsSync(path.join(CONFIG_DIR, 'openai.key')) ? ok('OpenAI API key') : bad('OpenAI API key', `save it as one line in ${path.join(CONFIG_DIR, 'openai.key')}`);
   }
   if (cfg.voice?.voice_id || provider !== 'elevenlabs') ok('voice', cfg.voice?.name || cfg.voice?.voice_id || provider);
-  else maybe('no ElevenLabs voice picked yet (optional)', 'the free built-in voice is used until you pick one: ask Claude "help me pick a voice" (python3 tools/voicebank.py search "...")');
+  else maybe('no ElevenLabs voice picked yet', 'pick one before the first reel: ask Claude "help me pick a voice" (python3 tools/voicebank.py search "...")');
 }
 
 // the AI can't see the user's subscription, so it asks once and saves the answer

@@ -1,0 +1,7 @@
+Your phone's battery percentage is a guess, not a measurement.
+The phone watches the voltage and estimates how much charge is left.
+That is why it can drop from twenty to five in a single minute.
+Cold weather makes the guess worse, because the voltage sags in the cold.
+Old batteries make it worse again, because the chemistry changes as they age.
+So the number on your screen is more of a mood than a fact.
+It is a clever bit of engineering when you think about it.

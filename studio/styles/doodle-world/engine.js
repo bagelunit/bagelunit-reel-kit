@@ -367,7 +367,8 @@
   function uid(p) { return "dw" + (p || "") + ++need().uid; }
   function need() { if (!st) init(V.root()); return st; }
   function safeRect() {
-    if (V.isPortrait) return { x: 60, y: 250, w: 960, h: 1200 };
+    // the kit's one safe zone for 9:16: the app covers the right 120 px and the bottom 300 px
+    if (V.isPortrait) return { x: (60 / 1080) * W, y: (250 / 1920) * H, w: (900 / 1080) * W, h: (1370 / 1920) * H };
     if (V.isSquare || W / H < 1.15) { var mx = W * 0.06, my = H * 0.07; return { x: mx, y: my, w: W - 2 * mx, h: H - 2 * my }; }
     return { x: W * 0.07, y: H * 0.07, w: W * 0.86, h: H * 0.86 };
   }
@@ -571,6 +572,10 @@
     var dr = sc.drift == null ? 1 : sc.drift;
     sx += (Math.sin(t * 0.61 + sc.id) * 2.2 + Math.sin(t * 1.37) * 1.1) * dr;
     sy += (Math.cos(t * 0.53 + sc.id * 2) * 1.6 + Math.sin(t * 1.11 + 1) * 0.8) * dr;
+    // a slow handheld loop at a steady speed (about 13 px/s on a 1920 px tall frame), so no frame ever freezes;
+    // cam.drift(0) turns it off, cam.drift(2) doubles it
+    var lw = TAU / 8, lr = 8.5 * dr;
+    sx += lr * Math.cos(lw * t + sc.id); sy += lr * 0.7 * Math.sin(lw * t + sc.id);
     c.sx = sx; c.sy = sy;
     return c;
   }
@@ -1940,6 +1945,15 @@
     }
     onWorld(update);
     sc.critters.push(self);
+    // inspect: the whole animal (body and head) as the viewer sees it, so a half-off-frame animal is caught
+    item("animal", k, null, null, function (t) {
+      var a = self.anchor;
+      if (!a || !a.visible || !a.head) return null;
+      var hl = sc.toScreen(a.head.x - a.r, a.top.y), ft = sc.toScreen(a.feet.x, a.feet.y), z = ft.z;
+      var half = (bx + 6) * scale * z, x0 = Math.min(ft.x - half, hl.x), x1 = Math.max(ft.x + half, hl.x + a.r * 2 * z);
+      if (x1 < 0 || x0 > W) return null; // wholly off the frame: not seen, not checked
+      return { x: x0, y: Math.min(hl.y, ft.y - self.height * z), w: x1 - x0, h: ft.y - Math.min(hl.y, ft.y - self.height * z) };
+    }, function (t) { return self.anchor.walking || camMoving(sc, t); });
     self.screenBox = function () {
       var a = self.anchor, c0 = sc.toScreen(a.feet.x - bx * scale * 1.3, a.top.y), c1 = sc.toScreen(a.feet.x + (hX + hr) * scale, a.feet.y);
       return { x: Math.min(c0.x, c1.x), y: c0.y, w: Math.abs(c1.x - c0.x), h: c1.y - c0.y };
@@ -2232,9 +2246,9 @@
     var col = colorOf(o.color, "yellow");
     var size = u(HSIZE[o.size] || HSIZE[V.isPortrait ? "lg" : "md"] || 86);
     var maxW = o.maxWidth ? num(o.maxWidth, 0.8) * (o.maxWidth > 1 ? 1 : W) : sr.w * (V.isPortrait ? 0.96 : 0.74);
-    var lay = layoutText(text, { size: size, maxWidth: maxW, maxLines: num(o.maxLines, V.isPortrait ? 3 : 2), upper: true, family: HFONT, lineHeight: 1.02, minSize: size * 0.4 });
+    var lay = layoutText(text, { size: size, maxWidth: maxW, maxLines: num(o.maxLines, V.isPortrait ? 3 : 2), upper: true, family: HFONT, lineHeight: 1.02, minSize: Math.min(size, num(o.minSize, u(56))) });
     var kick = str(o.kicker), kh = 0, klay = null;
-    if (kick) { klay = layoutText(kick, { size: Math.max(u(26), lay.size * 0.3), maxWidth: maxW * 0.8, maxLines: 1, upper: true, family: HFONT }); kh = klay.h + u(26); }
+    if (kick) { klay = layoutText(kick, { size: Math.max(u(42), lay.size * 0.34), maxWidth: maxW * 0.8, maxLines: 1, upper: true, family: HFONT, minSize: u(36) }); kh = klay.h + u(26); }
     var bw = lay.w + lay.size * 0.3, bh = lay.h + lay.size * 0.2;
     var pos = pick(["top", "center", "bottom"], o.pos, "top");
     var cx = o.x != null ? num(o.x, 0.5) * W : W / 2, cy;
@@ -2293,8 +2307,8 @@
     if (!text) return null;
     at = clamp(num(at, 0.5), 0.1, Math.max(0.2, D - 1.3));
     var until = o.until == null ? null : num(o.until, null);
-    var size = u(V.isPortrait ? 42 : 40);
-    var lay = layoutText(text, { size: size, maxWidth: u(V.isPortrait ? 330 : 360), maxLines: 2, family: HAND, weight: 700, minSize: size * 0.6, lineHeight: 1.05 });
+    var size = num(o.size, u(V.isPortrait ? 54 : 40));
+    var lay = layoutText(text, { size: size, maxWidth: u(V.isPortrait ? 420 : 360), maxLines: 2, family: HAND, weight: 700, minSize: Math.min(size, u(44)), lineHeight: 1.05 });
     var pw = lay.w + u(34), ph = lay.h + u(22);
     var col = o.color || C.white;
     var g0 = svg("g", { class: "dw-callout", display: "none" }, s0.og);
@@ -2481,7 +2495,7 @@
     if (lw > maxW) size *= maxW / lw;
     var g0 = svg("g", { class: "dw-counter", display: "none" }, s0.og), g = svg("g", null, g0);
     var lab = null, labH = 0;
-    if (label) { var ll = layoutText(label, { size: size * 0.36, maxWidth: maxW, maxLines: 1, upper: true, family: HFONT }); labH = ll.h + size * 0.08; lab = writeBlock(g, ll, 0, -size * 0.5 - ll.h / 2, { color: C.yellow, stroke: C.ink, strokeW: ll.size * 0.24, track: 0.08 }); }
+    if (label) { var ll = layoutText(label, { size: Math.max(u(44), size * 0.36), maxWidth: maxW, maxLines: 1, upper: true, family: HFONT, minSize: u(36) }); labH = ll.h + size * 0.08; lab = writeBlock(g, ll, 0, -size * 0.5 - ll.h / 2, { color: C.yellow, stroke: C.ink, strokeW: ll.size * 0.24, track: 0.08 }); }
     var numSh = svg("text", { x: 0, y: f2(size * 0.36 + size * 0.07), "text-anchor": "middle", "font-family": HFONT, "font-size": f2(size), fill: C.ink, stroke: C.ink, "stroke-width": f2(size * 0.2), "stroke-linejoin": "round", "paint-order": "stroke fill" }, g);
     var numT = svg("text", { x: 0, y: f2(size * 0.36), "text-anchor": "middle", "font-family": HFONT, "font-size": f2(size), fill: C.white, stroke: C.ink, "stroke-width": f2(size * 0.15), "stroke-linejoin": "round", "paint-order": "stroke fill" }, g);
     function valueAt(t) {
@@ -2525,9 +2539,9 @@
     to = to == null ? spokenEnd + num(o.hold, 0.6) : num(to, spokenEnd + 0.6);
     if (to >= D - 1.0) to = D + 1;
     if (kind === "speech" || kind === "shout") actor.say && actor.say(from, Math.min(spokenEnd, D));
-    var size = u(V.isPortrait ? 44 : 40) * (kind === "shout" ? 1.12 : 1);
-    var maxW = o.maxWidth ? num(o.maxWidth, 0.4) * W : u(V.isPortrait ? 460 : 420);
-    var lay = layoutText(text, { size: size, maxWidth: maxW, maxLines: 4, family: kind === "shout" ? HFONT : HAND, weight: kind === "shout" ? 400 : 700, upper: kind === "shout", minSize: size * 0.6, lineHeight: 1.1 });
+    var size = num(o.size, u(V.isPortrait ? 54 : 40)) * (kind === "shout" ? 1.12 : 1);
+    var maxW = o.maxWidth ? num(o.maxWidth, 0.4) * W : u(V.isPortrait ? 560 : 420);
+    var lay = layoutText(text, { size: size, maxWidth: maxW, maxLines: 4, family: kind === "shout" ? HFONT : HAND, weight: kind === "shout" ? 400 : 700, upper: kind === "shout", minSize: Math.min(size, u(44)), lineHeight: 1.1 });
     var pw = lay.w + u(52), ph = lay.h + u(40);
     var g0 = svg("g", { class: "dw-bubble", display: "none" }, s0.og);
     var tail = svg("path", { fill: C.white, stroke: C.ink, "stroke-width": f2(u(5)), "stroke-linejoin": "round" }, g0);
@@ -2763,7 +2777,7 @@
     svg("path", { d: rrD(w / 2 - u(70), -u(18), u(140), u(36), u(4)), fill: rgba("#E8E0C0", 0.85), stroke: rgba(C.ink, 0.3), "stroke-width": 2, transform: "rotate(-3 " + f2(w / 2) + " 0)" }, card);
     var th = 0;
     if (title) {
-      var tl = layoutText(title, { size: u(V.isPortrait ? 58 : 56), maxWidth: w - u(60), maxLines: 1, family: HFONT, upper: true, minSize: u(28) });
+      var tl = layoutText(title, { size: u(V.isPortrait ? 62 : 56), maxWidth: w - u(60), maxLines: 2, family: HFONT, upper: true, minSize: u(44) });
       th = tl.h + u(24);
       writeBlock(card, tl, w / 2, u(18) + tl.h / 2, { color: C.ink });
     }
@@ -2789,7 +2803,7 @@
     var overG = svg("g", null, g0);
     var labelBoxes = [];
     labs.forEach(function (l, i) {
-      var p = toPx(l.x, l.y), lay = layoutText(l.text, { size: u(V.isPortrait ? 38 : 36), maxWidth: w * 0.42, maxLines: 2, family: HAND, weight: 700, minSize: u(22) });
+      var p = toPx(l.x, l.y), lay = layoutText(l.text, { size: u(V.isPortrait ? 46 : 36), maxWidth: w * 0.46, maxLines: 2, family: HAND, weight: 700, minSize: u(40) });
       var bw = lay.w + u(26), bh = lay.h + u(16);
       var cx = clamp(p[0], x + bw / 2 + u(12), x + w - bw / 2 - u(12)), cy = clamp(p[1], y + th + bh / 2, y + h - bh / 2 - u(10));
       var lg = svg("g", { display: "none" }, overG);
@@ -2812,7 +2826,7 @@
       var dots = o.flow === false ? [] : [0, 1, 2].map(function () { return svg("circle", { r: f2(u(7)), fill: C.white, stroke: C.ink, "stroke-width": f2(u(3)) }, ag); });
       var lab = null;
       if (str(a.label)) {
-        var lay = layoutText(a.label, { size: u(32), maxWidth: w * 0.36, maxLines: 2, family: HAND, weight: 700, minSize: u(20) });
+        var lay = layoutText(a.label, { size: u(V.isPortrait ? 44 : 32), maxWidth: w * 0.4, maxLines: 2, family: HAND, weight: 700, minSize: u(38) });
         var lw2 = lay.w + u(24), lh2 = lay.h + u(16), nx0 = -(p1[1] - p0[1]), ny0 = p1[0] - p0[0], nl = Math.sqrt(nx0 * nx0 + ny0 * ny0) || 1, best = null;
         nx0 /= nl; ny0 /= nl;
         [0.5, 0.35, 0.65, 0.2, 0.8].forEach(function (f, fi) {
@@ -3476,6 +3490,9 @@
   S.autoKey = autoKey;
   S.find = kwFind;
   S.when = when;
+  // a spoken word's time that never collapses to 0 for a missing word: the word, its place in the narration, the
+  // fallback, then after + 0.4
+  S.cue = function (word, after, fb) { var t = kwFind(word, num(after, 0)); if (t == null) t = fb != null ? num(fb, 0.3) : num(after, 0) + 0.4; return clamp(t, 0, Math.max(0, D - 0.05)); };
   S.mark = function (target, kind, at, dur) { return mark(target, kind, at, dur); };
   S.safe = safeRect;
   S.measureBlock = function (text, o) { return measureBlock(text, Object.assign({ family: HFONT }, obj(o))); };

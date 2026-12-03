@@ -411,7 +411,14 @@ else warn("could not run 'npx hyperframes telemetry disable'; the environment va
 
 // ---------------------------------------------------------------- 5. sound tools
 let MISSING = [];
-if (F.skipSound) { step('Sound tools'); warn('skipped (--skip-sound). The real-sound step needs them.'); }
+// The real-sound library comes from a public GitHub repo. If that repo cannot be reached (not found, private, no network), say so
+// once and keep going: reels still get the kit's own sound, and every later sound step would only fail the same way.
+let soundWhy = 'skipped (--skip-sound).';
+if (!F.skipSound && !F.dryRun && !exists(path.join(OPUS, 'scripts', 'sfx.py')) && !exists(path.join(OPUS, '.git'))) {
+  const probe = cp.spawnSync('git', ['ls-remote', 'https://github.com/Bodila51/opus-sound-layer'], { encoding: 'utf8', timeout: 45000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
+  if (probe.status !== 0) { F.skipSound = true; soundWhy = 'the sound library repo (https://github.com/Bodila51/opus-sound-layer) could not be reached: it was not found or is private, or there is no network. Reels keep the kit\'s own sound.'; }
+}
+if (F.skipSound) { step('Sound tools'); warn(soundWhy + ' The real-sound step needs them.'); }
 else {
   const py = python() || 'python3';
   const zipOk = (f) => exists(f) && fs.statSync(f).size > 0 &&
@@ -495,6 +502,8 @@ else {
   if (exists(venvPy) && sh(venvPy, ['-c', 'import torch'], { capture: true, always: true }).status === 0) ok('torch installed');
   else { info('installing CPU-only torch'); sh('uv', ['pip', 'install', '--python', venvPy, 'torch', '--index-url', 'https://download.pytorch.org/whl/cpu']); }
   if (exists(VENV_BIN('earshot'))) ok('earshot installed'); else sh('uv', ['pip', 'install', '--python', venvPy, '-e', '.[mcp]'], { cwd: EARSHOT });
+  // earshot's base install leaves out what its listening models need (found on a clean-machine install, 2026-12-03)
+  if (exists(venvPy) && sh(venvPy, ['-c', 'import transformers, librosa, huggingface_hub'], { capture: true, always: true }).status !== 0) { info('adding the packages earshot needs for its listening models'); sh('uv', ['pip', 'install', '--python', venvPy, 'transformers>=4.40', 'librosa>=0.10', 'huggingface_hub']); }
   info('checking earshot and fetching its two open models (about 1.1 GB, first time only)');
   if (sh(VENV_BIN('earshot'), ['doctor', '--fetch']).status !== 0) warn(`earshot doctor reported a problem; run it again: ${VENV_BIN('earshot')} doctor --fetch`);
 

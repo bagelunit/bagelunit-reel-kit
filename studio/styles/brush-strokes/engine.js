@@ -38,6 +38,10 @@
   var PORT = H > W * 1.15, SQ = !PORT && W < H * 1.15;
   var UU = Math.min(W, H) / 1080;
   var SERIF = '"Times New Roman", Times, Georgia, serif';
+  // Smallest readable text on a portrait reel (44 px on the 1080 canvas); landscape keeps the old floors.
+  var TMIN = PORT ? Math.min(W, H) / 1080 * 44 : Math.min(W, H) / 1080 * 26;
+  // Overlay centre line: the middle of the safe area on a portrait reel (the right 120 px sit under the platform buttons).
+  var OCX = PORT ? (510 / 1080) * W : W / 2;
   var SERIF2 = 'Georgia, "Times New Roman", Times, serif';
 
   // ------------------------- small utils -------------------------
@@ -262,6 +266,18 @@
     out = spread(out, from, to);
     for (var i = 1; i < out.length; i++) if (out[i] < out[i - 1]) out[i] = out[i - 1];
     return out;
+  }
+  // S.at: V.at that tells you when a cue word is not in this scene's narration (an error in kit scene check),
+  // instead of quietly landing the beat at 0 s.
+  function cueAt(word, after) {
+    word = str(word); after = num(after, 0);
+    if (!word) { V.error("[S.at] empty cue word"); return tc(after); }
+    var t = V.find(word, after);
+    if (t != null) return t;
+    if (after) { t = V.find(word, 0); if (t != null && t >= after - 0.5) return t; }
+    var e = narrationEstimate(word, after);
+    if (e == null) { V.error('[S.at] "' + word + '" is not a word of this scene\'s narration; cue on a word that is spoken'); return tc(Math.max(after, D * 0.4)); }
+    return e;
   }
   function speechSpan() {
     var ws = V.words || [];
@@ -549,7 +565,7 @@
   var LAYER_DEF = [["sky", 0.12], ["far", 0.34], ["mid", 0.64], ["ground", 1], ["near", 1.28]];
   var WD = null;
   function SAFE() {
-    if (PORT) return { x0: (60 / 1080) * W, y0: (250 / 1920) * H, x1: (1020 / 1080) * W, y1: (1450 / 1920) * H };
+    if (PORT) return { x0: (60 / 1080) * W, y0: (250 / 1920) * H, x1: (960 / 1080) * W, y1: (1580 / 1920) * H };
     return { x0: W * 0.07, y0: H * 0.07, x1: W * 0.93, y1: H * 0.93 };
   }
   function ensure() { if (!WD) scene(V.root(), { bare: true }); return WD; }
@@ -566,7 +582,8 @@
     var st = {
       el: el, view: view, ww: ww, wh: wh, hz: hz, m: m, F: Math.max(W / ww, H / wh), layers: {}, order: [], ups: [], user: [], boxes: [],
       pal: palette(o.sky, o.terrain), opts: o, id: WD ? WD.id + 1 : 1, tl: V.timeline(), pending: [],
-      cam: { moves: [], shakes: [], drift: o.drift == null ? 1 : num(o.drift, 1), init: { x: ww / 2, y: wh / 2, z: 1 }, dirty: true, seq: 0 },
+      cam: { moves: [], shakes: [], drift: o.drift == null ? 1 : num(o.drift, 1), creep: o.creep == null ? 0.008 : clamp(num(o.creep, 0.008), 0, 0.05), init: { x: ww / 2, y: wh / 2, z: 1 }, dirty: true, seq: 0 },
+      skyDrift: o.skyDrift == null ? u(9) : num(o.skyDrift, u(9)),
     };
     if (o.camera) { var c0 = obj(o.camera); st.cam.init = { x: num(c0.x, ww / 2), y: num(c0.y, wh / 2), z: Math.max(0.5, num(c0.zoom, 1)) }; }
     WD = st;
@@ -580,12 +597,32 @@
     st.top = div("ph-top", el);
     V.onFrame(function (t) { if (WD === st) frame(t); });
     if (!o.bare) landscape(o);
+    if (!o.bare && o.shadows !== false) st.shadows = cloudShadows(obj(o.shadows));
+    if (!o.bare && o.grass !== false) st.grass = grass(obj(o.grass));
     if (o.letterbox) letterbox(o.letterbox === true ? 0.1 : num(o.letterbox, 0.1));
     st.api = {
       el: el, layers: st.layers, horizon: hz, ww: ww, wh: wh, pal: st.pal, sky: st.pal.sky, terrain: st.pal.terr,
       ground: function (fy) { return groundY(fy); }, persp: function (y) { return persp(y); }, safe: SAFE(), tl: st.tl,
     };
     return st.api;
+  }
+  // Portrait-first layout bands in screen px (= world px at zoom 1 on the default world): title band for banners,
+  // action band for the painting's subject, info band for lower-thirds and captions.
+  function zones() {
+    var sf = SAFE();
+    if (PORT) return { x0: sf.x0, x1: sf.x1, cx: OCX, w: sf.x1 - sf.x0, top: { y0: sf.y0, y1: (600 / 1920) * H }, action: { y0: (600 / 1920) * H, y1: (1380 / 1920) * H }, bottom: { y0: (1380 / 1920) * H, y1: sf.y1 }, safe: sf };
+    var hh = sf.y1 - sf.y0;
+    return { x0: sf.x0, x1: sf.x1, cx: OCX, w: sf.x1 - sf.x0, top: { y0: sf.y0, y1: sf.y0 + hh * 0.2 }, action: { y0: sf.y0 + hh * 0.2, y1: sf.y0 + hh * 0.8 }, bottom: { y0: sf.y0 + hh * 0.8, y1: sf.y1 }, safe: sf };
+  }
+  // Soldier height that matches the painting's perspective at ground y (k = height at the reference line).
+  function sizeAt(y, k) { return num(k, PORT ? H * 0.066 : H * 0.08) * persp(num(y, groundY(0.5))); }
+  // Ground lines for a two-army depth composition: near (big, low in frame) and far (small, up the field), plus a
+  // back line for distant reserves. fy: 0 = horizon, 1 = bottom of the world.
+  function fieldApi(o) {
+    o = obj(o); var w = ensure(), k = num(o.k, PORT ? H * 0.066 : H * 0.08);
+    var nearF = num(o.near, PORT ? 0.52 : 0.58), farF = num(o.far, PORT ? 0.22 : 0.48), backF = num(o.back, 0.08);
+    function line(fy) { var y = groundY(fy); return { y: y, size: k * persp(y), fy: fy }; }
+    return { near: line(nearF), far: line(farF), back: line(backF), horizon: w.hz, k: k, line: line, mid: line((nearF + farF) / 2) };
   }
   function groundY(fy) { var w = ensure(); return w.hz + (w.wh - w.hz) * clamp(num(fy, 0.5), 0, 1.2); }
   // Perspective scale of a figure standing at ground y, 1 at the reference line horizon + 0.22 H.
@@ -657,9 +694,11 @@
     var w = WD, C = w.cam;
     if (C.dirty) camPrep();
     var s = evalMoves(C.moves.length, t);
-    if (C.drift) {
+    // Idle life: a slow handheld sway (drift) and a steady push-in (creep, zoom gained per second). Both are pure
+    // functions of t, so the camera is never still even between authored moves.
+    if (C.drift || C.creep) {
       var sc = s.z * w.F;
-      s = clampCam({ x: s.x + (C.drift * W * 0.006 * Math.sin(t * 0.42 + 0.7)) / sc, y: s.y + (C.drift * H * 0.004 * Math.sin(t * 0.33 + 2.1)) / sc, z: s.z * (1 + C.drift * 0.006 * Math.sin(t * 0.27)) });
+      s = clampCam({ x: s.x + (C.drift * W * 0.009 * Math.sin(t * 0.42 + 0.7)) / sc, y: s.y + (C.drift * H * 0.005 * Math.sin(t * 0.33 + 2.1)) / sc, z: s.z * (1 + C.drift * 0.008 * Math.sin(t * 0.27)) * (1 + C.creep * t) });
     }
     return s;
   }
@@ -707,6 +746,7 @@
     track: function (fn, at, blend) { if (typeof fn === "function") addMove({ kind: "track", at: Math.max(0, num(at, 0)), blend: Math.max(0, num(blend, 0.8)), fn: fn }); return camera; },
     shake: function (at, amp, dur) { var w = ensure(); w.cam.shakes.push({ at: num(at, 0), amp: num(amp, 8), dur: Math.max(0.05, num(dur, 0.4)), seed: w.cam.shakes.length * 7 + 3 }); return camera; },
     drift: function (v) { ensure().cam.drift = clamp(num(v, 1), 0, 2); return camera; },
+    creep: function (v) { ensure().cam.creep = clamp(num(v, 0.008), 0, 0.05); return camera; },
     at: function (t) { ensure(); return camAt(num(t, 0)); },
   };
   // Screen position of a world point on a layer at time t.
@@ -723,6 +763,7 @@
     w.camNow = cs;
     for (var i = 0; i < w.order.length; i++) {
       var L = w.order[i], M = layerMatrix(L.k, cs, sh);
+      if (L.name === "sky" && w.skyDrift) M = [M[0], M[1] - Math.min(w.m * 0.85, Math.abs(w.skyDrift) * t) * (w.skyDrift < 0 ? -1 : 1) * M[0], M[2]];
       L.M = M;
       setS(L.el, "transform", "translate(" + M[1].toFixed(2) + "px," + M[2].toFixed(2) + "px) scale(" + M[0].toFixed(5) + ")");
       if (L.fig) drawFigs(L, t, M);
@@ -1187,6 +1228,8 @@
     o = obj(o);
     var w = ensure();
     clearLandscape();
+    w.skyDrift = 0; if (w.shadows) w.shadows.off = true;   // indoors: no moving sky, no cloud shadows; candle light breathes
+    if (!w.flick && o.flicker !== false) w.flick = flicker({ x: 0.5, y: 0.55, amount: num(o.flicker, 1) });
     var kind = str(o.kind) === "hall" ? "hall" : "tent", r = rng(kind === "hall" ? 71 : 73), ww = w.ww, wh = w.wh, m = w.m, X0 = -m, X1 = ww + m, Y1 = wh + m;
     w.pal = palette("dusk", "plain");
     w.pal.K = Object.assign({}, w.pal.K, { grade: "#F0A050", gradeA: 0.14, haze: "#6A4A30" });
@@ -1751,6 +1794,81 @@
     });
     return { bands: bands };
   }
+  // Candle / lamp / fire light that breathes over the whole frame (screen space, under the text overlays). Indoors
+  // (S.interior, S.desk) it is on by default; outdoors use it for a night camp or a burning town.
+  function flicker(o) {
+    o = obj(o);
+    var w = ensure(), cx = num(o.x, 0.5), cy = num(o.y, 0.45), a = clamp(num(o.amount, 1), 0, 3), seed = num(o.seed, 5), col = hexRGB(o.color || "#FFB45A");
+    var rgb = col[0] + "," + col[1] + "," + col[2], api = { off: false };
+    w.fxItems.push(function (ctx, t) {
+      if (api.off) return;
+      // a breathing triangle wave plus a quicker jitter that can never cancel it: the flame never settles, so the light
+      // changes in every tenth of a second (a sum of sines alone has flat moments the motion check counts as still)
+      var tri = Math.abs((((t * 3 + seed) % 2) + 2) % 2 - 1), fl = clamp(0.7 * tri + 0.3 * (0.5 + 0.5 * Math.sin(t * 9.7 + seed * 2.1)), 0, 1);
+      var X = W * cx, Y = H * cy, R = Math.max(W, H) * (0.6 + 0.05 * fl);
+      var g = ctx.createRadialGradient(X, Y, 0, X, Y, R);
+      g.addColorStop(0, "rgba(" + rgb + "," + f2((0.04 + 0.18 * fl) * a) + ")");
+      g.addColorStop(0.45, "rgba(" + rgb + "," + f2((0.02 + 0.06 * fl) * a) + ")");
+      g.addColorStop(1, "rgba(" + rgb + ",0)");
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = "rgba(12,6,2," + f2((0.1 - 0.08 * fl) * a) + ")"; ctx.fillRect(0, 0, W, H);   // the room dims as the flame dips
+    });
+    return api;
+  }
+  // Wind in the foreground grass: tufts of blades along the bottom of the world (near layer) that sway in gusts.
+  // On by default with a landscape (S.scene(root, { grass: false }) turns it off); S.grass({ y, n, x0, x1, h }) adds more.
+  function grass(o) {
+    o = obj(o);
+    var w = ensure(), r = rng(num(o.seed, 23)), P = w.pal, n = Math.max(1, Math.round(num(o.n, 26))), y0 = num(o.y, w.wh + u(10)), hh = num(o.h, u(PORT ? 230 : 120));
+    var x0 = num(o.x0, -w.m * 0.5), x1 = num(o.x1, w.ww + w.m * 0.5), cols = [mixC(P.dk, "#1A1408", 0.55), mixC(P.dk, "#1A1408", 0.3), mixC(P.tree, P.light, 0.25), shade(P.dk, 0.1), mixC(P.dk, P.light, 0.4)];
+    var tufts = [];
+    for (var i = 0; i < n; i++) {
+      var tx = lerp(x0, x1, (i + r()) / n), blades = [];
+      var corner = o.corners === false ? 1 : Math.min(1, 0.3 + 2.6 * Math.pow(Math.abs((tx - w.ww / 2) / w.ww), 1.3));   // tall in the corners, low in the middle
+      for (var b = 0; b < 11; b++) blades.push({ dx: (r() - 0.5) * u(60), h: hh * corner * (0.4 + r() * 0.8), lean: (r() - 0.5) * 0.5, wd: u(3 + r() * 4.5), c: cols[Math.floor(r() * cols.length)], ph: r() * TAU });
+      tufts.push({ x: tx, y: y0 + r() * u(14), b: blades });
+    }
+    var gust = num(o.wind, 1);
+    addItem(o.layer || "near", { collect: function (t, list) {
+      list.push({ z: 1e7, fn: function (ctx) {
+        ctx.lineCap = "round";
+        tufts.forEach(function (tf, ti) {
+          var g = 0.55 + 0.45 * noise1(t * 0.9 - tf.x * 0.002, 41);           // gusts roll across the field
+          tf.b.forEach(function (bl) {
+            var sw = (Math.sin(t * 2.6 + bl.ph + tf.x * 0.01) * 0.2 + g * 0.3) * gust + bl.lean;
+            var bx = tf.x + bl.dx, tipX = bx + sw * bl.h, tipY = tf.y - bl.h * (1 - Math.abs(sw) * 0.25);
+            ctx.strokeStyle = bl.c; ctx.lineWidth = bl.wd; ctx.globalAlpha = 0.9;
+            ctx.beginPath(); ctx.moveTo(bx, tf.y); ctx.quadraticCurveTo(bx + sw * bl.h * 0.25, tf.y - bl.h * 0.55, tipX, tipY); ctx.stroke();
+          });
+        });
+        ctx.globalAlpha = 1;
+      } });
+    } });
+    return { tufts: tufts };
+  }
+  // Cloud shadows: big soft shade patches sliding across the field (world px, ground layer, over the figures).
+  // Pure function of t; on by default with a landscape (S.scene(root, { shadows: false }) turns them off).
+  function cloudShadows(o) {
+    o = obj(o);
+    var w = ensure(), r = rng(num(o.seed, 61)), n = Math.max(1, Math.round(num(o.n, 3))), op = clamp(num(o.opacity, 0.24), 0, 0.8), sp = num(o.speed, u(58)), col = hexRGB(o.color || "#1A1008");
+    var pats = [];
+    for (var i = 0; i < n; i++) pats.push({ x: -w.ww * 0.45 + ((i + 0.2 + r() * 0.6) / n) * w.ww * 1.5, fy: 0.12 + r() * 0.8, rx: w.ww * (0.28 + r() * 0.22), k: 0.75 + r() * 0.5 });
+    var api = { patches: pats, off: false };
+    addItem(o.layer || "ground", { collect: function (t, out) {
+      if (api.off) return;
+      out.push({ z: 1e8, fn: function (ctx) {
+        ctx.beginPath(); ctx.rect(-w.m, w.hz, w.ww + 2 * w.m, w.wh - w.hz + w.m); ctx.clip();
+        pats.forEach(function (c) {
+          var x = c.x + sp * c.k * t, y = w.hz + (w.wh - w.hz) * c.fy, ry = c.rx * (0.16 + 0.12 * c.fy);
+          ctx.save(); ctx.translate(x, y); ctx.scale(1, ry / c.rx);
+          var g = ctx.createRadialGradient(0, 0, 0, 0, 0, c.rx), rgb = col[0] + "," + col[1] + "," + col[2];
+          g.addColorStop(0, "rgba(" + rgb + "," + f2(op) + ")"); g.addColorStop(0.55, "rgba(" + rgb + "," + f2(op * 0.75) + ")"); g.addColorStop(1, "rgba(" + rgb + ",0)");
+          ctx.fillStyle = g; ctx.fillRect(-c.rx, -c.rx, c.rx * 2, c.rx * 2); ctx.restore();
+        });
+      } });
+    } });
+    return api;
+  }
   function fire(o) {
     o = obj(o);
     var x = num(o.x, 0), y = num(o.y, 0), size = num(o.size, u(60)), at = num(o.at, 0), layer = o.layer || "ground", seed = hstr("fire" + x + y);
@@ -1789,7 +1907,7 @@
         } else {
           var sp = k === "snow" ? 0.09 : 0.05, yy2 = ((p.y + t * sp * p.v) % 1) * (H + 40) - 20, xx2 = ((p.x + Math.sin(t * 0.7 + p.ph) * 0.012 + t * 0.012) % 1 + 1) % 1 * W;
           ctx.globalAlpha = (k === "snow" ? 0.75 : 0.5) * (0.5 + p.s * 0.5); ctx.fillStyle = k === "snow" ? "#F6F4EE" : "#6A625A";
-          ctx.beginPath(); ctx.arc(xx2, yy2, u(k === "snow" ? 2.2 : 1.6) * p.s, 0, TAU); ctx.fill();
+          ctx.beginPath(); ctx.arc(xx2, yy2, u(k === "snow" ? (PORT ? 3.6 : 2.2) : (PORT ? 2.4 : 1.6)) * p.s, 0, TAU); ctx.fill();
         }
       });
     });
@@ -1900,9 +2018,12 @@
     var w = ensure(), F = factionOf(o.faction || o.preset || "redcoat", "redcoat", o.variant);
     var cav = o.cavalry === true || o.cavalry === "yes" || o.cavalry === 1, facing = num(o.facing, 1) < 0 ? -1 : 1, layer = o.layer || "ground";
     var size = Math.max(4, num(o.size, Math.min(W, H) * 0.08));
-    var count = clamp(Math.round(num(o.count, cav ? 18 : 60)), 1, 220), ranks = clamp(Math.round(num(o.ranks, cav ? 2 : 3)), 1, 10), files = Math.ceil(count / ranks);
+    var count = clamp(Math.round(num(o.count, cav ? 18 : 60)), 1, 220), column = str(o.formation).toLowerCase() === "column", ranks, files;
+    // a line is wide and shallow (ranks); a column is narrow and deep (files abreast, many ranks receding up the field)
+    if (o.files != null || column) { files = clamp(Math.round(num(o.files, cav ? 3 : 5)), 1, count); ranks = clamp(Math.ceil(count / files), 1, 40); count = Math.min(count, files * ranks); }
+    else { ranks = clamp(Math.round(num(o.ranks, cav ? 2 : 3)), 1, 10); files = Math.ceil(count / ranks); }
     var spacing = num(o.spacing, size * (cav ? 0.6 : 0.3)), x = num(o.x, w.ww / 2), y = num(o.y, groundY(0.55));
-    var rankGap = num(o.rankGap, size * (cav ? 0.18 : 0.105)), r = rng(num(o.seed, hstr(F.id + "|" + Math.round(x) + "|" + Math.round(y))));
+    var rankGap = num(o.rankGap, size * (column ? (cav ? 0.3 : 0.2) : cav ? 0.18 : 0.105)), r = rng(num(o.seed, hstr(F.id + "|" + Math.round(x) + "|" + Math.round(y))));
     var usePersp = o.persp !== false, p0 = persp(y), unit0 = size / 100;
     var men = [], k, i;
     for (k = 0; k < ranks; k++) for (i = 0; i < files; i++) {
@@ -1982,6 +2103,8 @@
           else if (m.bearer) sp = soldierSprite(F, "bearer", 0, m.v, ppu);
           else sp = soldierSprite(F, pose, pose === "march" || pose === "charge" ? ph : 0, m.v, ppu);
           var bob = sg && !cav ? -Math.abs(Math.sin((ph / WALK_N) * TAU)) * sc * 2 : 0;
+          // idle life while standing: each man shifts his weight and breathes on his own phase (bearers hold still for their flag)
+          if (!sg && !m.bearer && o.idle !== false) { var ia = num(o.idle, 1); xx += Math.sin(t * (1.05 + m.hv * 0.6) + m.ph * TAU) * sc * 2.4 * ia; bob += Math.sin(t * (1.7 + m.lag) + m.lag * TAU) * sc * 1.3 * ia; }
           list.push({ z: yy, sp: sp, x: xx, y: yy + bob, s: sc, flip: facing < 0 });
         }
         var sh = shots();
@@ -2296,11 +2419,11 @@
     var w = ensure(), sf = SAFE(), at = tc(num(o.at, 0.6)), end = num(o.end, D + 1);
     text = caps(text); if (!text) return null;
     var maxW = (sf.x1 - sf.x0) * (PORT ? 0.94 : 0.78), size = num(o.size, PORT ? u(92) : u(86));
-    var lay = layoutText(text, { size: size, maxW: maxW - u(70), maxLines: PORT ? 3 : 2, minSize: u(40), lh: 1.04, ls: 0.02 });
-    var sub = str(o.sub), subLay = sub ? layoutText(sub, { size: lay.size * 0.4, maxW: maxW - u(80), maxLines: 2, minSize: u(22), lh: 1.2, italic: true, weight: 400, family: SERIF2 }) : null;
+    var lay = layoutText(text, { size: size, maxW: maxW - u(70), maxLines: PORT ? 3 : 2, minSize: PORT ? u(56) : u(40), lh: 1.04, ls: 0.02 });
+    var sub = str(o.sub), subLay = sub ? layoutText(sub, { size: Math.max(TMIN, lay.size * 0.4), maxW: maxW - u(80), maxLines: 2, minSize: TMIN, lh: 1.2, italic: true, weight: 400, family: SERIF2 }) : null;
     var padX = u(38), padY = u(18), bw = Math.min(maxW, lay.w + padX * 2 + u(10)), bh = lay.h + padY * 2 + (subLay ? subLay.h + u(6) : 0);
     if (subLay) bw = Math.max(bw, subLay.w + padX * 2);
-    var pos = str(o.pos) || "top", cx = W / 2, y;
+    var pos = str(o.pos) || "top", cx = OCX, y;
     if (pos === "bottom") y = (PORT ? sf.y1 - u(20) : sf.y1 - u(10)) - bh;
     else if (pos === "center" || pos === "middle") y = (sf.y0 + sf.y1) / 2 - bh / 2;
     else y = PORT ? sf.y0 + u(30) : sf.y0 + u(26);
@@ -2335,12 +2458,12 @@
     o = obj(o);
     var sf = SAFE(), at = tc(num(o.at, 0.6)), end = num(o.end, D + 1), title = caps(place_), sub = str(o.sub);
     if (!title && !sub) return null;
-    var size = PORT ? u(52) : u(46), maxW = (sf.x1 - sf.x0) * (PORT ? 0.9 : 0.5);
-    var lay = layoutText(title || " ", { size: size, maxW: maxW - u(60), maxLines: 2, minSize: u(28), lh: 1.08, ls: 0.06 });
-    var sl = sub ? layoutText(sub, { size: size * 0.66, maxW: maxW - u(60), maxLines: 1, minSize: u(20), italic: true, weight: 400, family: SERIF2, lh: 1.2 }) : null;
+    var size = num(o.size, PORT ? u(60) : u(46)), maxW = (sf.x1 - sf.x0) * (PORT ? 0.92 : 0.5);
+    var lay = layoutText(title || " ", { size: size, maxW: maxW - u(60), maxLines: 2, minSize: Math.max(TMIN, u(28)), lh: 1.08, ls: 0.06 });
+    var sl = sub ? layoutText(sub, { size: Math.max(TMIN, size * 0.66), maxW: maxW - u(60), maxLines: PORT ? 2 : 1, minSize: Math.max(TMIN * 0.9, u(20)), italic: true, weight: 400, family: SERIF2, lh: 1.2 }) : null;
     var padX = u(30), padY = u(16), bw = Math.max(lay.w * 1.06, sl ? sl.w : 0) + padX * 2, bh = padY * 2 + lay.h + (sl ? sl.h + u(12) : 0);
-    var align = str(o.align) || "left", x = align === "right" ? sf.x1 - bw : align === "center" ? W / 2 - bw / 2 : sf.x0;
-    var y = o.y != null ? num(o.y, 0) : (PORT ? sf.y1 - u(10) : sf.y1 - u(6)) - bh;
+    var align = str(o.align) || "left", x = align === "right" ? sf.x1 - bw : align === "center" ? OCX - bw / 2 : sf.x0;
+    var y = o.y != null ? num(o.y, 0) : str(o.pos) === "top" ? sf.y0 + u(16) : (PORT ? sf.y1 - u(10) : sf.y1 - u(6)) - bh;
     var el = ovDiv("ph-lower");
     place(el, x, y, bw, bh);
     var pc = parchment(bw, bh, { seed: hstr(title + sub), rule: false });
@@ -2381,13 +2504,13 @@
     var sf = SAFE(), at = tc(num(o.at, 0.8)), end = num(o.end, D + 1), cd = num(o.countDur, 1.3);
     var FA = factionOf(a.faction, "redcoat"), FB = factionOf(b.faction, enemyOf(FA.id), b.faction && guessFaction(b.faction) === FA.id ? 1 : 0);
     var plaques = [], gap = PORT ? u(30) : u(40), medal = PORT ? u(130) : u(150);
-    var numSize = PORT ? u(96) : u(92), labSize = numSize * 0.36;
+    var numSize = PORT ? u(104) : u(92), labSize = Math.max(TMIN, numSize * 0.36);
     var maxPW = PORT ? (sf.x1 - sf.x0) * 0.86 : ((sf.x1 - sf.x0) - medal - gap * 2) / 2;
     [a, b].forEach(function (s, i) {
       var cnt = Math.max(0, Math.round(num(s.count, 0))), txt = cnt ? V.format(cnt, 0, true) : caps(s.label || s.name || (i ? FB.name : FA.name));
       var nl = layoutText(txt, { size: numSize, maxW: maxPW - u(70), maxLines: 1, minSize: u(40), lh: 1.0 });
       var lab = caps(cnt ? (s.label || s.name || (i ? FB.name : FA.name)) : "");
-      var ll = lab ? layoutText(lab, { size: labSize, maxW: maxPW - u(60), maxLines: 1, minSize: u(18), lh: 1.15, ls: 0.12 }) : null;
+      var ll = lab ? layoutText(lab, { size: labSize, maxW: maxPW - u(60), maxLines: PORT ? 2 : 1, minSize: Math.max(TMIN * 0.9, u(18)), lh: 1.15, ls: PORT ? 0.08 : 0.12 }) : null;
       var pw = Math.min(maxPW, Math.max(nl.w, ll ? ll.w * 1.15 : 0) + u(80)), ph = nl.h + (ll ? ll.h + u(8) : 0) + u(40);
       plaques.push({ cnt: cnt, txt: txt, nl: nl, ll: ll, lab: lab, w: pw, h: ph, F: i ? FB : FA });
     });
@@ -2395,12 +2518,12 @@
     var layout = [];
     if (PORT) {
       var y0 = top == null ? sf.y1 - (plaques[0].h + plaques[1].h + medal * 0.6 + u(10)) : top;
-      layout.push({ x: W / 2 - plaques[0].w / 2, y: y0 });
-      layout.push({ x: W / 2 - plaques[1].w / 2, y: y0 + plaques[0].h + medal * 0.6 });
-      var mcx = W / 2, mcy = y0 + plaques[0].h + medal * 0.3;
+      layout.push({ x: OCX - plaques[0].w / 2, y: y0 });
+      layout.push({ x: OCX - plaques[1].w / 2, y: y0 + plaques[0].h + medal * 0.6 });
+      var mcx = OCX, mcy = y0 + plaques[0].h + medal * 0.3;
     } else {
       var hh = Math.max(plaques[0].h, plaques[1].h), yy = top == null ? sf.y1 - hh - u(10) : top + Math.max(0, (medal - hh) / 2);
-      var tot = plaques[0].w + plaques[1].w + medal + gap * 2, x0 = W / 2 - tot / 2;
+      var tot = plaques[0].w + plaques[1].w + medal + gap * 2, x0 = OCX - tot / 2;
       layout.push({ x: x0, y: yy + (hh - plaques[0].h) / 2 });
       layout.push({ x: x0 + plaques[0].w + medal + gap * 2, y: yy + (hh - plaques[1].h) / 2 });
       mcx = x0 + plaques[0].w + gap + medal / 2; mcy = yy + hh / 2;
@@ -2444,12 +2567,12 @@
     var sf = SAFE(), at = tc(num(o.at, 0.4)), end = num(o.end, D + 1), q = str(text).replace(/^["']+|["']+$/g, "");
     if (!q) return null;
     var maxW = (sf.x1 - sf.x0) * (PORT ? 0.94 : 0.8), maxH = (sf.y1 - sf.y0) * (PORT ? 0.6 : 0.62), size = num(o.size, PORT ? u(70) : u(66));
-    var lay = layoutText(q, { size: size, maxW: maxW, maxH: maxH, minSize: u(30), lh: 1.3, italic: true, weight: 400, family: SERIF2 });
-    var auth = caps(o.author), al = auth ? layoutText(auth, { size: lay.size * 0.5, maxW: maxW * 0.8, maxLines: 2, minSize: u(20), lh: 1.2, ls: 0.16 }) : null;
+    var lay = layoutText(q, { size: size, maxW: maxW, maxH: maxH, minSize: Math.max(TMIN, u(30)), lh: 1.3, italic: true, weight: 400, family: SERIF2 });
+    var auth = caps(o.author), al = auth ? layoutText(auth, { size: Math.max(TMIN, lay.size * 0.5), maxW: maxW * 0.9, maxLines: 2, minSize: Math.max(TMIN * 0.9, u(20)), lh: 1.2, ls: PORT ? 0.1 : 0.16 }) : null;
     var orn = u(30), blockH = orn + lay.h + u(24) + (al ? al.h + u(16) : 0) + orn;
-    var y = (sf.y0 + sf.y1) / 2 - blockH / 2 + (PORT ? -u(30) : 0), x0 = W / 2 - maxW / 2;
+    var y = (sf.y0 + sf.y1) / 2 - blockH / 2 + (PORT ? -u(30) : 0), x0 = OCX - maxOCX;
     var el = ovDiv("ph-quote"); place(el, x0, y, maxW, blockH);
-    var o1 = div("ph-orn", el); place(o1, maxW / 2 - u(160), 0, u(320), orn);
+    var o1 = div("ph-orn", el); place(o1, maxOCX - u(160), 0, u(320), orn);
     var box = div("ph-lines", el); place(box, 0, orn + u(6), maxW, lay.h);
     box.style.fontFamily = SERIF2; box.style.fontStyle = "italic"; box.style.fontWeight = 400;
     var spans = [], tokens = [];
@@ -2460,7 +2583,7 @@
     var times = alignWords(tokens, at - 0.2, Math.min(end, endLimit()));
     var ax = null;
     if (al) { ax = textLines(el, al, { color: PAL.gold, ls: 0.16 }); place(ax, 0, orn + lay.h + u(24), maxW, al.h); }
-    var o2 = div("ph-orn", el); place(o2, maxW / 2 - u(160), blockH - orn, u(320), orn);
+    var o2 = div("ph-orn", el); place(o2, maxOCX - u(160), blockH - orn, u(320), orn);
     var authAt = o.authorAt != null ? num(o.authorAt, 0) : Math.min(endLimit(), times[times.length - 1] + 0.4);
     up(function (t) {
       var vis = t >= at - 0.3 && t < end + 0.4;
@@ -2471,16 +2594,16 @@
       if (ax) { var ak = outC(prog(t, authAt, 0.5)); setS(ax, "opacity", f2(ak)); setS(ax, "transform", "translate(0px," + f1((1 - ak) * u(10)) + "px)"); }
       var ok = outC(prog(t, at - 0.2, 0.6)); setS(o1, "transform", "scaleX(" + f2(ok) + ")"); setS(o2, "transform", "scaleX(" + f2(ok) + ")");
     });
-    addBox("quote", q.slice(0, 30), at + 0.3, end, function () { return { x: W / 2 - lay.w / 2, y: y + orn, w: lay.w, h: lay.h }; });
-    if (al) addBox("quote-author", auth, authAt + 0.3, end, function () { return { x: W / 2 - al.w / 2, y: y + orn + lay.h + u(24), w: al.w, h: al.h }; });
+    addBox("quote", q.slice(0, 30), at + 0.3, end, function () { return { x: OCX - lay.w / 2, y: y + orn, w: lay.w, h: lay.h }; });
+    if (al) addBox("quote-author", auth, authAt + 0.3, end, function () { return { x: OCX - al.w / 2, y: y + orn + lay.h + u(24), w: al.w, h: al.h }; });
     return { el: el, times: times, y: y, h: blockH };
   }
   function caption(text, o) {
     o = obj(o);
     var sf = SAFE(), at = tc(num(o.at, 0.5)), end = num(o.end, D + 1), s = str(text);
     if (!s) return null;
-    var size = num(o.size, PORT ? u(48) : u(44)), lay = layoutText(s, { size: size, maxW: num(o.maxW, (sf.x1 - sf.x0) * 0.9), maxLines: 3, minSize: u(24), lh: 1.25, italic: true, weight: 400, family: SERIF2 });
-    var bh = lay.h + u(30), bw = lay.w + u(70), y = o.y != null ? num(o.y, 0) : (str(o.pos) === "top" ? sf.y0 + u(10) : sf.y1 - bh - u(6)), x = clamp(num(o.cx, W / 2) - bw / 2, sf.x0 - u(30), sf.x1 + u(30) - bw);
+    var size = num(o.size, PORT ? u(52) : u(44)), lay = layoutText(s, { size: size, maxW: num(o.maxW, (sf.x1 - sf.x0) * 0.9), maxLines: 3, minSize: Math.max(TMIN, u(24)), lh: 1.25, italic: true, weight: 400, family: SERIF2 });
+    var bh = lay.h + u(30), bw = lay.w + u(70), y = o.y != null ? num(o.y, 0) : (str(o.pos) === "top" ? sf.y0 + u(10) : sf.y1 - bh - u(6)), x = clamp(num(o.cx, OCX) - bw / 2, sf.x0, sf.x1 - bw);
     var el = ovDiv("ph-caption"); place(el, x, y, bw, bh);
     var tx = textLines(el, lay, { italic: true, weight: 400, family: SERIF2, color: PAL.cream }); place(tx, 0, u(15), bw, lay.h);
     up(function (t) { var vis = t >= at - 0.01 && t < end + 0.4; show(el, vis); if (!vis) return; var p = outC(prog(t, at, 0.45)), q = prog(t, end, 0.35); setS(el, "opacity", f2(p * (1 - q))); setS(el, "transform", "translate(0px," + f1((1 - p) * u(12)) + "px)"); });
@@ -2493,34 +2616,34 @@
     var sf = SAFE(), at = tc(num(o.at, 0.3)), ta = tc(num(o.titleAt, at + 0.4)), end = num(o.end, D + 1);
     var kick = caps(o.kicker), sub = str(o.sub), date = caps(o.date);
     var cy = (sf.y0 + sf.y1) / 2 + (PORT ? -u(40) : u(0));
-    var kl = kick ? layoutText(kick, { size: PORT ? u(40) : u(36), maxW: (sf.x1 - sf.x0) * 0.7, maxLines: 1, minSize: u(20), lh: 1.2, ls: 0.3 }) : null;
+    var kl = kick ? layoutText(kick, { size: PORT ? u(46) : u(36), maxW: (sf.x1 - sf.x0) * (PORT ? 0.78 : 0.7), maxLines: PORT ? 2 : 1, minSize: Math.max(TMIN, u(20)), lh: 1.2, ls: PORT ? 0.2 : 0.3 }) : null;
     var parts = [];
     var bn = banner(title, { at: ta, end: end, pos: "center", size: PORT ? u(104) : u(104), slam: true });
     if (!bn) return null;
     if (kl) {
-      var ke = ovDiv("ph-kicker ph-band"), kw = kl.w + u(200), ky = bn.y - kl.h - u(26);
-      place(ke, W / 2 - kw / 2, ky, kw, kl.h);
+      var ke = ovDiv("ph-kicker ph-band"), kw = Math.min(kl.w + u(200), sf.x1 - sf.x0), ky = bn.y - kl.h - u(26);
+      place(ke, OCX - kw / 2, ky, kw, kl.h);
       var kt = textLines(ke, kl, { color: PAL.goldLt, ls: 0.3 }); place(kt, 0, 0, kw, kl.h);
       var r1 = div("ph-krule", ke), r2 = div("ph-krule", ke);
       place(r1, 0, kl.h / 2, u(80), Math.max(2, u(2))); place(r2, kw - u(80), kl.h / 2, u(80), Math.max(2, u(2)));
       parts.push({ el: ke, at: at });
-      addBox("kicker", kick, at + 0.4, end, function () { return { x: W / 2 - kw / 2, y: ky, w: kw, h: kl.h }; });
+      addBox("kicker", kick, at + 0.4, end, function () { return { x: OCX - kw / 2, y: ky, w: kw, h: kl.h }; });
     }
     var below = bn.y + bn.h + u(22);
     if (sub) {
-      var sl = layoutText(sub, { size: PORT ? u(46) : u(42), maxW: (sf.x1 - sf.x0) * 0.82, maxLines: 2, minSize: u(24), lh: 1.25, italic: true, weight: 400, family: SERIF2 });
-      var se = ovDiv("ph-sub ph-band"); place(se, W / 2 - sl.w / 2 - u(40), below, sl.w + u(80), sl.h);
+      var sl = layoutText(sub, { size: PORT ? u(50) : u(42), maxW: (sf.x1 - sf.x0) * 0.86, maxLines: PORT ? 3 : 2, minSize: Math.max(TMIN, u(24)), lh: 1.25, italic: true, weight: 400, family: SERIF2 });
+      var se = ovDiv("ph-sub ph-band"); place(se, OCX - sl.w / 2 - u(40), below, sl.w + u(80), sl.h);
       var st = textLines(se, sl, { italic: true, weight: 400, family: SERIF2, color: PAL.cream }); place(st, 0, 0, sl.w + u(80), sl.h);
       parts.push({ el: se, at: ta + 0.45 });
-      var sy = below; addBox("subtitle", sub, ta + 0.8, end, function () { return { x: W / 2 - sl.w / 2, y: sy, w: sl.w, h: sl.h }; });
+      var sy = below; addBox("subtitle", sub, ta + 0.8, end, function () { return { x: OCX - sl.w / 2, y: sy, w: sl.w, h: sl.h }; });
       below += sl.h + u(14);
     }
     if (date) {
-      var dl = layoutText(date, { size: PORT ? u(34) : u(30), maxW: (sf.x1 - sf.x0) * 0.6, maxLines: 1, minSize: u(18), lh: 1.2, ls: 0.25 });
-      var de = ovDiv("ph-date ph-band"); place(de, W / 2 - dl.w / 2 - u(60), below, dl.w + u(120), dl.h);
+      var dl = layoutText(date, { size: PORT ? u(46) : u(30), maxW: (sf.x1 - sf.x0) * 0.7, maxLines: 1, minSize: Math.max(TMIN * 0.9, u(18)), lh: 1.2, ls: PORT ? 0.18 : 0.25 });
+      var de = ovDiv("ph-date ph-band"); place(de, OCX - dl.w / 2 - u(60), below, dl.w + u(120), dl.h);
       var dt = textLines(de, dl, { color: PAL.goldLt, ls: 0.25 }); place(dt, 0, 0, dl.w + u(120), dl.h);
       parts.push({ el: de, at: ta + 0.7 });
-      var dy0 = below; addBox("date", date, ta + 1.0, end, function () { return { x: W / 2 - dl.w / 2, y: dy0, w: dl.w, h: dl.h }; });
+      var dy0 = below; addBox("date", date, ta + 1.0, end, function () { return { x: OCX - dl.w / 2, y: dy0, w: dl.w, h: dl.h }; });
     }
     up(function (t) {
       parts.forEach(function (pp) {
@@ -2542,6 +2665,8 @@
   // ------------------------- the battle map -------------------------
   function deskBackdrop() {
     var w = ensure(), sk = layerCanvas(w.layers.sky, "ph-desk"), c = sk.ctx, m = w.m, r = rng(91);
+    w.skyDrift = 0; if (w.shadows) w.shadows.off = true;
+    if (!w.flick) w.flick = flicker({ x: 0.45, y: 0.4, amount: 1 });
     var g = c.createLinearGradient(0, -m, 0, w.wh + m); g.addColorStop(0, "#3A2616"); g.addColorStop(1, "#22150A");
     c.fillStyle = g; c.fillRect(-m, -m, w.ww + 2 * m, w.wh + 2 * m);
     c.lineCap = "round";
@@ -2599,7 +2724,7 @@
       var tx2 = X(tw.fx), ty2 = Y(tw.fy);
       for (var b = 0; b < 5; b++) { ctx.fillStyle = b % 2 ? "#8A3A24" : "#6A4A30"; ctx.fillRect(tx2 + (b - 2.5) * 9 * k + (b % 2) * 3 * k, ty2 - (b % 3) * 6 * k, 8 * k, 8 * k); }
       ctx.strokeStyle = ink; ctx.lineWidth = 1.2 * k; ctx.strokeRect(tx2 - 24 * k, ty2 - 14 * k, 48 * k, 24 * k);
-      ctx.font = "italic 400 " + f1(30 * k) + "px " + SERIF2; ctx.fillStyle = ink; ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.font = "italic 400 " + f1(30 * k * num(o.tk, 1)) + "px " + SERIF2; ctx.fillStyle = ink; ctx.textAlign = "center"; ctx.textBaseline = "top";
       ctx.fillText(str(tw.name), tx2, ty2 + 16 * k);
     });
     // compass rose
@@ -2656,7 +2781,10 @@
     o = obj(o);
     var w = ensure(), x = num(o.x, w.ww * 0.1), y = num(o.y, w.wh * 0.1), mw = num(o.w, w.ww * 0.8), mh = num(o.h, w.wh * 0.8), layer = o.layer || "ground";
     var ter = obj(o.terrain), res = Math.min(3200, Math.round(mw * 1.6)), tex = null, items = [], title = caps(o.title);
-    function canvasNow() { if (!tex) tex = mapCanvas({ terrain: ter, seed: o.seed }, res, Math.round(res * mh / mw)); return tex; }
+    // portrait: town names and unit labels at least TMIN tall on screen at zoom 1 (the map is drawn in world px)
+    function mapTitleSize(tt) { var a = Math.min(mh * 0.075, (mw * (PORT ? 0.7 : 0.42)) / Math.max(4, tt.length * 0.62)); return PORT ? Math.max(a, Math.min(TMIN * 1.1, mw * 0.8 / Math.max(4, tt.length * 0.66))) : a; }
+    var tk = PORT ? clamp((TMIN * 1.05) / Math.max(1, (30 * mw) / 1500), 1, 3) : 1;
+    function canvasNow() { if (!tex) tex = mapCanvas({ terrain: ter, seed: o.seed, tk: tk }, res, Math.round(res * mh / mw)); return tex; }
     function wx(f) { return x + f * mw; }
     function wy(f) { return y + f * mh; }
     var k = mw / 1500;
@@ -2666,7 +2794,7 @@
       unit: function (uo) {
         uo = obj(uo);
         var F = factionOf(uo.faction, "redcoat", uo.variant), fx = num(uo.fx, 0.5), fy = num(uo.fy, 0.5), kind = str(uo.kind) || "infantry", at = num(uo.at, 0.3);
-        var bw = mw * (kind === "cavalry" ? 0.075 : 0.1) * num(uo.scale, 1), bh = bw * 0.38, label = caps(uo.label), col = uo.colour || F.coat, lfs = Math.max(16, 34 * k);
+        var bw = mw * (kind === "cavalry" ? 0.075 : 0.1) * num(uo.scale, 1), bh = bw * 0.38, label = caps(uo.label), col = uo.colour || F.coat, lfs = Math.max(PORT ? TMIN * 1.05 : 16, 34 * k);
         var U = { fx: fx, fy: fy, F: F, w: bw, h: bh, follow: null, moves: [], label: label, at: at,
           pos: function (t) {
             var px = wx(fx), py = wy(fy), ang = num(uo.angle, 0);
@@ -2782,7 +2910,7 @@
           ctx.fillStyle = "rgba(10,5,0,0.55)"; ctx.fillRect(x + mw * 0.008, y + mw * 0.012, mw, mh);
           ctx.drawImage(c, x, y, mw, mh);
           if (title) {
-            var ts = Math.min(mh * 0.075, (mw * 0.42) / Math.max(4, title.length * 0.62)), tw = measure(title, ts, { ls: 0.08 }) + ts * 2.2, th = ts * 1.7, tx = x + mw / 2 - tw / 2, ty = y + mh * 0.045;
+            var ts = mapTitleSize(title), tw = measure(title, ts, { ls: 0.08 }) + ts * 2.2, th = ts * 1.7, tx = x + mw / 2 - tw / 2, ty = y + mh * 0.045;
             ctx.fillStyle = "#EEDDB4"; ctx.strokeStyle = "#3A2814"; ctx.lineWidth = Math.max(1, ts * 0.06);
             ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx + tw, ty); ctx.lineTo(tx + tw - ts * 0.4, ty + th / 2); ctx.lineTo(tx + tw, ty + th); ctx.lineTo(tx, ty + th); ctx.lineTo(tx + ts * 0.4, ty + th / 2); ctx.closePath(); ctx.fill(); ctx.stroke();
             ctx.font = "700 " + f1(ts) + "px " + SERIF; ctx.fillStyle = "#2A1A0C"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
@@ -2794,8 +2922,8 @@
         list.push({ z: 1e6, fn: function (ctx, tt) { ctx.globalAlpha = 1; items.slice().sort(function (a, b) { return a.z - b.z; }).forEach(function (it) { ctx.save(); it.draw(ctx, tt); ctx.restore(); }); } });
       },
     });
-    if (title) map.boxes.push(addBox("map-title", title, appear + 0.4, null, function (t) { var ts = Math.min(mh * 0.075, (mw * 0.42) / Math.max(4, title.length * 0.62)), tw = measure(title, ts, { ls: 0.08 }) + ts * 2.2, a = toScreen(x + mw / 2 - tw / 2, y + mh * 0.045, t, layer), b = toScreen(x + mw / 2 + tw / 2, y + mh * 0.045 + ts * 1.7, t, layer); return { x: a[0], y: a[1], w: b[0] - a[0], h: b[1] - a[1], moving: camMoving(t) }; }));
-    arr(ter.towns).forEach(function (tw) { var nm = str(tw.name); if (!nm) return; map.boxes.push(addBox("map-town", nm, appear + 0.4, null, function (t) { var fs = 30 * k, ww2 = measure(nm, fs, { italic: true, weight: 400, family: SERIF2 }), a = toScreen(wx(tw.fx) - ww2 / 2, wy(tw.fy) - 14 * k, t, layer), b = toScreen(wx(tw.fx) + ww2 / 2, wy(tw.fy) + 16 * k + fs * 1.2, t, layer); return { x: a[0], y: a[1], w: b[0] - a[0], h: b[1] - a[1], moving: camMoving(t) }; })); });
+    if (title) map.boxes.push(addBox("map-title", title, appear + 0.4, null, function (t) { var ts = mapTitleSize(title), tw = measure(title, ts, { ls: 0.08 }) + ts * 2.2, a = toScreen(x + mw / 2 - tw / 2, y + mh * 0.045, t, layer), b = toScreen(x + mw / 2 + tw / 2, y + mh * 0.045 + ts * 1.7, t, layer); return { x: a[0], y: a[1], w: b[0] - a[0], h: b[1] - a[1], moving: camMoving(t) }; }));
+    arr(ter.towns).forEach(function (tw) { var nm = str(tw.name); if (!nm) return; map.boxes.push(addBox("map-town", nm, appear + 0.4, null, function (t) { var fs = 30 * k * tk, ww2 = measure(nm, fs, { italic: true, weight: 400, family: SERIF2 }), a = toScreen(wx(tw.fx) - ww2 / 2, wy(tw.fy) - 14 * k, t, layer), b = toScreen(wx(tw.fx) + ww2 / 2, wy(tw.fy) + 16 * k + fs * 1.2, t, layer); return { x: a[0], y: a[1], w: b[0] - a[0], h: b[1] - a[1], moving: camMoving(t) }; })); });
     return map;
   }
   // Classic manoeuvres on a map: attacker starts at the bottom, defender at the top.
@@ -2871,7 +2999,8 @@
     var api = {
       collect: function (t, list) {
         var off = parent && parent.at ? parent.at(t) : { x: 0, y: 0 }, xx = x + off.x, yy = y + off.y, z = (w.camNow ? w.camNow.z * w.F : 1), pu = ppuFor(unit * z);
-        var walking = parent && parent.moving ? parent.moving(t) : false, ph = walking ? Math.floor(t * 0.95 * WALK_N) % WALK_N : 0;
+        // an army parent has no moving(): the wagon walks whenever its parent's offset is changing
+        var walking = parent && parent.moving ? parent.moving(t) : parent && parent.at ? (function () { var a = parent.at(t), b = parent.at(t + 0.05); return Math.abs(a.x - b.x) + Math.abs(a.y - b.y) > 0.05; })() : false, ph = walking ? Math.floor(t * 0.95 * WALK_N) % WALK_N : 0;
         list.push({ z: yy, sp: sprite("wg|" + (o.cover || ""), [-50, -72, 66, 4], pu, function () { return wagonShapes(o.cover); }), x: xx, y: yy, s: unit, flip: facing < 0 });
         list.push({ z: yy + 0.1, sp: horseSprite(null, o.horse || "#6A4426", walking ? "walk" : "stand", ph, 0, pu, { saddle: "#3A2A1A" }), x: xx + facing * 96 * unit, y: yy, s: unit, flip: facing < 0 });
       },
@@ -2882,7 +3011,7 @@
   function crows(o) {
     o = obj(o);
     var w = ensure(), n = Math.round(num(o.n, 6)), r = rng(num(o.seed, 5)), birds = [];
-    for (var i = 0; i < n; i++) birds.push({ x: w.ww * (0.1 + r() * 0.8), y: w.hz * (0.35 + r() * 0.45), v: u(20 + r() * 30) * (r() < 0.7 ? 1 : -1), ph: r() * TAU, s: u(9 + r() * 7), cy: r() * TAU });
+    for (var i = 0; i < n; i++) birds.push({ x: w.ww * (0.1 + r() * 0.8), y: w.hz * (0.35 + r() * 0.45), v: u(20 + r() * 30) * (r() < 0.7 ? 1 : -1), ph: r() * TAU, s: u(9 + r() * 7) * (PORT ? 1.6 : 1) * num(o.size, 1), cy: r() * TAU });
     addItem(o.layer || "far", { collect: function (t, list) {
       list.push({ z: 1e6, fn: function (ctx) {
         ctx.strokeStyle = "#1A1410"; ctx.lineCap = "round"; ctx.lineJoin = "round";
@@ -2893,6 +3022,7 @@
         });
       } });
     } });
+    return { birds: birds };
   }
   // Static wreckage painted into the ground layer (gets the oil pass): broken wheel, drum, stray musket.
   function wreckage(x, y, s, kind) {
@@ -3079,7 +3209,7 @@
     cmd.forEach(function (c, i) {
       var nm = str(c.name); if (!nm || tagFrom > lim - 0.6) return;
       var g = gens[i], at2 = tagFrom + i * 0.18;
-      var el = ovDiv("ph-tag"), lay = layoutText(nm, { size: PORT ? u(32) : u(30), maxW: PORT ? (sf.x1 - sf.x0) / Math.max(2, n) - u(16) : u(320), maxLines: 2, minSize: u(18), italic: true, weight: 400, family: SERIF2, lh: 1.15 });
+      var el = ovDiv("ph-tag"), lay = layoutText(nm, { size: PORT ? u(46) : u(30), maxW: PORT ? (sf.x1 - sf.x0) / Math.max(2, n) - u(16) : u(320), maxLines: 2, minSize: Math.max(TMIN * 0.95, u(18)), italic: true, weight: 400, family: SERIF2, lh: 1.15 });
       var bw = lay.w + u(30), bh = lay.h + u(14), p0 = toScreen(g.x, tagY, 0), sx = clamp(p0[0], sf.x0 + bw / 2, sf.x1 - bw / 2), sy = Math.min(p0[1], sf.y1 - bh - u(6));
       place(el, sx - bw / 2, sy, bw, bh);
       var pc = parchment(bw, bh, { seed: 70 + i, rule: false, shadow: true }); pc.className = "ph-parch"; place(pc, -pc._pad, -pc._pad, pc.width, pc.height); el.appendChild(pc);
@@ -3202,8 +3332,8 @@
     else if (SQ) { plateW = W * 0.4; plateX = W * 0.53; plateY = H * 0.3; }
     else { plateW = W * 0.36; plateX = W * 0.57; plateY = H * 0.3; }
     var nl = layoutText(nm, { size: PORT ? u(74) : u(76), maxW: plateW - u(70), maxLines: 2, minSize: u(36), lh: 1.05, ls: 0.03 });
-    var rl = role ? layoutText(role, { size: PORT ? u(38) : u(34), maxW: plateW - u(70), maxLines: 2, minSize: u(20), lh: 1.25, italic: true, weight: 400, family: SERIF2 }) : null;
-    var dl = dates ? layoutText(dates, { size: PORT ? u(32) : u(30), maxW: plateW - u(70), maxLines: 1, minSize: u(18), lh: 1.2, ls: 0.2 }) : null;
+    var rl = role ? layoutText(role, { size: PORT ? u(48) : u(34), maxW: plateW - u(70), maxLines: 2, minSize: Math.max(TMIN, u(20)), lh: 1.25, italic: true, weight: 400, family: SERIF2 }) : null;
+    var dl = dates ? layoutText(dates, { size: PORT ? u(44) : u(30), maxW: plateW - u(70), maxLines: 1, minSize: Math.max(TMIN * 0.95, u(18)), lh: 1.2, ls: 0.2 }) : null;
     var ph = u(34) + nl.h + (rl ? rl.h + u(14) : 0) + (dl ? dl.h + u(10) : 0) + u(30);
     var el = ovDiv("ph-plate"); place(el, plateX, plateY, plateW, ph);
     var pc = parchment(plateW, ph, { seed: seed }); pc.className = "ph-parch"; place(pc, -pc._pad, -pc._pad, pc.width, pc.height); el.appendChild(pc);
@@ -3495,6 +3625,9 @@
   S.smoke = smoke;
   S.haze = haze;
   S.fire = fire;
+  S.cloudShadows = cloudShadows;
+  S.flicker = flicker;
+  S.grass = grass;
   S.weather = weather;
   S.battleMap = battleMap;
   S.manoeuvre = manoeuvre;
@@ -3506,6 +3639,7 @@
   S.caption = caption;
   S.titleCard = titleCard;
   S.dim = dim;
+  S.desk = function () { deskBackdrop(); return ensure().api; };
   S.stage = stage;
   S.oil = { pass: oilPass, glaze: glaze, parchment: parchment, canvas: mkCanvas, varnish: paintVarnish };
   S.skies = SKY_NAMES.slice();
@@ -3516,6 +3650,10 @@
   S.safe = SAFE;
   S.find = kwFind;
   S.speechSpan = speechSpan;
+  S.at = cueAt;
+  S.zones = zones;
+  S.sizeAt = sizeAt;
+  S.field = fieldApi;
   S.templates = Object.keys(TPL);
   S.render = render;
   S.fallback = fallback;

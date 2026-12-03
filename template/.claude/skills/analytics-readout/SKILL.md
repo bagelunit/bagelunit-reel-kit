@@ -55,6 +55,8 @@ This part is arithmetic on the brand's own file, done by Claude reading the CSV 
 5. **One to three single-change tests.** Each test changes ONE thing in the next reel and says what to measure: for example "open on the number instead of the question" measured by skip_rate against the median skip_rate. Name the number it should move and by how much it would have to differ to count as a signal given the sample size. Hand the first test to `/reel-loop`.
 6. **State what is missing:** reels with no length, no script, or no skip_rate, and that retention curves (the second-by-second drop) are not in the CSV unless the owner pastes them.
 
+7. **Close the loop:** run `kit learn`. It joins each posted reel's make-time facts (hook, style, pace, plan, sound, score) to these numbers and writes `brand/learnings.md`, which the hook, script and plan stages read next time. Show its "Patterns" or "Too few to conclude" part in one or two lines.
+
 **Honesty:** No invented figures, no industry benchmarks presented as my data. 'Not enough signal' is a valid
 answer.
 

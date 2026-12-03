@@ -24,6 +24,11 @@ ffmpeg reads) are replaced, in each word. It is run once per piece of the script
 again, and any key it needs is its own business (its environment, its own config). A tiny wrapper script is the usual shape:
   my-tts.py:  text = open(sys.argv[2]).read();  ...call the service with your key from its own env...;  open(sys.argv[4], 'wb').write(audio)
   "command": "python3 /path/my-tts.py --in {text_file} --out {audio_file}"
+An optional third placeholder, {direction_file}, is a JSON file per piece with the script's direction (stressed words, pauses,
+pace, pronunciation and a generic SSML version; see tools/direction.py). {text_file} then holds the words as they should sound.
+
+A directed script (tools/direction.py markup) is rendered for the engine: say gets [[emph +]], [[slnc N]] and [[rate N]],
+espeak-ng gets SSML (-m), piper and SAPI get a comma where a pause goes. The words returned are always the written words.
 """
 import difflib, hashlib, json, os, re, shutil, subprocess, sys, wave
 from pathlib import Path
@@ -75,6 +80,8 @@ def choose_provider(opts, requested, eleven_key, engine_ok):
     openai and file are taken as they are; elevenlabs (the default) and auto use ElevenLabs when a key is saved, else the
     built-in voice when an engine is installed, else "standin" (no real voice is possible; the caller says what to do)."""
     want = requested if requested and requested is not True else opts.get('provider') or 'elevenlabs'
+    if want == 'local' and not os.environ.get('BAGELUNIT_ALLOW_FREE_VOICE'):
+        return 'standin', None                              # owner rule 2026-12-03: a reel is always voiced by a paid voice tool
     if want in ('local', 'command', 'openai', 'file'):
         return want, None
     if want not in ('elevenlabs', 'auto'):
@@ -83,8 +90,8 @@ def choose_provider(opts, requested, eleven_key, engine_ok):
         return 'elevenlabs', None                           # asked for by name on the command line: no silent swap
     if eleven_key:
         return 'elevenlabs', None
-    if engine_ok:
-        return 'local', 'voice: no ElevenLabs key saved, so the reel is voiced with the built-in voice (free, basic quality)'
+    if engine_ok and os.environ.get('BAGELUNIT_ALLOW_FREE_VOICE'):
+        return 'local', 'voice: no ElevenLabs key saved, so the reel is voiced with the built-in voice (free, basic quality; tests only)'
     return 'standin', None
 
 
@@ -252,14 +259,16 @@ def split_command(template, posix=None):
     return words
 
 
-def command_argv(template, text_file, audio_file, posix=None):
-    """The argv to run for one piece: the template's words with {text_file} and {audio_file} replaced (nothing else is)."""
+def command_argv(template, text_file, audio_file, posix=None, direction_file=None):
+    """The argv to run for one piece: the template's words with {text_file} and {audio_file} replaced, and {direction_file}
+    when a direction file is given (nothing else is)."""
     words = split_command(template, posix)
     if not words:
         raise ValueError('voice.command is empty')
     if not any('{text_file}' in w for w in words) or not any('{audio_file}' in w for w in words):
         raise ValueError('voice.command must contain both {text_file} and {audio_file}, for example: my-tts --in {text_file} --out {audio_file}')
-    return [w.replace('{text_file}', str(text_file)).replace('{audio_file}', str(audio_file)) for w in words]
+    out = [w.replace('{text_file}', str(text_file)).replace('{audio_file}', str(audio_file)) for w in words]
+    return [w.replace('{direction_file}', str(direction_file)) for w in out] if direction_file is not None else out
 
 
 # ── making the audio ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -281,8 +290,9 @@ def run_checked(argv, what, **kw):
         fail(TOOL, f'{what} stopped with exit code {done.returncode}' + (f': {tail}' if tail else ''))
 
 
-def engine_run(engine, exe, text, opts, out, work):
-    """Speak `text` with the built-in engine into the file `out` (any format ffmpeg reads)."""
+def engine_run(engine, exe, text, opts, out, work, ssml=False):
+    """Speak `text` with the built-in engine into the file `out` (any format ffmpeg reads). ssml: espeak reads the text as
+    SSML (-m), for directed scripts (tools/direction.py); `say` reads its [[...]] commands in any text."""
     txt = Path(work) / 'text.txt'
     txt.write_text(text, encoding='utf-8')
     voice, rate = opts.get('local_voice'), opts.get('local_rate') or DEFAULT_RATE.get(engine)
@@ -290,7 +300,7 @@ def engine_run(engine, exe, text, opts, out, work):
         argv = [exe] + (['-v', str(voice)] if voice else []) + ['-r', str(rate), '-o', str(out), '-f', str(txt)]
         run_checked(argv, 'say')
     elif engine in ('espeak-ng', 'espeak'):
-        argv = [exe] + (['-v', str(voice)] if voice else []) + ['-s', str(rate), '-w', str(out), '-f', str(txt)]
+        argv = [exe] + (['-m'] if ssml else []) + (['-v', str(voice)] if voice else []) + ['-s', str(rate), '-w', str(out), '-f', str(txt)]
         run_checked(argv, engine)
     elif engine == 'piper':
         run_checked([exe, '--model', str(Path(opts['local_model']).expanduser()), '--output_file', str(out)], 'piper', input=text.encode('utf-8'))
@@ -299,11 +309,15 @@ def engine_run(engine, exe, text, opts, out, work):
         run_checked([exe, '-NoProfile', '-NonInteractive', '-Command', SAPI_SCRIPT], 'PowerShell speech', env=env)
 
 
-def command_run(template, exe_cwd, text, out, work):
+def command_run(template, exe_cwd, text, out, work, direction=None):
     txt = Path(work) / 'text.txt'
     txt.write_text(text, encoding='utf-8')
+    dfile = None
+    if '{direction_file}' in template:                      # optional: the piece's direction as JSON (tools/direction.py)
+        dfile = Path(work) / 'direction.json'
+        dfile.write_text(json.dumps(direction or {'text': text, 'directed': False}, ensure_ascii=False, indent=1), encoding='utf-8')
     try:
-        argv = command_argv(template, txt, out)
+        argv = command_argv(template, txt, out, direction_file=dfile)
     except ValueError as err:
         fail(TOOL, str(err))
     found = shutil.which(argv[0]) or (argv[0] if Path(argv[0]).is_file() else None)
@@ -338,10 +352,12 @@ def wav_seconds(path):
         return w.getnframes() / w.getframerate()
 
 
-def speak(text, opts, take, provider='local', force=False, cwd=None):
+def speak(text, opts, take, provider='local', force=False, cwd=None, plan=None):
     """Voice `text` piece by piece into the take (mp3). Returns (words as [word, start, end] on the take's clock, info) where info is
     {"provider", "engine", "voice", "timings": "whisper" | "estimated"}. A piece already made (same words, engine, voice and
-    settings) is kept in vo_raw/local/ and not made again; --force makes them all again."""
+    settings) is kept in vo_raw/local/ and not made again; --force makes them all again.
+    plan: a directed script (tools/direction.py parse, plan.directed true): the pieces are rendered for this engine (stress,
+    pauses, pace, pronunciation) and the words returned are still the script's written words; info gets "direction"."""
     take = Path(take)
     if provider == 'command':
         template = opts.get('command') or fail(TOOL, 'provider "command" needs brand.json voice.command, for example "my-tts --in {text_file} --out {audio_file}"')
@@ -358,7 +374,15 @@ def speak(text, opts, take, provider='local', force=False, cwd=None):
         voice = str(opts.get('local_voice') or '')
         ident = json.dumps([engine, voice, opts.get('local_rate') or DEFAULT_RATE.get(engine), str(opts.get('local_model') or '')])
     limit = int(opts.get('chunk_chars') or DEFAULT_CHUNK.get('command' if provider == 'command' else engine, 1500))
-    pieces = chunk_text(text, max(200, limit))
+    rendered = parts = None
+    if plan is not None and plan.directed and plan.words:
+        import direction
+        target = 'command' if provider == 'command' else direction.target_of('local', opts, engine)
+        rendered = direction.render(plan, target, opts)
+        parts = direction.pieces(plan, rendered, max(200, limit))
+        pieces = [p['text'] for p in parts]
+    else:
+        pieces = chunk_text(text, max(200, limit))
     if not pieces:
         fail(TOOL, 'the script has no words to speak')
     cdir = take.parent / 'local'
@@ -372,7 +396,8 @@ def speak(text, opts, take, provider='local', force=False, cwd=None):
             old.unlink()
     timings = 'whisper' if opts.get('timings') != 'estimated' and whisper_available(opts) else 'estimated'
     state = cdir / 'state.json'
-    stamp = hashlib.sha256(json.dumps([keys, timings], sort_keys=True).encode()).hexdigest()
+    # a directed script's written words can change without changing what is spoken ({say} keeps the sound): they join the stamp
+    stamp = hashlib.sha256(json.dumps([keys, timings] + ([plan.clean] if rendered else []), sort_keys=True).encode()).hexdigest()
     saved = take.parent / 'words_raw.json'
     try:
         done = json.loads(state.read_text(encoding='utf-8'))
@@ -389,9 +414,9 @@ def speak(text, opts, take, provider='local', force=False, cwd=None):
         raw = work / ('audio.mp3' if provider == 'command' else 'audio.aiff' if engine == 'say' else 'audio.wav')
         try:
             if provider == 'command':
-                command_run(template, cwd, piece, raw, work)
+                command_run(template, cwd, piece, raw, work, direction.direction_file(plan, rendered, parts[n - 1]['units']) if rendered else None)
             else:
-                engine_run(engine, exe, piece, opts, raw, work)
+                engine_run(engine, exe, piece, opts, raw, work, ssml=bool(rendered) and rendered['target'] == 'espeak')
             part = wav.with_suffix('.part.wav')
             to_wav(raw, part)
             if wav_seconds(part) <= 0.05:
@@ -410,7 +435,7 @@ def speak(text, opts, take, provider='local', force=False, cwd=None):
     if timings == 'whisper':
         try:
             heard = whisper_words(take, opts)
-            aligned, share = align_words(script_words(text), heard, total)
+            aligned, share = direction.align_heard(plan, rendered, heard, total) if rendered else align_words(script_words(text), heard, total)
             if share >= 0.6:
                 words = aligned
             else:
@@ -420,9 +445,17 @@ def speak(text, opts, take, provider='local', force=False, cwd=None):
     if words is None:
         timings, words = 'estimated', []
         spans = [(s, s + wav_seconds(w)) for s, w in zip(starts, wavs)]
-        for piece, (a, b) in zip(pieces, spans):
-            words += estimate_words(script_words(piece), a, b)
+        if rendered:
+            heard = []
+            for part, (a, b) in zip(parts, spans):
+                heard += direction.estimate_tokens(part['tokens'], part['pauses'], a, b)
+            words = direction.to_clean(plan, rendered, heard)
+        else:
+            for piece, (a, b) in zip(pieces, spans):
+                words += estimate_words(script_words(piece), a, b)
     info = {'provider': provider, 'engine': engine, 'voice': voice or ('default' if provider == 'local' else ''), 'timings': timings}
+    if rendered:
+        info['direction'] = {'target': rendered['target'], 'applied': rendered['applied'], 'ignored': rendered['ignored']}
     state.write_text(json.dumps({'stamp': stamp, 'info': info}), encoding='utf-8')
     return words, info
 

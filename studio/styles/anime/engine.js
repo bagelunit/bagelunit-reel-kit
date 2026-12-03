@@ -35,9 +35,20 @@
   var doc = document;
   var W = V.width, H = V.height, D = V.duration;
   var PI = Math.PI;
-  var FONT = '"Segoe UI", "Helvetica Neue", Arial, "Noto Sans", system-ui, -apple-system, sans-serif';
+  var FONT = '"Segoe UI", "Helvetica Neue", Arial, "Noto Sans", "Fallback", system-ui, -apple-system, sans-serif';
   var INK = "#1F1A3A", ACC = "#FF4F8B", MUTED = "#6C6A9C", BG = "#FDF6FF", GOLD = "#FFC93C";
   var PORT = V.isPortrait, SQUARE = V.isSquare;
+  // The safe zone. On the tall 1080x1920 frame the platform's own interface covers the bottom ~300 px and the
+  // right ~120 px, so everything the viewer must read stays inside x 60..960, y 250..1620. Lettering is placed
+  // inside it (with a small inner margin) whatever x, y or width the shot code asks for.
+  var SAFE = PORT ? { x0: (60 / 1080) * W, y0: (250 / 1920) * H, x1: (960 / 1080) * W, y1: (1620 / 1920) * H }
+    : { x0: W * 0.05, y0: H * 0.06, x1: W * 0.95, y1: H * 0.94 };
+  var SM = PORT ? Math.round((22 / 1080) * W) : 0;
+  var MIN_TXT = PORT ? Math.round((44 / 1080) * W) : 0;   // smallest lettering size on the tall frame
+  function capW(px) { return Math.min(px, SAFE.x1 - SAFE.x0 - 2 * SM); }
+  function placeX(cx, bw) { var lo = SAFE.x0 + SM + bw / 2, hi = SAFE.x1 - SM - bw / 2; return lo > hi ? (SAFE.x0 + SAFE.x1) / 2 : Math.min(Math.max(cx, lo), hi); }
+  function placeY(cy, up, down) { if (down == null) down = up; var lo = SAFE.y0 + SM + up, hi = SAFE.y1 - SM - down; return lo > hi ? (SAFE.y0 + up + SAFE.y1 - down) / 2 : Math.min(Math.max(cy, lo), hi); }
+  function minTxt(v) { return Math.max(v || 0, MIN_TXT); }
 
   // ------------------------- small utils -------------------------
   function u(px) { return V.s(px); }
@@ -1192,7 +1203,7 @@
       arr(list).forEach(function (b) {
         b = obj(b);
         var t = b.at != null ? num(b.at, null) : b.word ? kwFind(b.word, prev) : null;
-        if (t == null) return;
+        if (t == null) { if (b.word) missingWord(b.word, "beats"); return; }
         t = tc(t);
         prev = t;
         if (b.expression) api.expression(b.expression, t);
@@ -1251,6 +1262,7 @@
       id: shotCount, loc: loc, from: Math.max(0, num(from, 0)), to: num(to, 1e9), enter: str(o.enter) || "cut", Ww: Ww, k: H / 1000,
       portrait: PORT, square: SQUARE, landscape: !PORT && !SQUARE, actors: [], anims: [], userFrames: [], segs: [], segSorted: true,
       shakes: [], rumbles: [], camBase: { x: Ww / 2, y: 500, z: 1 }, bgHide: [], color: isColor(o.color) ? hex6(o.color) : null, boxes: [], index: F.shots.length,
+      idleK: o.idle == null ? 1 : clamp(num(o.idle, 1), 0, 3), noAmbient: o.ambient === false,
     };
     if (s.to <= s.from) s.to = s.from + 0.01;
     s.board = boardRect(s, o.board);
@@ -1272,6 +1284,7 @@
     s.enterG = svg("g", null, s.over);
     s.fac = { sky: 0.06, far: 0.3, mid: 0.65, main: 1, aura: 1, chars: 1, front: 1.22, wfx: 1 };
     paintLocation(s);
+    if (o.ambient !== false) ambient(s);
     s.cam = new Camera(s);
     buildEnter(s);
     F.shots.push(s);
@@ -1282,7 +1295,7 @@
   function boardRect(s, b) {
     b = obj(b);
     var Ww = s.Ww, r;
-    if (s.portrait) r = { x: Ww * 0.06, y: 150, w: Ww * 0.88, h: 330 };
+    if (s.portrait) r = { x: Ww * 0.08, y: 170, w: Ww * 0.78, h: 330 };
     else if (s.square) r = { x: Ww * 0.06, y: 130, w: Ww * 0.6, h: 400 };
     else r = { x: Ww * 0.07, y: 150, w: Ww * 0.53, h: 470 };
     return { x: num(b.x, r.x), y: num(b.y, r.y), w: num(b.w, r.w), h: num(b.h, r.h) };
@@ -1299,13 +1312,21 @@
       chibi: P_ ? [0.95, 480] : Q ? [0.9, 470] : [0.95, 450],
     }[kind] || [1, 470];
     var fx;
+    // On the tall frame "center" is the centre of the safe zone (x 510 of 1080, the right 120 px are covered)
+    var mid = P_ ? (SAFE.x0 + SAFE.x1) / 2 / W : 0.5;
     if (typeof side === "number") fx = clamp(side, 0, 1);
     else {
       side = str(side).toLowerCase();
-      var off = P_ ? 0.2 : Q ? 0.22 : kind === "close" || kind === "extreme" ? 0.17 : 0.2;
-      fx = side === "left" ? 0.5 - off : side === "right" ? 0.5 + off : 0.5;
+      var off = P_ ? 0.16 : Q ? 0.22 : kind === "close" || kind === "extreme" ? 0.17 : 0.2;
+      fx = side === "left" ? mid - off : side === "right" ? mid + off : mid;
     }
-    return { x: Ww * fx, y: T[1], scale: T[0] };
+    var x = Ww * fx;
+    if (P_ && typeof side !== "number") {
+      // keep the whole head (and the idle drift) inside the safe zone
+      var half = (kind === "chibi" ? 110 : 104) * T[0] + 24, lo = (SAFE.x0 / W) * Ww + half, hi = (SAFE.x1 / W) * Ww - half;
+      x = lo > hi ? Ww * mid : clamp(x, lo, hi);
+    }
+    return { x: x, y: T[1], scale: T[0] };
   }
   function shotApi(s) {
     var api = {
@@ -1345,6 +1366,7 @@
     return this._seg({ at: t0, dur: dur == null ? 0.25 : Math.max(0, num(dur, 0.25)), ease: EZ("outCubic"), tgt: function () { var p = a.pos.val(t0 + 0.3); return { x: p.x, y: p.y + 30 * a.sc, z: z }; } });
   };
   CP.shake = function (at, amp, dur) { this.s.shakes.push({ at: tc0(at), amp: num(amp, 12), dur: Math.max(0.05, num(dur, 0.4)) }); return this; };
+  CP.idle = function (k) { this.s.idleK = clamp(num(k, 1), 0, 3); return this; };
   CP.rumble = function (from, to, amp) { this.s.rumbles.push({ from: tc0(from), to: tc0(to == null ? D : to), amp: num(amp, 4) }); return this; };
   function camAt(s, t) {
     if (!s.segSorted) { s.segs.sort(function (a, b) { return a.at - b.at || a.i - b.i; }); s.segSorted = true; }
@@ -1355,6 +1377,14 @@
       var p = g.dur > 0 ? clamp((t - g.at) / g.dur, 0, 1) : 1, tg = g.tgt(v), e = g.ease(p);
       v = { x: lerp(v.x, tg.x, e), y: lerp(v.y, tg.y, e), z: lerp(v.z, tg.z, e) };
       if (g.dur > 0.05 && p < 1 && Math.abs(tg.x - v.x) + Math.abs(tg.y - v.y) > 8) moving = true;
+    }
+    // idle life: a hand-held orbit that never stops plus a slow push over the shot, so a held frame still moves
+    var ik = s.idleK;
+    if (ik > 0) {
+      var tt = Math.max(0, t - s.from), ph = s.id * 1.37, span = Math.max(1.5, Math.min(s.to, D) - s.from);
+      v.x += ik * 9 * Math.sin(tt * 1.6 + ph);
+      v.y += ik * 6 * Math.cos(tt * 1.6 + ph);
+      v.z *= 1 + ik * 0.045 * clamp(tt / span, 0, 1);
     }
     v.z = clamp(v.z, 0.6, 5);
     var sx = 0, sy = 0;
@@ -1516,7 +1546,7 @@
       for (var i6 = 0; i6 < 70; i6++) stars += C(X0 + rnd() * XW, -200 + rnd() * 720, 1.2 + rnd() * 2.4, "#FFFFFF", ' opacity="' + f2(0.4 + rnd() * 0.6) + '"');
       out.sky += stars + C(cx + Ww * 0.3, 160, 52, "#FFF6D8") + C(cx + Ww * 0.3 + 22, 146, 46, "#1A1446");
       var fb = "";
-      for (var x6 = X0; x6 < X1; ) { var bw6 = 60 + rnd() * 100, bh6 = 220 + rnd() * 300; fb += R(x6, 760 - bh6, bw6, bh6 + 800, "#1D1846"); for (var wy6 = 760 - bh6 + 20; wy6 < 740; wy6 += 30) for (var wx6 = x6 + 10; wx6 < x6 + bw6 - 12; wx6 += 22) if (rnd() > 0.7) fb += R(wx6, wy6, 9, 12, rnd() > 0.5 ? "#FFD86B" : "#7FE3FF", ' opacity="0.8"'); x6 += bw6 + 8; }
+      for (var x6 = X0; x6 < X1; ) { var bw6 = 60 + rnd() * 100, bh6 = 220 + rnd() * 300; fb += R(x6, 760 - bh6, bw6, bh6 + 800, "#1D1846"); for (var wy6 = 760 - bh6 + 20; wy6 < 740; wy6 += 30) for (var wx6 = x6 + 10; wx6 < x6 + bw6 - 12; wx6 += 22) if (rnd() > 0.7) fb += R(wx6, wy6, 9, 12, rnd() > 0.5 ? "#FFD86B" : "#7FE3FF", 0, ' opacity="0.8"'); x6 += bw6 + 8; }
       out.far += fb;
       var mb = "", neon = ["#FF4FA0", "#3FF0FF", "#FFE14F", "#B07BFF"];
       for (var x7 = X0, q = 0; x7 < X1; q++) {
@@ -1582,10 +1612,69 @@
       var col = s.color || "#FFE3F1";
       out.sky += R(X0, Y0, XW, YH, col);
       var dots = "", dc = tint(col, 0.55);
-      for (var dy = Y0; dy < Y1; dy += 90) for (var dx2 = X0 + ((dy / 90) % 2) * 45; dx2 < X1; dx2 += 90) dots += C(dx2, dy, 14, dc);
+      if (s.noAmbient) for (var dy = Y0; dy < Y1; dy += 90) for (var dx2 = X0 + ((dy / 90) % 2) * 45; dx2 < X1; dx2 += 90) dots += C(dx2, dy, 14, dc);
       out.far += dots;
     }
     for (var k in out) if (out[k]) s.L[k].insertAdjacentHTML("afterbegin", out[k]);
+  }
+
+  // ------------------------- ambient life -------------------------
+  // Every location keeps moving on its own: drifting clouds and birds outdoors, twinkling windows and stars at
+  // night, dust in the light indoors, drifting dots on the plain stage. Off with S.shot(..., { ambient: false }).
+  function ambient(s) {
+    var loc = s.loc, Ww = s.Ww, rnd = V.makeRand(900 + s.id * 31), cx = Ww / 2;
+    function grp(layer) { return svg("g", null, s.L[layer]); }
+    if (loc === "sky" || loc === "rooftop" || loc === "meadow" || loc === "shrine" || loc === "sunset-city") {
+      var cg = grp("far"), clouds = [];
+      var nC = loc === "sky" ? 3 : 2, span = Ww + 1400;
+      for (var i = 0; i < nC; i++) {
+        var w = (loc === "sky" ? 360 : 260) + rnd() * 160, y = loc === "sunset-city" ? 160 + rnd() * 200 : 120 + rnd() * (loc === "sky" ? 380 : 240);
+        var e = svg("g", null, cg);
+        if (loc === "sunset-city") e.innerHTML = E(0, 0, w * 0.5, 14 + rnd() * 8, i % 2 ? "#FF9AB8" : "#C86FB0", ' opacity="0.8"');
+        else e.innerHTML = cloud(s, 0, 0, w, { tall: 0.3 + rnd() * 0.3, n: 6 });
+        clouds.push({ el: e, x0: rnd() * span, y: y, sp: 10 + rnd() * 9 });
+      }
+      var bg = grp("mid"), birds = [];
+      if (loc !== "shrine") for (var b = 0; b < 3; b++) {
+        var be = svg("path", { d: "M-16 0Q-8 -10 0 0Q8 -10 16 0", fill: "none", stroke: loc === "sunset-city" ? "#24163E" : "#3A4A7A", "stroke-width": 4, "stroke-linecap": "round", "stroke-linejoin": "round" }, bg);
+        birds.push({ el: be, ph: b * 0.37 + rnd() * 0.2, y: 180 + rnd() * 200, dy: rnd() * 40, sc: 0.8 + rnd() * 0.6 });
+      }
+      s.anims.push(function (t) {
+        clouds.forEach(function (q) { setA(q.el, "transform", "translate(" + f1(-700 + mod(q.x0 + t * q.sp, span)) + " " + f1(q.y) + ")"); });
+        var bspan = Ww + 600;
+        birds.forEach(function (q, j) {
+          var x = -300 + mod((q.ph + t * 0.085) * bspan, bspan), y = q.y + q.dy * Math.sin(t * 0.7 + j) - (x / bspan) * 80, fl = Math.sin(t * 11 + j * 2);
+          setA(q.el, "transform", "translate(" + f1(x) + " " + f1(y) + ") scale(" + f2(q.sc) + " " + f2(q.sc * (0.35 + 0.65 * Math.abs(fl))) + ")");
+        });
+      });
+    } else if (loc === "night-city" || loc === "space") {
+      var tg = grp(loc === "space" ? "sky" : "far"), tw = [];
+      for (var k = 0; k < (loc === "space" ? 16 : 22); k++) {
+        var x = -200 + rnd() * (Ww + 400), y = loc === "space" ? -100 + rnd() * 1000 : 250 + rnd() * 450;
+        var el = loc === "space" ? svg("path", { d: sparkD(0, 0, 9 + rnd() * 9), fill: "#FFFFFF" }, tg) : svg("rect", { x: -5, y: -6, width: 10, height: 13, fill: rnd() > 0.5 ? "#FFD86B" : "#7FE3FF" }, tg);
+        tw.push({ el: el, x: x, y: y, sp: 0.6 + rnd() * 1.4, ph: rnd() * 6 });
+      }
+      var star = loc === "space" || loc === "night-city" ? svg("path", { d: "M0 0L-170 -46L-170 -40Z", fill: "#FFFFFF", stroke: "#FFFFFF", "stroke-width": 3, "stroke-linecap": "round" }, tg) : null;
+      s.anims.push(function (t) {
+        tw.forEach(function (q) { var k2 = 0.25 + 0.75 * Math.max(0, Math.sin(t * q.sp * 2.2 + q.ph)); setA(q.el, "transform", "translate(" + f1(q.x) + " " + f1(q.y) + ") scale(" + f2(loc === "space" ? k2 : 1) + ")"); setA(q.el, "opacity", f2(loc === "space" ? 1 : k2)); });
+        if (star) {
+          var per = 3.6, ph = mod(t + 1.1, per) / 0.7, on = ph < 1, n0 = Math.floor((t + 1.1) / per);
+          showEl(star, on);
+          if (on) setA(star, "transform", "translate(" + f1(cx - 200 + hash(n0 * 3.1) * 500 + ph * 420) + " " + f1(60 + hash(n0 * 7.7) * 200 + ph * 110) + ") scale(" + f2(0.4 + Math.sin(ph * PI) * 0.8) + ")");
+        }
+      });
+    } else if (loc === "classroom" || loc === "train") {
+      var dg = grp("front"), motes = [];
+      for (var m = 0; m < 16; m++) motes.push({ el: svg("circle", { r: 3 + rnd() * 4, fill: "#FFFFFF", opacity: 0.55 }, dg), x: rnd() * Ww, y: rnd(), sp: 0.03 + rnd() * 0.04, sw: 10 + rnd() * 24, ph: rnd() * 6 });
+      s.anims.push(function (t) {
+        motes.forEach(function (q) { var yy = mod(q.y - t * q.sp, 1); setA(q.el, "transform", "translate(" + f1(q.x + Math.sin(t * 0.9 + q.ph) * q.sw) + " " + f1(60 + yy * 900) + ")"); });
+      });
+    } else if (loc === "plain") {
+      var pg = grp("far"), col = s.color || "#FFE3F1", dc = tint(col, 0.55), dots = "";
+      for (var dy = -700; dy < 1700; dy += 90) for (var dx2 = -800 + ((Math.round((dy + 700) / 90)) % 2) * 45; dx2 < Ww + 800; dx2 += 90) dots += C(dx2, dy, 14, dc);
+      pg.innerHTML = dots;
+      s.anims.push(function (t) { var d = mod(t * 22, 180); setA(pg, "transform", "translate(" + f1(d) + " " + f1(d) + ")"); });
+    }
   }
 
   // ------------------------- shot effects -------------------------
@@ -1951,19 +2040,21 @@
   }
   function titleCard(text, at, o) {
     var F = getFilm();
+    if (!plain(text).trim()) return { el: null, box: { x: 0, y: 0, w: 0, h: 0 } };
     o = obj(o);
     at = tc(num(at, 0.3));
     var until = o.until == null ? 1e9 : num(o.until, 1e9);
     var sz = (SIZES[o.size] || SIZES.lg)[PORT ? 1 : 0], pos = str(o.pos) || "center";
     var side = pos === "left" || pos === "right";
-    var maxW = num(o.maxWidth, side ? 0.4 : PORT ? 0.86 : 0.76) * W;
-    var lay = layoutRich(text || " ", { size: sz, maxWidth: maxW - sz * 0.9, maxLines: 3, weight: 900, italic: true, lh: 1.04, minSize: sz * 0.4 });
+    var maxW = capW(num(o.maxWidth, side ? 0.4 : PORT ? 0.8 : 0.76) * W);
+    var lay = layoutRich(text || " ", { size: sz, maxWidth: maxW - sz * 0.9, maxLines: 3, weight: 900, italic: true, lh: 1.04, minSize: minTxt(sz * 0.4) });
     var padX = lay.size * 0.5, padY = lay.size * 0.2, bw = lay.w + padX * 2, bh = lay.h + padY * 2;
     var fx = pos === "left" ? 0.29 : pos === "right" ? 0.71 : 0.5;
     var fy = pos === "top" ? (PORT ? 0.21 : 0.22) : pos === "bottom" ? (PORT ? 0.64 : 0.74) : PORT ? 0.36 : 0.44;
     if (o.y != null) fy = num(o.y, fy);
     if (o.x != null) fx = num(o.x, fx);
-    var cx = clamp(fx * W, bw / 2 + W * 0.04, W - bw / 2 - W * 0.04), cy = fy * H;
+    var kExt = str(o.kicker) ? Math.max(30, sz * 0.36) * 1.3 : 0, sExt = str(o.sub) ? Math.max(32, sz * 0.36) * 3.2 : 0;
+    var cx = placeX(fx * W, bw + bh * 0.2), cy = placeY(fy * H, bh / 2 + kExt, bh / 2 + sExt);
     var wrap = box(F.letter, "an-tc", cx - bw / 2, cy - bh / 2, bw, bh);
     var band = box(wrap, "an-tc-band", 0, 0, bw, bh);
     band.style.background = o.color || ACC;
@@ -1973,14 +2064,14 @@
     addLetter(band, "title", text, at, until, wrap);
     var kick = null, sub = null;
     if (str(o.kicker)) {
-      var ks = Math.max(30, sz * 0.36);
+      var ks = minTxt(Math.max(30, sz * 0.36));
       kick = box(wrap, "an-tc-kick", padX * 0.3, -ks * 1.25, null, null);
       kick.textContent = plain(o.kicker);
       kick.style.fontSize = f1(ks) + "px";
       addLetter(kick, "kicker", o.kicker, at + 0.08, until, wrap);
     }
     if (str(o.sub)) {
-      var ss = Math.max(32, sz * 0.36), sl = layoutRich(o.sub, { size: ss, maxWidth: Math.max(bw * 0.9, maxW * 0.8), maxLines: 2, weight: 800 });
+      var ss = minTxt(Math.max(32, sz * 0.36)), sl = layoutRich(o.sub, { size: ss, maxWidth: capW(Math.max(bw * 0.9, maxW * 0.8)) - ss, maxLines: 2, weight: 800, minSize: minTxt(ss * 0.7) });
       sub = box(wrap, "an-tc-sub", (bw - sl.w - ss) / 2, bh + ss * 0.35, sl.w + ss, sl.h + ss * 0.4);
       var si = div("an-tc-subin", sub); fillRich(si, sl);
       addLetter(sub, "subtitle", o.sub, at + 0.2, until, wrap);
@@ -2010,13 +2101,14 @@
   }
   function bigWord(text, at, o) {
     var F = getFilm();
+    if (!plain(text).trim()) return { el: null, box: { x: 0, y: 0, w: 0, h: 0 } };
     o = obj(o);
     at = tc0(at);
     var until = o.until == null ? 1e9 : num(o.until, 1e9);
-    var maxW = num(o.width, PORT ? 0.86 : 0.5) * W, sz = num(o.size, PORT ? 170 : 200);
-    var lay = layoutRich(text || "!", { size: sz, maxWidth: maxW, maxLines: num(o.maxLines, 2), weight: 900, italic: true, lh: 1.0, minSize: 60, maxHeight: num(o.maxHeight, PORT ? 0.24 : 0.5) * H });
+    var maxW = capW(num(o.width, PORT ? 0.8 : 0.5) * W) - 40, sz = num(o.size, PORT ? 170 : 200);
+    var lay = layoutRich(text || "!", { size: sz, maxWidth: maxW, maxLines: num(o.maxLines, 2), weight: 900, italic: true, lh: 1.0, minSize: PORT ? MIN_TXT : 60, maxHeight: num(o.maxHeight, PORT ? 0.24 : 0.5) * H });
     var bw = lay.w + lay.size * 0.3, bh = lay.h;
-    var cx = clamp(num(o.x, 0.5) * W, bw / 2 + W * 0.04, W - bw / 2 - W * 0.04), cy = num(o.y, 0.45) * H;
+    var cx = placeX(num(o.x, 0.5) * W, bw + bh * 0.1), cy = placeY(num(o.y, 0.45) * H, (bh + bw * 0.09) / 2);
     var wrap = box(F.letter, "an-big", cx - bw / 2, cy - bh / 2, bw, bh);
     var txt = div("an-big-in", wrap);
     fillRich(txt, lay);
@@ -2035,14 +2127,16 @@
   }
   function callout(text, at, o) {
     var F = getFilm();
+    if (!plain(text).trim()) return { el: null, box: { x: 0, y: 0, w: 0, h: 0 } };
     o = obj(o);
     at = tc(num(at, 0.4));
     var until = o.until == null ? 1e9 : num(o.until, 1e9);
-    var maxW = num(o.width, PORT ? 0.84 : 0.4) * W, sz = num(o.size, PORT ? 66 : 64), icon = str(o.icon) ? iconKey(o.icon) || "star" : null;
+    var maxW = capW(num(o.width, PORT ? 0.8 : 0.4) * W), sz = num(o.size, PORT ? 66 : 64), icon = str(o.icon) ? iconKey(o.icon) || "star" : null;
     var ip = icon ? sz * 1.5 : 0;
-    var lay = layoutRich(text || " ", { size: sz, maxWidth: maxW - sz * 0.9 - (ip ? ip + sz * 0.4 : 0), maxLines: 3, weight: 900, lh: 1.08, minSize: 34 });
+    var lay = layoutRich(text || " ", { size: sz, maxWidth: maxW - sz * 0.9 - (ip ? ip + sz * 0.4 : 0), maxLines: 3, weight: 900, lh: 1.08, minSize: minTxt(34) });
     var padX = lay.size * 0.5, padY = lay.size * 0.34, bw = lay.w + padX * 2 + (ip ? ip + lay.size * 0.35 : 0), bh = Math.max(lay.h, ip * 0.9) + padY * 2;
-    var cx = clamp(num(o.x, 0.5) * W, bw / 2 + W * 0.05, W - bw / 2 - W * 0.05), cy = num(o.y, 0.3) * H;
+    var coK = str(o.kicker) ? Math.max(28, sz * 0.48) * 1.25 : 0;
+    var cx = placeX(num(o.x, 0.5) * W, bw + bh * 0.2), cy = placeY(num(o.y, 0.3) * H, bh / 2 + coK, bh / 2);
     var wrap = box(F.letter, "an-co", cx - bw / 2, cy - bh / 2, bw, bh);
     var face = box(wrap, "an-co-box", 0, 0, bw, bh);
     if (ip) { var ic = box(wrap, "an-co-icon", padX * 0.7, (bh - ip) / 2, ip, ip); ic.innerHTML = iconSvg(icon, ip * 0.8); }
@@ -2052,7 +2146,7 @@
     addLetter(face, "callout", text, at, until, wrap);
     var kick = null;
     if (str(o.kicker)) {
-      var ks = Math.max(28, sz * 0.48);
+      var ks = minTxt(Math.max(28, sz * 0.48));
       kick = box(wrap, "an-co-kick", padX * 0.4, -ks * 1.15, null, null);
       kick.textContent = plain(o.kicker);
       kick.style.fontSize = f1(ks) + "px";
@@ -2074,17 +2168,18 @@
     var from = num(o.from, 0), to = num(o.to, D + 1), list;
     if (arr(o.lines).length) list = o.lines.map(function (l) { l = obj(l); return { text: str(l.text), start: num(l.start, 0), end: num(l.end, 1) }; });
     else list = phrases(from, to, PORT ? 6 : 8);
-    var sz = num(o.size, PORT ? 50 : 46), maxW = (PORT ? 0.86 : 0.74) * W;
+    var sz = Math.max(num(o.size, PORT ? 54 : 46), MIN_TXT), maxW = capW((PORT ? 0.82 : 0.74) * W);
     var cy = o.top ? (PORT ? 0.17 : 0.11) * H : num(o.y, PORT ? 0.725 : 0.885) * H;
     if (o.top === undefined && o.y == null && PORT) cy = 0.725 * H;
     var wrap = box(F.letter, "an-subs", 0, 0, W, H);
     var items = [];
     list.forEach(function (ph, i) {
       if (!ph.text) return;
-      var lay = layoutRich(ph.text, { size: sz, maxWidth: maxW, maxLines: 2, weight: 800, lh: 1.16, minSize: 30 });
+      var lay = layoutRich(ph.text, { size: sz, maxWidth: maxW - 20, maxLines: 2, weight: 800, lh: 1.16, minSize: minTxt(30) });
       var bw = lay.w + 20, bh = lay.h;
-      var top = PORT && !o.top ? Math.min(cy, 0.755 * H - bh) : cy - bh / 2;
-      var el = box(wrap, "an-sub", (W - bw) / 2, top, bw, bh);
+      var top = PORT && !o.top && o.y == null ? Math.min(cy, 0.755 * H - bh) : cy - bh / 2;
+      top = placeY(top + bh / 2, bh / 2) - bh / 2;
+      var el = box(wrap, "an-sub", placeX(W / 2, bw) - bw / 2, top, bw, bh);
       fillRich(el, lay);
       var next = i + 1 < list.length ? list[i + 1].start : 1e9;
       var it = { el: el, from: Math.max(from, ph.start - 0.06), until: Math.min(to, Math.max(ph.end + 0.35, Math.min(next - 0.08, ph.end + 0.9)), next - 0.08) };
@@ -2102,7 +2197,7 @@
     var key = CAST[str(name).toLowerCase()] ? str(name).toLowerCase() : null, cd = key ? CAST[key] : null;
     var label = cd ? cd.name : plain(name) || "???", sz = PORT ? 52 : 48;
     var w = measure(label, sz, 900, true) + sz * 1.4, h = sz * 1.45, side = o.side === "right" ? "right" : "left";
-    var x = side === "left" ? W * 0.095 : W * 0.895 - w, y = num(o.y, PORT ? 0.31 : 0.7) * H;
+    var x = side === "left" ? Math.max(W * 0.095, SAFE.x0 + SM + h * 0.25) : Math.min(W * 0.895, SAFE.x1 - SM - h * 0.25) - w, y = placeY(num(o.y, PORT ? 0.31 : 0.7) * H + h / 2, h / 2) - h / 2;
     var el = box(F.letter, "an-tag", x, y, w, h);
     el.style.background = o.color || (cd ? cd.color : ACC);
     el.style.fontSize = f1(sz) + "px";
@@ -2121,15 +2216,15 @@
     var F = getFilm();
     o = obj(o);
     at = tc(num(at, 0.5));
-    var v = num(value, 0), dec = clamp(Math.round(num(o.decimals, 0)), 0, 2), pre = str(o.prefix), suf = str(o.suffix);
+    var v = num(value, 0), dec = clamp(Math.round(num(o.decimals, 0)), 0, 2), pre = o.prefix == null ? "" : String(o.prefix), suf = o.suffix == null ? "" : String(o.suffix);
     var sz = num(o.size, PORT ? 200 : 210), finalTxt = pre + V.format(v, dec) + suf;
-    var maxW = num(o.width, PORT ? 0.86 : 0.46) * W;
+    var maxW = capW(num(o.width, PORT ? 0.8 : 0.46) * W) - 40;
     while (measure(finalTxt, sz, 900, true) > maxW && sz > 60) sz *= 0.94;
     var nw = measure(finalTxt, sz, 900, true) + sz * 0.25, nh = sz * 1.05;
-    var lab = str(o.label), ls = PORT ? 50 : 46, ll = lab ? layoutRich(lab, { size: ls, maxWidth: maxW, maxLines: 2, weight: 900, lh: 1.1 }) : null;
+    var lab = str(o.label), ls = PORT ? 54 : 46, ll = lab ? layoutRich(lab, { size: ls, maxWidth: maxW - ls * 1.2, maxLines: 2, weight: 900, lh: 1.1, minSize: minTxt(ls * 0.6) }) : null;
     var lw = ll ? ll.w + ls * 1.2 : 0, lh = ll ? ll.h + ls * 0.5 : 0;
     var bw = Math.max(nw, lw), bh = nh + (ll ? lh + sz * 0.08 : 0);
-    var cx = clamp(num(o.x, 0.5) * W, bw / 2 + W * 0.05, W - bw / 2 - W * 0.05), cy = num(o.y, 0.4) * H;
+    var cx = placeX(num(o.x, 0.5) * W, bw + bh * 0.12), cy = placeY(num(o.y, 0.4) * H, bh / 2 + 10);
     var wrap = box(F.letter, "an-stat", cx - bw / 2, cy - bh / 2, bw, bh);
     var n = box(wrap, "an-stat-num", (bw - nw) / 2, 0, nw, nh);
     n.style.fontSize = f1(sz) + "px";
@@ -2159,13 +2254,13 @@
     from = tc0(from); to = num(to, D + 1);
     var numS = (nn < 10 ? "0" : "") + Math.round(num(nn, 1)), ns = PORT ? 150 : 150, ls = PORT ? 66 : 64;
     var icon = str(o.icon) ? iconKey(o.icon) || "star" : null, ip = icon ? ls * 1.5 : 0;
-    var maxW = num(o.width, PORT ? 0.86 : 0.48) * W;
+    var maxW = capW(num(o.width, PORT ? 0.8 : 0.48) * W) - 30;
     var nw = measure(numS, ns, 900, true) + ns * 0.5, nh = ns * 1.05;
-    var ll = layoutRich(label || " ", { size: ls, maxWidth: maxW - (ip ? ip + ls * 0.6 : 0) - ls, maxLines: 2, weight: 900, lh: 1.06, minSize: 36 });
+    var ll = layoutRich(label || " ", { size: ls, maxWidth: maxW - (ip ? ip + ls * 0.6 : 0) - ls, maxLines: 2, weight: 900, lh: 1.06, minSize: minTxt(36) });
     var lw = ll.w + ls * 1.0 + (ip ? ip + ls * 0.4 : 0), lh = Math.max(ll.h, ip) + ls * 0.6;
     var stacked = PORT || lw + nw > maxW * 1.05;
     var bw = stacked ? Math.max(nw, lw) : nw + lw - ls * 0.2, bh = stacked ? nh + lh - ns * 0.12 : Math.max(nh, lh);
-    var cx = clamp(num(o.x, 0.5) * W, bw / 2 + W * 0.05, W - bw / 2 - W * 0.05), cy = num(o.y, 0.3) * H;
+    var cx = placeX(num(o.x, 0.5) * W, bw + bh * 0.2), cy = placeY(num(o.y, 0.3) * H, bh / 2);
     var wrap = box(F.letter, "an-step", cx - bw / 2, cy - bh / 2, bw, bh);
     var nb = box(wrap, "an-step-num", stacked ? (bw - nw) / 2 : 0, stacked ? 0 : (bh - nh) / 2, nw, nh);
     nb.style.fontSize = f1(ns) + "px";
@@ -2194,10 +2289,12 @@
     var F = getFilm();
     o = obj(o);
     from = tc0(from); to = num(to, D + 1);
-    var maxW = num(o.width, PORT ? 0.84 : 0.46) * W, sz = num(o.size, PORT ? 58 : 56);
-    var lay = layoutRich(text || "...", { size: sz, maxWidth: maxW - sz * 1.4, maxLines: num(o.maxLines, 4), weight: 800, lh: 1.16, minSize: 32, maxHeight: num(o.maxHeight, 0.4) * H });
+    if (!plain(text).trim()) return { el: null, box: { x: 0, y: 0, w: 0, h: 0 } };
+    var maxW = capW(num(o.width, PORT ? 0.8 : 0.46) * W), sz = num(o.size, PORT ? 58 : 56);
+    var lay = layoutRich(text || "...", { size: sz, maxWidth: maxW - sz * 1.4, maxLines: num(o.maxLines, 4), weight: 800, lh: 1.16, minSize: minTxt(32), maxHeight: num(o.maxHeight, 0.4) * H });
     var padX = lay.size * 0.7, padY = lay.size * 0.5, bw = lay.w + padX * 2, bh = lay.h + padY * 2;
-    var cx = clamp(num(o.x, 0.5) * W, bw / 2 + W * 0.05, W - bw / 2 - W * 0.05), cy = num(o.y, 0.3) * H;
+    var tl0 = str(o.tail) || "down", tExt = lay.size * 1.43;
+    var cx = placeX(num(o.x, 0.5) * W, bw + (tl0 === "left" || tl0 === "right" ? 2 * tExt : 0)), cy = placeY(num(o.y, 0.3) * H, bh / 2 + (tl0 === "up" ? tExt : 0), bh / 2 + (tl0 === "down" ? tExt : 0));
     var wrap = box(F.letter, "an-bub", cx - bw / 2, cy - bh / 2, bw, bh);
     var tail = str(o.tail) || "down", ts = lay.size * 1.1;
     var tsv = doc.createElementNS(NS, "svg");
@@ -2236,16 +2333,16 @@
     o = obj(o);
     at = tc(num(at, 0.5));
     var until = o.until == null ? 1e9 : num(o.until, 1e9);
-    var ip = num(o.size, PORT ? 130 : 140), ls = PORT ? 42 : 44, lab = plain(label);
-    var lw = lab ? Math.min(measure(lab, ls, 900) + ls * 1.1, W * 0.42) : 0;
+    var ip = num(o.size, PORT ? 130 : 140), ls = PORT ? 48 : 44, lab = plain(label);
+    var lw = lab ? Math.min(measure(lab, ls, 900) + ls * 1.1, PORT ? capW(W * 0.6) : W * 0.42) : 0;
     var bw = Math.max(ip, lw), bh = ip + (lab ? ls * 1.6 + 10 : 0);
-    var cx = clamp(num(o.x, 0.5) * W, bw / 2 + W * 0.05, W - bw / 2 - W * 0.05), cy = num(o.y, 0.5) * H;
+    var cx = placeX(num(o.x, 0.5) * W, bw), cy = placeY(num(o.y, 0.5) * H, bh / 2 + 8);
     var wrap = box(F.letter, "an-chip", cx - bw / 2, cy - bh / 2, bw, bh);
     var c = box(wrap, "an-chip-c", (bw - ip) / 2, 0, ip, ip);
     c.innerHTML = iconSvg(icon, ip * 0.7);
     if (lab) {
       var lb = box(wrap, "an-chip-l", (bw - lw) / 2, ip + 10, lw, ls * 1.6);
-      var lt = layoutRich(lab, { size: ls, maxWidth: lw - ls * 0.8, maxLines: 1, weight: 900, minSize: 22 });
+      var lt = layoutRich(lab, { size: ls, maxWidth: lw - ls * 0.8, maxLines: 1, weight: 900, minSize: minTxt(22) });
       lb.style.fontSize = f1(lt.size) + "px";
       lb.textContent = lab;
     }
@@ -2854,7 +2951,48 @@
     return out;
   }
 
+  // ------------------------- word cues -------------------------
+  var missed = {};
+  function missingWord(word, where) {
+    var k = normWord(word);
+    if (missed[k]) return;
+    missed[k] = 1;
+    V.error("[anime] cue word \"" + str(word) + "\" is not in this scene's narration (" + where + "): use a word the voice says");
+  }
+  // S.at: the spoken time of a word (or phrase) after `after`; a word that is not in the narration is reported
+  // (kit scene check lists it) and falls back to `fallback`, else a little after `after`.
+  function cueAt(word, after, fallback) {
+    var t = kwFind(word, after);
+    if (t != null) return t;
+    missingWord(word, "S.at");
+    return fallback != null ? num(fallback, 0) : Math.min(D, num(after, 0) + 0.5);
+  }
+  // S.cuts([{ location, word?, at?, enter?, ...shot opts }, ...]): a run of shots, each cut on its cue word
+  // (the first one starts at 0) and ending where the next begins. Returns the shots in order.
+  function cuts(list, o) {
+    o = obj(o);
+    var lead = num(o.lead, 0.06), items = arr(list).map(function (x) { return typeof x === "string" ? { location: x } : obj(x); });
+    if (!items.length) return [];
+    var times = [], prev = 0, loc = "sky";
+    items.forEach(function (it, i) {
+      var t = i === 0 ? 0 : it.at != null ? num(it.at, prev) : it.word ? cueAt(it.word, prev) - lead : prev + 1.5;
+      t = i === 0 ? 0 : clamp(t, prev + 0.3, D);
+      times.push(t);
+      prev = t;
+    });
+    return items.map(function (it, i) {
+      loc = it.location || loc;
+      var opts = Object.assign({}, it);
+      delete opts.location; delete opts.word; delete opts.at;
+      return makeShot(loc, times[i], i + 1 < items.length ? times[i + 1] : 1e9, opts);
+    });
+  }
+  function safeBox() { return { x0: SAFE.x0, y0: SAFE.y0, x1: SAFE.x1, y1: SAFE.y1, w: SAFE.x1 - SAFE.x0, h: SAFE.y1 - SAFE.y0, cx: (SAFE.x0 + SAFE.x1) / 2, cy: (SAFE.y0 + SAFE.y1) / 2, minText: MIN_TXT }; }
+
   // ------------------------- public API -------------------------
+  S.at = cueAt;
+  S.cuts = cuts;
+  S.safe = safeBox;
   S.film = function () { var F = getFilm(); return { shots: F.shots.map(function (s) { return s.api; }), el: F.el }; };
   S.shot = function (location, from, to, opts) { return makeShot(location, from == null ? 0 : from, to == null ? 1e9 : to, opts); };
   S.scene = function (location, opts) { return makeShot(location, 0, 1e9, opts); };

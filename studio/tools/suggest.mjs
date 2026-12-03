@@ -95,7 +95,12 @@ export function detectTool(tool, mcp = null) {
   // BAGELUNIT_SUGGEST_IGNORE_PATHS=1 skips the app-path check (the tests use it so a real install on the machine does not matter)
   if (process.env.BAGELUNIT_SUGGEST_IGNORE_PATHS !== '1') for (const p of [].concat(d.paths || [])) { if (fs.existsSync(expand(p))) { found.push('app installed'); break; } }
   for (const f of [].concat(d.file || [])) {
-    try { if (fs.statSync(expand(f)).size > 0) { found.push('key file saved'); break; } } catch { /* absent */ }   // size only: the contents are never read
+    try {
+      if (String(f).includes('*')) {   // a pattern such as instagram-*.json: any non-empty file of that shape (the contents are never read)
+        const full = expand(f), dir = path.dirname(full), rx = new RegExp('^' + path.basename(full).replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$');
+        if (fs.readdirSync(dir).some((n) => rx.test(n) && fs.statSync(path.join(dir, n)).size > 0)) { found.push('key file saved'); break; }
+      } else if (fs.statSync(expand(f)).size > 0) { found.push('key file saved'); break; }   // size only: the contents are never read
+    } catch { /* absent */ }
   }
   if (d.mcp && mcp) {
     const hit = mcp.find((s) => s.name.split(/[^a-z0-9]+/).includes(d.mcp) || s.name.includes(d.mcp));
@@ -136,8 +141,11 @@ function listing(catalog, rows, state) {
 
 function detail(t) {
   const lines = [`${t.name}  [${t.status}${t.via.length ? `: ${t.via.join(', ')}` : ''}]`, '',
-    `What you get: ${t.what_you_get}`, `For example: ${t.example}`, `Kind: ${{ key: 'an API key in a file', mcp: 'a connector in Claude', download: 'download by hand', app: 'an app or account' }[t.kind] || t.kind}`];
+    `What you get: ${t.what_you_get}`, `For example: ${t.example}`, `Kind: ${{ key: 'an API key in a file', mcp: 'a connector in Claude', download: 'download by hand', app: 'an app or account', skill: 'an open-source skill or tool you install yourself (the kit references it, never copies it)' }[t.kind] || t.kind}`];
   if (t.url) lines.push(`Site: ${t.url} (check it for the current price, plan and licence terms)`);
+  lines.push('', 'Two paths:', `  With it:    ${t.what_you_get}`, `  Without it: ${t.without || 'the kit\'s own code does the job'}`);
+  if (t.tied_in && t.tied_in.length) lines.push('', `Tied into the kit through: ${t.tied_in.join('; ')}`);
+  if (t.reference) lines.push('', `Source: ${t.reference.repo} (${t.reference.license}, ${t.reference.stars.toLocaleString('en-US')} stars, last push ${t.reference.last_push}; read from GitHub on ${t.reference.observed}). ${t.reference.note}`);
   lines.push('', 'How to connect it:', ...t.connect.map((s, i) => `  ${i + 1}. ${s}`), '',
     'It is optional: the kit works without it. Nothing is sent anywhere. Not for you? kit suggest --dismiss ' + t.id);
   return lines.join('\n');
@@ -210,7 +218,7 @@ export async function cli(args, { cwd = process.cwd(), out = (s) => console.log(
       connected: rows.filter((r) => r.status === 'connected').map((r) => r.id),
       categories: catalog.categories.map((c) => ({
         id: c.id, title: c.title, question: c.question,
-        tools: rows.filter((r) => r.category === c.id).map((r) => ({ id: r.id, name: r.name, status: r.status, via: r.via, kind: r.kind, url: r.url, what_you_get: r.what_you_get, example: r.example, connect: r.connect })),
+        tools: rows.filter((r) => r.category === c.id).map((r) => ({ id: r.id, name: r.name, status: r.status, via: r.via, kind: r.kind, url: r.url, what_you_get: r.what_you_get, without: r.without, tied_in: r.tied_in, example: r.example, connect: r.connect })),
       })),
     }, null, 2));
     return 0;

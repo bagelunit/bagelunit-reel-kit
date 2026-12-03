@@ -1,0 +1,11 @@
+{
+ "kind": "weak",
+ "note": "the hook announces five mistakes and the list says three: the viewer is counting",
+ "code": [
+  75,
+  89
+ ],
+ "caps": {
+  "loop": 8
+ }
+}

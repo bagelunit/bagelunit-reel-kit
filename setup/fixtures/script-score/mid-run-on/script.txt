@@ -1,0 +1,5 @@
+If you run a small online shop and you have ever wondered why your abandoned cart emails do not seem to bring anyone back, there is a simple reason for it.
+Most shops send the first reminder a full day later, when the buyer has already forgotten what they wanted and has probably bought it somewhere else instead.
+The shops that recover the most carts send the first email within one hour, while the buyer still remembers the product and still has the tab open.
+So open your email tool today, find the abandoned cart flow, and change the first delay from twenty four hours to one hour before you do anything else.
+Save this.

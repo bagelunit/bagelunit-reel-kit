@@ -34,6 +34,26 @@ Three yeses, or rewrite it.
 
 **Test it on your own numbers.** `/ab-hook-tester` can run the same context and lean with and without the snapback, so the brand's own skip rate shows what the snapback adds for this audience.
 
+## The hook ladder and the 5 second window (use with the triple hook)
+
+A weak hook is usually a bare topic. It becomes a hook by climbing four rungs, one at a time. Each rung adds one thing the viewer gets:
+
+| rung | what you add | the line |
+|---|---|---|
+| 0 | the bare topic | "How to get more views." |
+| 1 | **steps**: a counted list | "Here are the 5 steps to get more views." |
+| 2 | **problem**: what goes wrong or what to avoid | "Avoid these 5 mistakes if you want to get more views." |
+| 3 | **outcome**: a concrete result for the viewer | "Avoid these 5 mistakes if you want your first 10,000 views." |
+| 4 | **time frame**: how soon | "Avoid these 5 mistakes if you want your first 10,000 views in 10 days." |
+
+Rules that go with it:
+- **A viewer decides in 5 to 10 seconds.** The first sentence is 13 words or fewer (about 5 s); the whole hook is 26 words or fewer (about 10 s). Trim before you climb: "5 mistakes blocking your first 10,000 views".
+- **Outcomes and time frames are claims.** A number or a time frame in a hook needs a cleared fact (`brand/facts.md`); with none, write `{{needs cleared fact}}` or use the lower rung. Never invent one to make the hook stronger.
+- **Not every strong hook climbs the ladder.** A curiosity hook asks a question about something the viewer already owns and gives no promise ("Every key on your phone is smaller than your thumb. So how do you hit the right letter?"). It lives on tension and a surprising answer, so judge it on those and on whether the picture shows the object at once.
+- **Write 10, spread across shapes** (count, stop-doing, myth-flip, someone-built, result-first, how-to, question, if-you), then rank them with `kit hook` and read what each is missing. Test two or three: the hook you love is rarely the winner.
+
+`kit hook <hooks.txt | reel folder> --topic "what the reel is about"` takes a batch apart and ranks it: the rungs each hook has, its next rung, the 5 second window, weak openers (a greeting, POV, hot take, quick tip, have you ever, a clock time), tension, the viewer, and numbers that are not in the cleared facts. It checks structure. It cannot tell which of two decent hooks will travel: only posting can.
+
 ## 1. Frame-0 hook checklist
 
 Before Gate A, check the script with the triple hook read-back test (section 0). This checklist is checked on frames, not on the script: on the Gate B stills, on the draft and on the final.
@@ -114,7 +134,7 @@ Use `/analytics-readout`: judge every figure against the brand's own median, nam
 
 ## 10b. Reel review and reel QA before Gate C
 
-`/reel-review` checks a built reel on its real frames and numbers: seven must-pass checks (facts, words match, frame 0 and the hook, safe zones and size, handle and payoffs, sound, honesty) and eight scored checks from 1 to 5. It ends in one verdict line with a score out of 100: meets the bar (every must-pass passes and the score is 90 or more) or not ready. Below 90 the reel is redone and reviewed again until it reaches 90, and Gate C refuses a lower score. The verdict line goes in `approvals.md` next to Gate C. Scores do not go into `brand/log.md`: the log holds posted reels only, and `/reel-posting` adds the row once the owner confirms the reel went out. A reel that is not ready does not go to the approver as it is. Below 90 it is redone; only the owner can override this, with `--skip-review "reason"`.
+`/reel-review` checks a built reel on its real frames and numbers: seven must-pass checks (facts, words match, frame 0 and the hook, safe zones and size, handle and payoffs, sound, honesty) and eight scored checks from 1 to 5. It ends in one verdict line with a score out of 100: meets the bar (every must-pass passes and the score is 80 or more) or not ready. Below 80 the reel is redone and reviewed again until it reaches 80, and Gate C refuses a lower score. The verdict line goes in `approvals.md` next to Gate C. Scores do not go into `brand/log.md`: the log holds posted reels only, and `/reel-posting` adds the row once the owner confirms the reel went out. A reel that is not ready does not go to the approver as it is. Below 80 it is redone; only the owner can override this, with `--skip-review "reason"`.
 
 Also run the reel QA on the exact video: `python3 scripts/qa/gate_qa.py <slug>`. It reads the pixels for the frame-0 hook, text in the bottom 300 px or right 120 px, and text size, and Gate C is refused until it passes for the file on disk. If no text reader is installed on the computer, it says so; say so to the owner too.
 

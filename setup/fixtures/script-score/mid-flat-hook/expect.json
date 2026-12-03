@@ -1,0 +1,14 @@
+{
+ "kind": "mid",
+ "note": "a solid body behind a flat opening line: the hook points come from code and the judge cannot rescue them",
+ "code": [
+  66,
+  82
+ ],
+ "caps": {
+  "hook": 20
+ },
+ "max": {
+  "hook": 12
+ }
+}

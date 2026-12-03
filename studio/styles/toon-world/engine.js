@@ -9,8 +9,11 @@
  *   (3) svgF: world layers chars, props, front (foreground parallax > 1), fx (marks, bursts),
  *   (4) bub: a screen SVG for bubble bodies and tails, (5) overlay: screen HTML for bubble text,
  *   stickers and captions. Every element is built once; calls only record keyframes on tracks (Tr).
+ * - Shots: S.shot(location, from, to) builds one such root per shot and the film frame shows only the
+ *   shot whose [from, to) holds t, so one scene file can cut; captions and the cut flash sit on a film layer
+ *   above every shot. Each location also builds ambient motion (clouds, cars, dust, stars, bokeh).
  * - One frame function (registered with V.onFrame) sets everything from t only: the camera (chained
- *   moves, follow, shake, a small drift), the layer matrices, then each actor rig (pose blend, walk
+ *   moves, follow, shake, an idle elliptical drift that never stops, shot entrances), the layer matrices, then each actor rig (pose blend, walk
  *   cycle, oscillations, face, visemes from V.words), marks, props, bubbles and stickers.
  *   Nothing depends on the previous frame, so seeking works in both directions.
  * - Characters: one skeleton per body type (adult, kid, robot) in local units (feet at y 0, height
@@ -30,7 +33,7 @@
   var doc = document;
   var W = V.width, H = V.height, D = V.duration;
   var PI = Math.PI;
-  var FONT = '"Baloo 2", "Fredoka", "Nunito", "Trebuchet MS", "Segoe UI", Inter, "Noto Sans", system-ui, sans-serif';
+  var FONT = '"Baloo 2", "Fredoka", "Nunito", "Trebuchet MS", "Segoe UI", Inter, "Noto Sans", "Fallback", system-ui, sans-serif';
   var INK = "#2A2140", ACC = "#FF7A59", MUTED = "#6E6482", BG = "#FFE3C2";
 
   // ------------------------- small utils -------------------------
@@ -427,19 +430,29 @@
   }
 
   // ------------------------- scene, layers, camera -------------------------
-  var st = null, sceneCount = 0;
+  var st = null, sceneCount = 0, scenes = [], filmReg = false, filmEl = null;
   var LOCS = ["living-room", "office", "classroom", "city-street", "park", "lab", "space", "market", "stage"];
   var LOC_SYN = { home: "living-room", house: "living-room", room: "living-room", livingroom: "living-room", kitchen: "living-room", work: "office", workplace: "office", school: "classroom", class: "classroom", city: "city-street", street: "city-street", town: "city-street", garden: "park", outdoors: "park", outside: "park", nature: "park", laboratory: "lab", science: "lab", shop: "market", store: "market", bazaar: "market", studio: "stage", plain: "stage", studio2: "stage" };
   function locKey(n, def) { n = str(n).toLowerCase().replace(/[\s_]+/g, "-"); if (LOCS.indexOf(n) >= 0) return n; return LOC_SYN[n.replace(/-/g, "")] || LOC_SYN[n] || def || "stage"; }
   var EXTERIOR = { "city-street": 1, park: 1, space: 1, market: 1 };
   function tc0(t) { return clamp(num(t, 0), 0, D); }
+  // A typo (a cast, pose, expression, prop or cue word the engine does not know) is reported once through V.error, so the
+  // scene check lists it, and the engine carries on with a safe default.
+  var warned = {};
+  // The clock for idle life. With "enter": "none" (the first scene of a reel) the runtime plays engine seconds
+  // E..2E at half speed, which would halve the drift and the ambient motion exactly where the hook needs it; this
+  // clock runs at real speed through that stretch, so the idle motion never slows down.
+  function idleT(t) { var E = num(V.enter, 0); return E > 0 && t < 2 * E ? 2 * (t - E) : t; }
+  function warnOnce(msg) { if (warned[msg]) return; warned[msg] = 1; V.error("[toon-world] " + msg); }
 
   function makeScene(location, o) {
     if (location && typeof location === "object") o = location;
     else o = Object.assign({ location: location }, obj(o));
     var loc = locKey(o.location, "stage");
     var root = V.root();
-    if (st && st.el && st.el.parentNode) st.el.parentNode.removeChild(st.el);
+    // a shot (S.shot, or S.scene with from/to) keeps the shots made before it; a plain S.scene replaces them all
+    var ranged = o.from != null || o.to != null;
+    if (!ranged) { scenes.forEach(function (q) { if (q.el && q.el.parentNode) q.el.parentNode.removeChild(q.el); }); scenes = []; }
     var Ww = (1000 * W) / H, span = clamp(num(o.span, 1), 1, 12);
     var Pt = V.isPortrait, SQ = V.isSquare;
     var G = num(o.ground, Pt ? 752 : SQ ? 850 : 880);
@@ -450,8 +463,11 @@
       id: sceneCount, loc: loc, color: isHex(o.color) ? hex6(o.color) : null, k: H / 1000, Ww: Ww, span: span, Wt: Ww * span, G: G,
       portrait: Pt, square: SQ, charScale: cs, charH: 440 * cs, fac: fac, actors: [], anims: [], bubbles: [], stickers: [], emotes: [],
       noBoard: !!o.noBoard, segs: [], segSorted: true, shakes: [], camBase: { x: Ww / 2, y: 500, z: 1 }, uid: 0, fin: false, userFrames: [], boards: [], props: [], boxes: [], late: [],
+      from: Math.max(0, num(o.from, 0)), to: num(o.to, 1e9), enter: ENTERS[str(o.enter)] ? str(o.enter) : "cut", drift: clamp(num(o.drift, 1), 0, 4), index: scenes.length,
     };
+    if (s.to <= s.from) s.to = s.from + 0.05;
     st = s;
+    scenes.push(s);
     s.el = div("ct ct-" + loc, root);
     var sv = { class: "ct-layer", width: W, height: H, viewBox: "0 0 " + W + " " + H };
     s.svgB = svg("svg", sv, s.el);
@@ -473,16 +489,45 @@
     s.overlay = div("ct-over", s.el);
     s.layers = [[s.L.back, fac.back], [s.L.mid, fac.mid], [s.L.main, 1], [s.L.pback, 1], [s.html, 1, true], [s.L.chars, 1], [s.L.props, 1], [s.L.front, fac.front], [s.L.fx, 1]];
     drawLocation(s);
+    if (o.ambient !== false) ambient(s, num(o.ambient, 1));
     s.camera = new Camera(s);
-    V.onFrame(function (t) { if (st === s) frame(t); });
+    if (!filmReg) { filmReg = true; V.onFrame(filmFrame); }
     return sceneApi(s);
+  }
+  var ENTERS = { cut: 1, "whip-left": 1, "whip-right": 1, zoom: 1, flash: 1, drop: 1 };
+  // the shot drawn at t: the one whose [from, to) holds t (the latest start wins), else the nearest
+  function activeScene(t) {
+    var best = null;
+    scenes.forEach(function (q) { if (t >= q.from - 1e-6 && t < q.to && (!best || q.from > best.from || (q.from === best.from && q.index > best.index))) best = q; });
+    if (!best) scenes.forEach(function (q) { if (!best || Math.abs(q.from - t) < Math.abs(best.from - t)) best = q; });
+    return best;
+  }
+  // a screen layer above every shot: captions and the cut flash live here, so they run across cuts
+  function film() {
+    if (filmEl && filmEl.el.parentNode) return filmEl;
+    var el = div("ct-film", V.root());
+    filmEl = { el: el, flash: div("ct-flash", el), anims: [], cap: null };
+    showEl(filmEl.flash, false);
+    return filmEl;
+  }
+  function filmFrame(t) {
+    var s = activeScene(t);
+    scenes.forEach(function (q) { showEl(q.el, q === s); });
+    if (s) frame(s, t);
+    if (filmEl) {
+      var fl = 0;
+      scenes.forEach(function (q) { if (q.enter === "flash" && q.from > 0.01 && t >= q.from && t < q.from + 0.3) fl = Math.max(fl, 1 - (t - q.from) / 0.3); });
+      showEl(filmEl.flash, fl > 0.01);
+      if (fl > 0.01) setS(filmEl.flash, "opacity", f2(fl));
+      for (var i = 0; i < filmEl.anims.length; i++) filmEl.anims[i](t);
+    }
   }
   function ensure() { if (!st) makeScene("stage"); return st; }
   function uid(p) { var s = ensure(); return "ct" + s.id + (p || "") + ++s.uid; }
 
   function sceneApi(s) {
     var sc = {
-      location: s.loc, Ww: s.Ww, Wt: s.Wt, G: s.G, span: s.span, portrait: s.portrait, square: s.square, charScale: s.charScale,
+      location: s.loc, from: s.from, to: s.to, Ww: s.Ww, Wt: s.Wt, G: s.G, span: s.span, portrait: s.portrait, square: s.square, charScale: s.charScale,
       cam: s.camera, html: s.html, overlay: s.overlay, el: s.el,
       slots: function (n, spread) { return slots(s, n, spread); },
       toScreen: function (x, y, t) { var c = t == null ? s.camNow || camAt(s, V.time()) : camAt(s, t), m = layerM(s, c, 1); return [x * m[0] + m[1], y * m[0] + m[2]]; },
@@ -493,6 +538,13 @@
   }
   function slots(s, n, spread) {
     n = Math.max(1, Math.floor(num(n, 1)));
+    if (s.portrait) {
+      // the safe zone in world units at zoom 1, less half a body each side, so nobody is cut by the frame or the app buttons
+      var sa = safe(), wl = (sa.x0 - W / 2) / s.k + s.camBase.x, wr = (sa.x1 - W / 2) / s.k + s.camBase.x, half = 80 * s.charScale + 10 * s.drift;
+      var lo = wl + half, hi = wr - half, mid = (lo + hi) / 2, wdt = (hi - lo) * clamp(num(spread, 1), 0.2, 1.4), res = [];
+      for (var k = 0; k < n; k++) res.push(n > 1 ? mid - wdt / 2 + (wdt * k) / (n - 1) : mid);
+      return res;
+    }
     var c = s.camBase.x, usable = s.Ww * (s.portrait ? 0.92 : 0.8) * num(spread, 1), out = [];
     var step = n > 1 ? usable / n : 0;
     for (var i = 0; i < n; i++) out.push(c + (i - (n - 1) / 2) * step);
@@ -520,6 +572,21 @@
     o = obj(o);
     if (!actor || !actor.__actor) return this;
     return this._seg({ at: tc0(from), until: tc0(to == null ? D : to), follow: actor, zoom: o.zoom, lead: num(o.lead, 0), dy: num(o.dy, 0) });
+  };
+  CP.drift = function (k) { this.s.drift = clamp(num(k, 1), 0, 4); return this; };
+  // Frame a group: every actor in the list (or one actor) fits inside the safe area, centred between them.
+  CP.frame = function (actors, at, dur, o) {
+    o = obj(o);
+    var list = (Array.isArray(actors) ? actors : [actors]).filter(function (a) { return a && a.__actor; }), s = this.s;
+    if (!list.length) return this;
+    var a0 = tc0(at), d = dur == null ? 0.9 : Math.max(0, num(dur, 0.9)), tEnd = a0 + d;
+    return this._seg({ at: a0, dur: d, ease: EZ(o.ease || "inOutCubic"), tgt: function () {
+      var lo = 1e9, hi = -1e9, top = 1e9;
+      list.forEach(function (a) { var b = a.box(tEnd, false); lo = Math.min(lo, b.x); hi = Math.max(hi, b.x + b.w); top = Math.min(top, a.topAt(tEnd)); });
+      var sa = safe(), wW = (sa.w / s.k), pad = num(o.pad, 40) + 12 * s.drift, z = clamp(num(o.zoom, wW / Math.max(60, hi - lo + 2 * pad)), 1, num(o.maxZoom, 1.6));
+      var scx = (sa.cx - W / 2) / s.k / z, x = (lo + hi) / 2 - scx, y = z <= 1.001 ? 500 : top + (500 - num(o.focusY, 0.28) * 1000) / z;
+      return { x: x, y: y, z: z };
+    } });
   };
   CP.shake = function (at, amp, dur) { this.s.shakes.push({ at: tc0(at), amp: num(amp, 14), dur: Math.max(0.05, num(dur, 0.45)) }); return this; };
   // Target resolver: a plain {x, y, zoom} (missing fields keep the previous value) or an actor framing.
@@ -563,9 +630,25 @@
     var hw = s.Ww / 2 / v.z, hh = 500 / v.z;
     v.x = clamp(v.x, hw, s.Wt - hw);
     v.y = clamp(v.y, hh, 1000 - hh);
-    v.x += 1.4 * Math.sin(t * 0.61 + 0.3) + 0.7 * Math.sin(t * 1.31);
-    v.y += 1.0 * Math.sin(t * 0.83 + 1.1);
+    // idle life: a slow elliptical handheld orbit whose speed never drops to zero (a sine sway stops at its turning
+    // points, which reads as a still frame), plus a gentle breathing zoom. cam.drift(k) / S.scene(.., { drift }) scale it.
+    var dk = s.drift, ph = s.id * 1.7, ti = idleT(t);
+    if (dk > 0) {
+      v.x += dk * 9 * Math.cos(ti * 0.85 + ph);
+      v.y += dk * 6 * Math.sin(ti * 0.85 + ph);
+      v.z *= 1 + dk * 0.01 * Math.sin(ti * 0.47 + ph);
+    }
     var sx = 0, sy = 0;
+    // shot entrances (a cut inside one scene file): whip pans, a crash zoom or a drop
+    var dt = t - s.from, en = s.from > 0.01 ? s.enter : "cut";
+    if (en !== "cut" && en !== "flash" && dt >= 0 && dt < 0.45) {
+      var pe = clamp(dt / (en === "drop" ? 0.4 : 0.28), 0, 1), e2 = en === "drop" ? V.ease.outBack(pe) : V.ease.outCubic(pe);
+      if (en === "whip-left") sx -= W * 0.7 * (1 - e2);
+      else if (en === "whip-right") sx += W * 0.7 * (1 - e2);
+      else if (en === "zoom") v.z *= 1 + 0.6 * (1 - e2);
+      else if (en === "drop") sy -= H * 0.3 * (1 - e2);
+      if (pe < 1) moving = true;
+    }
     s.shakes.forEach(function (q, j) {
       if (t < q.at || t > q.at + q.dur) return;
       var k = Math.pow(1 - (t - q.at) / q.dur, 1.6) * u(q.amp);
@@ -588,8 +671,7 @@
     s.late.forEach(function (fn) { try { fn(); } catch (e) { V.error("[cartoon] " + (e && e.message ? e.message : e)); } });
     s.late = [];
   }
-  function frame(t) {
-    var s = st;
+  function frame(s, t) {
     if (!s) return;
     if (!s.fin) finalize(s);
     var c = camAt(s, t);
@@ -816,6 +898,90 @@
     s.el.style.background = loc === "space" ? "#17133A" : loc === "stage" ? s.color || "#FFD9A8" : BG;
   }
 
+  // ------------------------- ambient life -------------------------
+  // Every location keeps moving on its own, so a held shot never reads as a still frame: clouds and birds outside,
+  // a passing car on the street, dust in the light indoors, rising bubbles in the lab, twinkles and a comet in space,
+  // floating bokeh on the stage. All of it is a pure function of t. S.scene(loc, { ambient: false }) turns it off,
+  // a number (0..2) scales how much there is.
+  function ambient(s, k) {
+    k = clamp(num(k, 1), 0, 2);
+    if (k <= 0) return;
+    var rnd = V.makeRand(311 + LOCS.indexOf(s.loc) * 7 + s.id), G = s.G, loc = s.loc;
+    function xr(f) { return [-280, s.Ww + (s.Wt - s.Ww) * f + 280]; }
+    function wrapX(x, r) { var w = r[1] - r[0]; return r[0] + mod(x - r[0], w); }
+    function mod(a, b) { return ((a % b) + b) % b; }
+    var sky = loc === "city-street" || loc === "park" || loc === "market";
+    if (sky) {
+      var gC = svg("g", null, s.L.back), rb = xr(s.fac.back), clouds = [];
+      var nC = Math.round((3 + (rb[1] - rb[0]) / 420) * k);
+      for (var i = 0; i < nC; i++) {
+        var cw = 60 + rnd() * 70, cy = 70 + rnd() * (loc === "market" ? 160 : 230), col = loc === "market" ? "#FFF4E0" : "#FFFFFF";
+        var g = svg("g", { opacity: f2(0.75 + rnd() * 0.25) }, gC);
+        g.innerHTML = E(0, 0, cw, cw * 0.36, col) + E(cw * 0.45, -cw * 0.24, cw * 0.55, cw * 0.36, col) + E(-cw * 0.5, -cw * 0.1, cw * 0.45, cw * 0.28, col);
+        clouds.push({ g: g, x0: rb[0] + rnd() * (rb[1] - rb[0]), y: cy, v: 10 + rnd() * 14 });
+      }
+      var birds = [];
+      if (loc !== "market") for (var b = 0; b < Math.round(3 * k); b++) {
+        var bg = svg("path", { fill: "none", stroke: "#3D3556", "stroke-width": 4, "stroke-linecap": "round", "stroke-linejoin": "round" }, s.L.back);
+        birds.push({ el: bg, x0: rb[0] + rnd() * (rb[1] - rb[0]), y: 120 + rnd() * 160, v: 40 + rnd() * 25, ph: rnd() * 6, sz: 12 + rnd() * 6 });
+      }
+      s.anims.push(function (tt) { var t = idleT(tt);
+        clouds.forEach(function (c) { setA(c.g, "transform", "translate(" + f1(wrapX(c.x0 + c.v * t, rb)) + " " + f1(c.y + 4 * Math.sin(t * 0.4 + c.x0)) + ")"); });
+        birds.forEach(function (q) {
+          var x = wrapX(q.x0 + q.v * t, rb), y = q.y + 8 * Math.sin(t * 1.3 + q.ph), fl = Math.sin(t * 9 + q.ph) * q.sz * 0.6;
+          setA(q.el, "d", "M" + f1(x - q.sz) + " " + f1(y - fl) + "Q" + f1(x - q.sz * 0.4) + " " + f1(y - q.sz * 0.2) + " " + f1(x) + " " + f1(y) + "Q" + f1(x + q.sz * 0.4) + " " + f1(y - q.sz * 0.2) + " " + f1(x + q.sz) + " " + f1(y - fl));
+        });
+      });
+    }
+    if (loc === "city-street") {
+      // a car crossing the road now and then (in front of the kerb, behind the cast)
+      var rm = xr(1), car = svg("g", null, s.L.main), period = 6.5, cols = ["#FF5D5D", "#2BB3A3", "#FFC93C", "#7B6FD0"];
+      car.innerHTML = '<g transform="translate(-110 -70) scale(2.2 1.4)">' + PROPS.car + "</g>";
+      var body = car.firstChild;
+      s.anims.push(function (tt) { var t = idleT(tt);
+        var n = Math.floor(t / period), p = (t - n * period) / period, dir = n % 2 ? -1 : 1, span = rm[1] - rm[0] + 400;
+        var x = dir > 0 ? rm[0] - 200 + span * p : rm[1] + 200 - span * p;
+        setA(car, "transform", "translate(" + f1(x) + " " + f1(G + 150) + ") scale(" + (dir > 0 ? 1 : -1) + " 1)");
+        var c0 = cols[n % cols.length];
+        if (body._c !== c0) { body._c = c0; var pth = body.querySelector("path"); if (pth) pth.setAttribute("fill", c0); }
+      });
+    }
+    if (loc === "space") {
+      var gS = svg("g", null, s.L.back), stars = [], rs = xr(s.fac.back);
+      for (var j = 0; j < Math.round(26 * k); j++) stars.push({ el: svg("path", { fill: "#FFFFFF" }, gS), x: rs[0] + rnd() * (rs[1] - rs[0]), y: -60 + rnd() * (G - 40), r: 5 + rnd() * 7, ph: rnd() * 6, f: 1.5 + rnd() * 2 });
+      var comet = svg("path", { stroke: "#FFE38A", "stroke-width": 6, "stroke-linecap": "round", fill: "none" }, gS);
+      s.anims.push(function (tt) { var t = idleT(tt);
+        stars.forEach(function (q) { var a = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * q.f + q.ph)); setA(q.el, "d", starD(q.x, q.y, q.r * a, q.r * a * 0.32, 4, 0)); setA(q.el, "opacity", f2(a)); });
+        var cp = mod(t, 3.2) / 3.2, cx = rs[0] + (rs[1] - rs[0]) * (0.1 + 0.9 * cp), cy = 60 + 260 * cp;
+        setA(comet, "d", "M" + f1(cx) + " " + f1(cy) + "L" + f1(cx - 90) + " " + f1(cy - 26));
+        setA(comet, "opacity", f2(Math.sin(cp * PI)));
+      });
+    }
+    var indoor = loc === "living-room" || loc === "office" || loc === "classroom" || loc === "lab";
+    if (indoor || loc === "stage") {
+      // dust in the light (indoors) or big soft bokeh (stage), rising slowly behind the cast
+      var gM = svg("g", null, s.L.mid), rmid = xr(s.fac.mid), motes = [], stage = loc === "stage";
+      var nM = Math.round((stage ? 10 : 16) * k * (1 + (s.span - 1) * 0.5));
+      var mc = stage ? tint(s.color || "#FFD9A8", 0.55) : loc === "lab" ? "#FFFFFF" : "#FFF6E0";
+      for (var m = 0; m < nM; m++) {
+        var r0 = stage ? 26 + rnd() * 46 : 5 + rnd() * 7;
+        motes.push({ el: svg("circle", { r: f1(r0), fill: mc, opacity: f2(stage ? 0.45 : 0.55 + rnd() * 0.3) }, gM), x0: rmid[0] + rnd() * (rmid[1] - rmid[0]), y0: rnd() * 1000, v: stage ? 14 + rnd() * 12 : 16 + rnd() * 18, sw: 10 + rnd() * 20, ph: rnd() * 6 });
+      }
+      var top = -60, bot = Math.min(G + 40, 980);
+      s.anims.push(function (tt) { var t = idleT(tt);
+        motes.forEach(function (q) {
+          var y = bot - mod(q.y0 + q.v * t, bot - top), x = q.x0 + q.sw * Math.sin(t * 0.7 + q.ph);
+          setA(q.el, "cx", f1(x)); setA(q.el, "cy", f1(y));
+        });
+      });
+      if (loc === "lab") {
+        var gB = svg("g", null, s.L.mid), bubs = [], rl = xr(s.fac.mid);
+        for (var bb = 0; bb < Math.round(10 * k); bb++) bubs.push({ el: svg("circle", { r: f1(5 + rnd() * 6), fill: "none", stroke: "#5CE1E6", "stroke-width": 3 }, gB), x: rl[0] + rnd() * (rl[1] - rl[0]), y0: rnd() * 200, v: 40 + rnd() * 30 });
+        s.anims.push(function (tt) { var t = idleT(tt); bubs.forEach(function (q) { setA(q.el, "cx", f1(q.x + 6 * Math.sin(t * 3 + q.y0))); setA(q.el, "cy", f1(G - 120 - mod(q.y0 + q.v * t, 260))); }); });
+      }
+    }
+  }
+
   // ------------------------- the cast -------------------------
   var CAST = {
     maya: { skin: "#A86B45", hair: "#2B1A16", shirt: "#F2B632", pants: "#3E4C74", shoe: "#2A2140", sleeve: "short", hairStyle: "bun", top: "tee", hairTop: 1.6 },
@@ -1010,6 +1176,7 @@
   function makeActor(name, o) {
     var s = ensure();
     o = obj(o);
+    if (!castKey(name)) warnOnce('S.character("' + str(name) + '"): unknown character, drew maya (cast: ' + CAST_IDS.join(", ") + ")");
     var key = castKey(name) || "maya", cd = CAST[key], dm = dims(cd);
     var a = { __actor: true, name: key, cd: cd, dm: dm, s: s, idx: s.actors.length };
     a.scale = num(o.scale, 1);
@@ -1017,6 +1184,8 @@
     a.x0 = num(o.x, s.Ww / 2);
     a.y0 = num(o.y, s.G);
     a.pos = new Tr({ x: a.x0, y: a.y0 });
+    if (o.pose && !POSES[str(o.pose).toLowerCase()] && !POSE_SYN[str(o.pose).toLowerCase()]) warnOnce('pose "' + str(o.pose) + '" is unknown, used idle (S.poses lists them)');
+    if (o.expression && !EXPR[str(o.expression).toLowerCase()] && !EXPR_SYN[str(o.expression).toLowerCase()]) warnOnce('expression "' + str(o.expression) + '" is unknown, used neutral (S.expressions lists them)');
     var p0 = poseKey(o.pose || "idle");
     var f0 = o.facing === "left" ? -1 : o.facing === "right" ? 1 : o.facing === "front" ? 0 : POSES[p0].side ? 1 : 0;
     if (f0 === 0 && POSES[p0].side) f0 = o.facing === "front" ? 1 : f0;
@@ -1377,6 +1546,7 @@
     a.anchorAt = function (t) { return anchorsOf(a, rigAt(a, t)); };
     a.box = function (t, full) { return actorBox(a, t == null ? V.time() : t, full); };
     a.pose = function (name, at, dur, ease) {
+      if (!POSES[str(name).toLowerCase()] && !POSE_SYN[str(name).toLowerCase()]) warnOnce('pose "' + str(name) + '" is unknown, used idle (S.poses lists them)');
       var k = poseKey(name), t0 = T0(at), d = dur == null ? 0.45 : Math.max(0, num(dur, 0.45)), pd = POSES[k];
       a.poseTr.to(poseVec(k), t0, d, ease || "pose");
       a.poseName.set(k, t0);
@@ -1387,7 +1557,7 @@
       }
       return a;
     };
-    a.expression = function (name, at, dur) { a.exTr.to(exprVec(name), T0(at), dur == null ? 0.25 : num(dur, 0.25), "inOutSine"); return a; };
+    a.expression = function (name, at, dur) { if (!EXPR[str(name).toLowerCase()] && !EXPR_SYN[str(name).toLowerCase()]) warnOnce('expression "' + str(name) + '" is unknown, used neutral (S.expressions lists them)'); a.exTr.to(exprVec(name), T0(at), dur == null ? 0.25 : num(dur, 0.25), "inOutSine"); return a; };
     a.face = function (dir, at) {
       var t0 = T0(at), cur = a.faceTr.val(t0 + 1e-4), v = dir === "front" ? 0 : dir === "left" ? -1 : dir === "right" ? 1 : cur.f;
       a.faceTr.to({ f: v, s: v === 0 ? cur.s : v }, t0, 0.22, "inOutSine");
@@ -1463,7 +1633,7 @@
       arr(list).forEach(function (b) {
         b = obj(b);
         var t = b.at != null ? num(b.at, 0) : kwFind(b.word, after);
-        if (t == null) return;
+        if (t == null) { warnOnce('beat word "' + str(b.word) + '" is not in this scene\'s narration, beat skipped'); return; }
         t = tc(t);
         after = t + 0.01;
         if (b.face) a.face(b.face, t - 0.1);
@@ -1495,7 +1665,7 @@
   // ------------------------- safe area (screen px) -------------------------
   function safe() {
     var x0, y0, x1, y1;
-    if (V.isPortrait) { x0 = W * (60 / 1080); x1 = W * (1020 / 1080); y0 = H * (250 / 1920); y1 = H * (1450 / 1920); }
+    if (V.isPortrait) { x0 = W * (60 / 1080); x1 = W * (960 / 1080); y0 = H * (250 / 1920); y1 = H * (1580 / 1920); }
     else { x0 = W * 0.07; x1 = W * 0.93; y0 = H * 0.07; y1 = H * 0.93; }
     return { x0: x0, y0: y0, x1: x1, y1: y1, w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
   }
@@ -1641,7 +1811,7 @@
     if (t1 < f0 + 0.4) t1 = Math.min(D, f0 + 0.4);
     var Pt = s.portrait, size = u(num(o.size, Pt ? 50 : 42)), maxW = u(num(o.maxWidth, Pt ? 800 : 640));
     var pad = u(kind === "thought" ? 30 : 26), icon = propKey(o.icon), iconW = icon ? size * 1.5 : 0, ig = icon ? u(14) : 0;
-    var lay = layoutRich(text, { size: size, maxWidth: maxW - pad * 2 - iconW - ig, maxLines: num(o.maxLines, 3), minSize: size * 0.62, weight: 800, lh: 1.12 });
+    var lay = layoutRich(text, { size: size, maxWidth: maxW - pad * 2 - iconW - ig, maxLines: num(o.maxLines, 3), minSize: Math.min(size, Math.max(u(MINTXT), size * 0.62)), weight: 800, lh: 1.12 });
     var bw = lay.w + pad * 2 + iconW + ig, bh = Math.max(lay.h, iconW) + pad * 1.25;
     var el = div("ct-bubble ct-b-" + kind, s.overlay);
     el.style.width = f1(bw) + "px"; el.style.height = f1(bh) + "px";
@@ -1704,6 +1874,14 @@
         if (nx >= sa.x0 && nx + b.w <= sa.x1) x = nx; else y = Math.max(sa.y0, p0[1] - u(12) - b.h);
       }
     });
+    // and of stickers on screen at the same time: drop under the sticker when there is room, else go beside the head
+    s.stickers.forEach(function (k_) {
+      if (t < k_.at || (k_.until != null && t >= k_.until)) return;
+      if (x < k_.x + k_.w && x + b.w > k_.x && y < k_.y + k_.h && y + b.h > k_.y) {
+        var ny = k_.y + k_.h + u(16);
+        if (ny + b.h <= Math.max(top[1] - u(10), hd[1] - hr * 0.2) && ny + b.h <= sa.y1) y = ny;
+      }
+    });
     var tip = [lerp(ms[0], hd[0], 0.15), ms[1]], bpos;
     var tipStop = hr * 1.25;
     if (edge === "bottom") {
@@ -1738,20 +1916,21 @@
   }
 
   // ------------------------- stickers -------------------------
-  var STK = { sm: [40, 560], md: [58, 760], lg: [78, 900], xl: [108, 1080] };
+  var STK = { sm: [48, 560], md: [60, 760], lg: [78, 840], xl: [108, 840] };
+  var MINTXT = 44; // px at 1080: the smallest text a viewer must read
   function sticker(text, at, o) {
     var s = ensure();
     o = obj(o);
     var sz = STK[o.size] ? o.size : "lg", fs = u(STK[sz][0]) * num(o.scale, 1), sa = safe();
     var maxW = Math.min(sa.w, u(num(o.maxWidth, STK[sz][1])));
     var icon = propKey(o.icon), iconS = icon ? fs * (sz === "xl" ? 1.1 : 1.4) : 0, pad = fs * 0.42, ig = icon ? fs * 0.3 : 0;
-    var lay = layoutRich(text, { size: fs, maxWidth: maxW - pad * 2 - iconS - ig, maxLines: num(o.maxLines, sz === "xl" ? 2 : 3), minSize: fs * 0.55, weight: 900, lh: 1.06 });
-    var subLay = null, subFs = fs * 0.46, pts = arr(o.points).map(str).filter(Boolean).slice(0, 4);
-    if (o.sub) subLay = layoutRich(o.sub, { size: Math.max(u(28), subFs), maxWidth: maxW - pad * 2, maxLines: 2, weight: 800, lh: 1.12 });
-    var ptLays = pts.map(function (p_) { return layoutRich(p_, { size: Math.max(u(28), fs * 0.48), maxWidth: maxW - pad * 2 - u(30), maxLines: 1, weight: 800, lh: 1.15 }); });
+    var lay = layoutRich(text, { size: fs, maxWidth: maxW - pad * 2 - iconS - ig, maxLines: num(o.maxLines, sz === "xl" ? 2 : 3), minSize: Math.max(u(MINTXT), fs * 0.55), weight: 900, lh: 1.06 });
+    var subLay = null, subFs = Math.max(u(MINTXT), fs * 0.5), pts = arr(o.points).map(str).filter(Boolean).slice(0, 4);
+    if (o.sub) subLay = layoutRich(o.sub, { size: subFs, minSize: u(MINTXT), maxWidth: maxW - pad * 2, maxLines: 2, weight: 800, lh: 1.12 });
+    var ptLays = pts.map(function (p_) { return layoutRich(p_, { size: Math.max(u(MINTXT), fs * 0.52), minSize: u(MINTXT), maxWidth: maxW - pad * 2 - u(30), maxLines: 2, weight: 800, lh: 1.15 }); });
     var innerW = Math.max(lay.w + iconS + ig, subLay ? subLay.w : 0, ptLays.reduce(function (m_, l_) { return Math.max(m_, l_.w + u(34)); }, 0));
     var cw = innerW + pad * 2, mainH = Math.max(lay.h, iconS), ch = mainH + pad * 1.3 + (subLay ? subLay.h + u(10) : 0) + ptLays.reduce(function (m_, l_) { return m_ + l_.h + u(8); }, 0) + (ptLays.length ? u(10) : 0);
-    var kfs = Math.max(u(26), fs * 0.36), kh = o.kicker ? kfs * 1.7 : 0;
+    var kfs = Math.max(u(36), fs * 0.4), kh = o.kicker ? kfs * 1.7 : 0;
     var x = num(o.x, 0.5) * W - cw / 2, y = num(o.y, 0.2) * H - (ch + kh * 0.7) / 2;
     x = clamp(x, sa.x0 + u(8), Math.max(sa.x0, sa.x1 - cw - u(8)));
     y = clamp(y, sa.y0 + kh * 0.7 + u(4), Math.max(sa.y0, sa.y1 - ch - u(10)));
@@ -1852,9 +2031,10 @@
       ws = toks.map(function (w, i) { var a0 = 0.3 + ((endLimit() - 0.3) * i) / Math.max(1, n); return { word: w, start: a0, end: a0 + 0.3 }; });
     }
     if (!ws.length) return null;
-    var top = num(o.top, s.portrait ? 0.71 : 0.84) * H, fs = u(s.portrait ? 50 : 44);
-    var box = div("ct-captions", s.overlay);
-    box.style.top = f1(Math.min(top, sa.y1 - fs * 2.6)) + "px"; box.style.left = f1(sa.x0) + "px"; box.style.width = f1(sa.w) + "px";
+    // portrait: just under the cast's feet (ground at 752 of 1000), above the app's bottom bar
+    var top = num(o.top, s.portrait ? 0.765 : 0.84) * H, fs = u(Math.max(44, num(o.size, s.portrait ? 52 : 44)));
+    var F = film(), box = div("ct-captions", F.el);
+    box.style.top = f1(Math.min(top, sa.y1 - fs * 1.9)) + "px"; box.style.left = f1(sa.x0) + "px"; box.style.width = f1(sa.w) + "px";
     var groups = [];
     for (var i = 0; i < ws.length; i += chunk) groups.push(ws.slice(i, i + chunk));
     var els = groups.map(function (gw, gi) {
@@ -1863,8 +2043,8 @@
       var spans = gw.map(function (w, k) { if (k) line.appendChild(doc.createTextNode(" ")); var sp = doc.createElement("span"); sp.textContent = w.word; line.appendChild(sp); return { el: sp, t: w.start, e: w.end }; });
       return { el: line, t0: gw[0].start - 0.1, t1: groups[gi + 1] ? groups[gi + 1][0].start - 0.1 : Math.min(D, gw[gw.length - 1].end + 0.8), spans: spans };
     });
-    s.capBox = { el: box, groups: els, fs: fs };
-    s.anims.push(function (t) {
+    s.capBox = F.cap = { el: box, groups: els, fs: fs };
+    F.anims.push(function (t) {
       els.forEach(function (g) {
         var on = t >= g.t0 && t < g.t1;
         showEl(g.el, on);
@@ -1872,7 +2052,7 @@
         g.spans.forEach(function (sp) { var c = t >= sp.t && t < sp.e + 0.05 ? "ct-now" : t >= sp.t ? "ct-said" : ""; if (sp._c !== c) { sp._c = c; sp.el.className = c; } });
       });
     });
-    return s.capBox;
+    return F.cap;
   }
   function confetti(at, o) {
     var s = ensure();
@@ -1899,6 +2079,7 @@
   function prop(name, o) {
     var s = ensure();
     o = obj(o);
+    if (!propKey(name)) warnOnce('S.prop("' + str(name) + '"): unknown prop, drew a star (S.propNames lists them)');
     var k = propKey(name) || "star", size = num(o.size, 1.2) * 80, x = num(o.x, s.Ww / 2), y = num(o.y, s.G - 200);
     var t0 = o.at == null ? 0 : tc0(o.at), until = o.until == null ? null : num(o.until, null);
     var g = svg("g", { class: "ct-prop" }, o.front ? s.L.front : s.L.props), inner = svg("g", null, g);
@@ -1927,8 +2108,10 @@
     o = obj(o);
     var def = s.loc === "classroom" ? "chalk" : s.loc === "office" || s.loc === "lab" || s.loc === "space" ? "screen" : "whiteboard";
     var kind = BOARD_INK[o.kind] ? o.kind : def, Pt = s.portrait;
-    var w = num(o.w, Pt ? s.Ww - 70 : Math.min(860, s.Ww * 0.5)), h = num(o.h, Pt ? 300 : 470);
-    var x = num(o.x, Pt ? s.Ww / 2 : s.Ww * 0.62), y = num(o.y, Pt ? 150 + h / 2 : s.G - 150 - h / 2);
+    // portrait default: as wide as the safe area allows (the right 120 px are app buttons), centred in it
+    var saB = safe(), sxl = (saB.x0 - W / 2) / s.k + s.Ww / 2, sxr = (saB.x1 - W / 2) / s.k + s.Ww / 2;
+    var w = num(o.w, Pt ? sxr - sxl - 24 - 14 * s.drift : Math.min(860, s.Ww * 0.5)), h = num(o.h, Pt ? 300 : 470);
+    var x = num(o.x, Pt ? (sxl + sxr) / 2 : s.Ww * 0.62), y = num(o.y, Pt ? 150 + h / 2 : s.G - 150 - h / 2);
     var t0 = o.at == null ? 0.25 : tc0(o.at), ink = BOARD_INK[kind];
     var wrap = div("ct-board ct-bk-" + kind, s.html);
     wrap.style.left = f1(x - w / 2) + "px"; wrap.style.top = f1(y - h / 2) + "px"; wrap.style.width = f1(w) + "px"; wrap.style.height = f1(h) + "px";
@@ -2073,7 +2256,10 @@
       var sp = spk ? B : A, ls = spk ? A : B, w = win[i];
       var start = Math.max(0.15, w.start), end = Math.max(start + 0.5, w.end);
       var next = win[i + 1] ? win[i + 1].start : null;
-      var until = next != null ? Math.max(start + 0.4, Math.min(Math.max(end + 0.1, next - 0.32), next - 0.32)) : D;
+      // the last line holds 1.5 s after it is spoken (give "until" to hold it longer); a line that is not in the
+      // narration is reported and timed by an estimate
+      var until = l.until != null ? tc0(l.until) : next != null ? Math.max(start + 0.4, Math.min(Math.max(end + 0.1, next - 0.32), next - 0.32)) : Math.min(D, end + 1.5);
+      if (!w.found) warnOnce('S.dialogue line "' + plain(l.text).slice(0, 40) + '" is not in the narration, its time is estimated');
       bubble(sp, l.text, start - 0.18, until, { kind: l.kind });
       if (l.expression) sp.expression(l.expression, start - 0.12);
       if (l.pose) sp.pose(l.pose, start + 0.02);
@@ -2461,6 +2647,9 @@
   }
   function fallback(root, narration) {
     try {
+      filmReg = false;
+      if (filmEl && filmEl.el.parentNode) filmEl.el.parentNode.removeChild(filmEl.el);
+      filmEl = null;
       var sc = makeScene("stage"), s = st, Pt = s.portrait;
       var a = makeActor("maya", { x: Pt ? s.Ww / 2 : s.Ww * 0.3, facing: "front", expression: "happy", pose: "talk" });
       narrate(a, 0.05, D);
@@ -2473,12 +2662,13 @@
 
   // ------------------------- inspect (screen boxes for tests) -------------------------
   function inspect(t) {
-    var s = st;
+    var s = activeScene(t);
     if (!s) return [];
     if (!s.fin) finalize(s);
     var c = camAt(s, t), out = [], camMoving = c.moving;
     function wbox(kind, label, x, y, w, h, mv) {
       var p0 = toScr(s, c, x, y), p1 = toScr(s, c, x + w, y + h);
+      if (p1[0] < 0 || p0[0] > W || p1[1] < 0 || p0[1] > H) return;   // wholly off screen: nobody sees it
       out.push({ kind: kind, label: label, x: p0[0], y: p0[1], w: p1[0] - p0[0], h: p1[1] - p0[1], moving: !!(mv || camMoving) });
     }
     s.stickers.forEach(function (k) { if (t >= k.at && (k.until == null || t < k.until)) out.push({ kind: "sticker", label: k.label || "badge", x: k.x, y: k.y, w: k.w, h: k.h, moving: t < k.at + 0.45 }); });
@@ -2495,13 +2685,17 @@
       var b = actorBox(a, t, false), mv = a.pos.moving(t) || a.walks.some(function (w) { return t >= w.t0 && t <= w.t1; });
       wbox("character", a.name, b.x, b.y, b.w, b.h, mv);
     });
-    if (s.capBox) s.capBox.groups.forEach(function (g) { if (t >= g.t0 && t < g.t1) { var r = g.el.getBoundingClientRect(); out.push({ kind: "caption", label: g.el.textContent, x: r.left, y: r.top, w: r.width, h: r.height, moving: false }); } });
+    var cb = filmEl && filmEl.cap;
+    if (cb) cb.groups.forEach(function (g) { if (t >= g.t0 && t < g.t1) { var r = g.el.getBoundingClientRect(); out.push({ kind: "caption", label: g.el.textContent, x: r.left, y: r.top, w: r.width, h: r.height, moving: false }); } });
     return out;
   }
 
   // ------------------------- public API -------------------------
   S.scene = makeScene;
   S.currentScene = function () { return st ? st.api : null; };
+  // A shot: its own location, cast and camera, drawn only during [from, to). Several shots in one scene file make cuts.
+  S.shot = function (location, from, to, o) { o = Object.assign({}, location && typeof location === "object" ? location : { location: location }, obj(o)); o.from = from == null ? 0 : from; o.to = to == null ? 1e9 : to; return makeScene(o); };
+  S.shots = function () { return scenes.map(function (q) { return q.api; }); };
   S.character = makeActor;
   S.narrate = narrate;
   S.bubble = bubble;
@@ -2546,9 +2740,20 @@
   S.safe = safe;
   S.u = u;
   S.find = kwFind;
+  // S.at(word, after?, fallback?): the spoken time of a word (V.find, then a narration estimate). A word that is not in
+  // this scene's narration is an authoring mistake: it is reported (the scene check lists it) and the fallback is used
+  // (default: after, else 0). V.at would quietly return 0 instead.
+  var atWarned = {};
+  S.at = function (word, after, fallbackT) {
+    var t = kwFind(word, after);
+    if (t != null) return t;
+    var key = str(word).toLowerCase();
+    if (!atWarned[key]) { atWarned[key] = 1; V.error('[toon-world] S.at("' + str(word) + '"): that word is not in this scene\'s narration'); }
+    return fallbackT != null ? num(fallbackT, 0) : num(after, 0);
+  };
   S.templates = Object.keys(TPL);
   S.render = render;
   S.fallback = fallback;
   S.inspect = inspect;
-  S.flush = function () { if (st) { finalize(st); frame(V.time()); } };
+  S.flush = function () { scenes.forEach(function (q) { if (!q.fin) finalize(q); }); if (scenes.length) filmFrame(V.time()); };
 })();

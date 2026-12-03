@@ -39,12 +39,12 @@ const fakeClaude = (dir, lines) => {
 /* 1. the catalog */
 {
   const cat = JSON.parse(fs.readFileSync(path.join(REPO, 'studio', 'suggestions.json'), 'utf8'));
-  assert.deepEqual(cat.categories.map((c) => c.id), ['voice', 'music-and-effects', '3d', 'generated-video', 'design', 'research']);
+  assert.deepEqual(cat.categories.map((c) => c.id), ['voice', 'music-and-effects', '3d', 'generated-video', 'design', 'research', 'reference-skills', 'publishing']);
   const ids = cat.categories.flatMap((c) => c.tools.map((t) => t.id));
   assert.equal(new Set(ids).size, ids.length);
   for (const t of cat.categories.flatMap((c) => c.tools)) {
     for (const k of ['id', 'name', 'what_you_get', 'example', 'kind', 'detect', 'tips']) assert.ok(k in t, `${t.id} lacks ${k}`);
-    assert.ok(['download', 'key', 'mcp', 'app'].includes(t.kind));
+    assert.ok(['download', 'key', 'mcp', 'app', 'skill'].includes(t.kind));
     assert.ok(Array.isArray(t.connect) && t.connect.length, `${t.id} has no connect steps`);
     assert.ok(!/[$€£]\s?\d|\u2014/.test(JSON.stringify(t)), `${t.id}: a price or an em dash`);
   }
@@ -79,44 +79,44 @@ const b1 = newBrand('b1');
   ok('a command on PATH (blender) is detected');
   // an MCP server in `claude mcp list`
   const cbin = path.join(tmp, 'cbin'); fs.mkdirSync(cbin);
-  fakeClaude(cbin, ['claude.ai Canva: https://mcp.canva.com - Connected', 'claude.ai Higgsfield: https://x - Needs authentication', 'plugin:data:hex: https://h - Failed to connect']);
+  fakeClaude(cbin, ['claude.ai Epidemic Sound: https://mcp.epidemicsound.com - Connected', 'claude.ai Higgsfield: https://x - Needs authentication', 'plugin:data:hex: https://h - Failed to connect']);
   const jm = json(b1, { PATH: cbin });
-  assert.equal(statusOf(jm, 'canva'), 'connected');
+  assert.equal(statusOf(jm, 'epidemic-sound'), 'connected');
   assert.equal(statusOf(jm, 'higgsfield'), 'not connected');
-  assert.equal(statusOf(jm, 'epidemic-sound'), 'not connected');
+  assert.equal(statusOf(jm, 'uppbeat'), 'not connected');
   ok('a connector named in `claude mcp list` is detected (one that needs sign-in is not)');
-  assert.equal(statusOf(json(b1, { PATH: emptyBin }), 'canva'), 'not connected');
+  assert.equal(statusOf(json(b1, { PATH: emptyBin }), 'epidemic-sound'), 'not connected');
   ok('no `claude` command: skipped quietly');
 }
 
 /* 3. record, declare, dismiss, undismiss */
 {
   const b = newBrand('b2');
-  let r = run(['--have', 'canva,blender', '--other', 'Descript; Final Cut'], { cwd: b });
+  let r = run(['--have', 'epidemic-sound,blender', '--other', 'Descript; Final Cut'], { cwd: b });
   assert.equal(r.status, 0, all(r));
   let t = brandJson(b);
-  assert.deepEqual(t.tools.have, ['canva', 'blender']);
+  assert.deepEqual(t.tools.have, ['epidemic-sound', 'blender']);
   assert.deepEqual(t.tools.other, ['Descript', 'Final Cut']);
   assert.equal(t.tools.none, false);
   assert.match(t.tools.asked, /^\d{4}-\d{2}-\d{2}$/);
   assert.equal(t.tools.tips, true);
   assert.deepEqual(t.keep_me, { a: 1 }); assert.equal(t.name, 'Acme');
-  assert.equal(statusOf(json(b), 'canva'), 'connected');
+  assert.equal(statusOf(json(b), 'epidemic-sound'), 'connected');
   assert.ok(JSON.stringify(json(b).categories).includes('you said you have it'));
   ok('--have / --other recorded, other keys kept, declared tool shows as connected');
   r = run(['--none'], { cwd: b });
   t = brandJson(b); assert.deepEqual(t.tools.have, []); assert.equal(t.tools.none, true); assert.deepEqual(t.tools.other, []);
   assert.equal(run(['--have', 'nope'], { cwd: b }).status, 1);
-  assert.equal(run(['--have', 'canva', '--none'], { cwd: b }).status, 1);
+  assert.equal(run(['--have', 'epidemic-sound', '--none'], { cwd: b }).status, 1);
   assert.equal(brandJson(b).tools.none, true);
   ok('--none, and unknown ids or contradictions are refused without writing');
   run(['--dismiss', 'uppbeat'], { cwd: b });
   assert.deepEqual(brandJson(b).tools.dismissed, ['uppbeat']);
   assert.equal(statusOf(json(b), 'uppbeat'), 'dismissed');
-  run(['--dismiss', 'design'], { cwd: b });
-  assert.equal(statusOf(json(b), 'canva'), 'dismissed');
+  run(['--dismiss', 'music-and-effects'], { cwd: b });
+  assert.equal(statusOf(json(b), 'epidemic-sound'), 'dismissed');
   assert.equal(brandJson(b).tools.none, true);   // dismissing keeps the answers
-  run(['--undismiss', 'uppbeat,design'], { cwd: b });
+  run(['--undismiss', 'uppbeat,music-and-effects'], { cwd: b });
   assert.deepEqual(brandJson(b).tools.dismissed, []);
   assert.equal(statusOf(json(b), 'uppbeat'), 'not connected');
   ok('--dismiss / --undismiss (a tool or a whole category)');
@@ -126,13 +126,13 @@ const b1 = newBrand('b1');
   assert.equal(r.status, 1); assert.equal(fs.readFileSync(path.join(bad, 'brand', 'brand.json'), 'utf8'), '{ not json');
   assert.equal(run(['--none'], { cwd: tmp }).status, 1);
   ok('a broken brand.json is left alone; no brand folder = a plain error');
-  const text = run([], { cwd: b }).stdout, one = run(['canva'], { cwd: b }).stdout;
+  const text = run([], { cwd: b }).stdout, one = run(['epidemic-sound'], { cwd: b }).stdout;
   assert.match(text, /Voice/); assert.match(text, /Generated video/); assert.match(text, /Nothing is sent anywhere/);
-  assert.match(one, /How to connect it/); assert.match(one, /1\. /); assert.match(one, /branded cover from your template in two minutes/);
+  assert.match(one, /How to connect it/); assert.match(one, /1\. /); assert.match(one, /Two paths:/); assert.match(one, /Without it:/); assert.match(one, /Tied into the kit through:/);
   ok('the listing and the one-tool detail screens');
   const jj = json(b);
   assert.deepEqual(Object.keys(jj).sort(), ['baseline', 'brand', 'categories', 'connected', 'state', 'version']);
-  assert.deepEqual(Object.keys(jj.categories[0].tools[0]).sort(), ['connect', 'example', 'id', 'kind', 'name', 'status', 'url', 'via', 'what_you_get']);
+  assert.deepEqual(Object.keys(jj.categories[0].tools[0]).sort(), ['connect', 'example', 'id', 'kind', 'name', 'status', 'tied_in', 'url', 'via', 'what_you_get', 'without']);
   ok('--json shape');
 }
 
@@ -142,42 +142,41 @@ const tipEnv = (extra = {}) => ({ PATH: emptyBin, ...extra });
 const tipRun = (b, step, extra = {}, args = []) => run(['tip', step, ...args], { cwd: b, env: tipEnv(extra) });
 {
   const b = newBrand('b3');
-  let r = tipRun(b, 'cover');
+  let r = tipRun(b, 'sound');
   assert.equal(r.stdout, '');
-  assert.match(r.stderr, /^Tip: Canva or Adobe Firefly or Adobe Express could design this cover from your brand template \(kit suggest canva\)/);
-  assert.match(r.stderr, /Dismiss: kit suggest --dismiss design/);
+  assert.match(r.stderr, /^Tip: Uppbeat or Epidemic Sound could supply a licensed music bed/);
+  assert.match(r.stderr, /Dismiss: kit suggest --dismiss music-and-effects/);
   assert.equal(r.stderr.trim().split(/\r?\n/).length, 1);
   ok('a tip: one line on stderr, nothing on stdout, names the tools and the dismiss command');
-  r = tipRun(b, 'cover');   // the design tools were named just now, so the next tool for this step is Blender
-  assert.match(r.stderr, /^Tip: Blender could render a 3D still for this cover/); assert.equal(r.stderr.trim().split(/\r?\n/).length, 1);
-  assert.equal(tipRun(b, 'cover').stderr, '');
-  ok('one tip per command; a tool is not named again within 7 days (the next tool comes next, then silence)');
+  assert.equal(tipRun(b, 'sound').stderr, '');   // both music tools were named just now: silence
+  ok('one tip per command; a tool is not named again within 7 days');
   const memFile = path.join(b, 'brand', '.tips.json');
-  r = tipRun(b, 'start'); assert.match(r.stderr, /^Tip: Higgsfield/);   // Blender was already named
+  r = tipRun(b, 'start'); assert.match(r.stderr, /^Tip: Blender/);   // the first tool for this step
+  assert.match(tipRun(b, 'start').stderr, /^Tip: Higgsfield/);
   assert.equal(tipRun(b, 'start').stderr, '');
-  ok('start: only the tool not named this week');
+  ok('start: only the tools not named this week, one at a time');
   // 7 days later it may come back
   const mem = JSON.parse(fs.readFileSync(memFile, 'utf8'));
   for (const id of Object.keys(mem.shown)) mem.shown[id] = new Date(Date.now() - 8 * 24 * 3600 * 1000).toISOString();
   fs.writeFileSync(memFile, JSON.stringify(mem));
-  assert.match(tipRun(b, 'cover').stderr, /^Tip: Canva/);
+  assert.match(tipRun(b, 'sound').stderr, /^Tip: (Uppbeat|Epidemic Sound)/);
   ok('after 7 days a tip can return');
   assert.ok(!fs.readFileSync(memFile, 'utf8').includes(SECRET));
   // suppression
   const s = newBrand('b4');
-  assert.equal(tipRun(s, 'cover', { BAGELUNIT_NO_TIPS: '1' }).stderr, '');
-  assert.equal(tipRun(s, 'cover', {}, ['--no-tips']).stderr, '');
-  run(['--dismiss', 'design'], { cwd: s });
-  assert.equal(tipRun(s, 'cover').stderr.includes('Canva'), false);
-  run(['--undismiss', 'design'], { cwd: s });
+  assert.equal(tipRun(s, 'sound', { BAGELUNIT_NO_TIPS: '1' }).stderr, '');
+  assert.equal(tipRun(s, 'sound', {}, ['--no-tips']).stderr, '');
+  run(['--dismiss', 'music-and-effects'], { cwd: s });
+  assert.equal(tipRun(s, 'sound').stderr.includes('Uppbeat'), false);
+  run(['--undismiss', 'music-and-effects'], { cwd: s });
   const off = newBrand('b5', { tools: { tips: false } });
-  assert.equal(tipRun(off, 'cover').stderr, '');
+  assert.equal(tipRun(off, 'sound').stderr, '');
   assert.ok(!fs.existsSync(path.join(off, 'brand', '.tips.json')));
-  assert.match(tipRun(s, 'cover').stderr, /Tip: Canva/);   // the earlier suppressed runs recorded nothing
+  assert.match(tipRun(s, 'sound').stderr, /Tip: (Uppbeat|Epidemic Sound)/);   // the earlier suppressed runs recorded nothing
   ok('suppressed by BAGELUNIT_NO_TIPS=1, --no-tips, tools.tips=false and a dismissed category (and a suppressed tip is not counted as shown)');
   // declared or connected: no tip for that category; a tool in the category you use hides its siblings
-  const h = newBrand('b6', { tools: { have: ['adobe-firefly'] } });
-  assert.equal(tipRun(h, 'cover').stderr.includes('Canva'), false);
+  const h = newBrand('b6', { tools: { have: ['uppbeat'] } });
+  assert.equal(tipRun(h, 'sound').stderr.includes('Epidemic'), false);
   const v = newBrand('b7', { tools: { have: ['other-voice'] } });
   assert.equal(tipRun(v, 'voice').stderr, '');
   const v2 = newBrand('b8');
@@ -198,7 +197,7 @@ const tipRun = (b, step, extra = {}, args = []) => run(['tip', step, ...args], {
   if (r.status !== 0 && /Cannot find|playwright|ERR_MODULE/.test(all(r))) skip('kit.mjs would not load here (' + all(r).split(/\r?\n/)[0].slice(0, 80) + ')');
   else {
     assert.equal(r.status, 0, all(r));
-    assert.ok(JSON.parse(r.stdout).categories.length === 6);
+    assert.ok(JSON.parse(r.stdout).categories.length === 8);
     assert.match(spawnSync(process.execPath, [KIT], { encoding: 'utf8', env: baseEnv }).stdout, /suggest/);
     ok('kit suggest runs through kit.mjs and is listed in its verbs');
     // the hook: kit start prints one tip on stderr only, and --no-tips / BAGELUNIT_NO_TIPS silence it
@@ -217,15 +216,15 @@ const tipRun = (b, step, extra = {}, args = []) => run(['tip', step, ...args], {
 
 /* 6. checkup */
 {
-  const b = newBrand('b12', { tools: { have: ['canva'] } });
+  const b = newBrand('b12', { tools: { have: ['epidemic-sound'] } });
   const r = spawnSync(process.execPath, [CHECKUP, '--quick'], { cwd: b, encoding: 'utf8', env: baseEnv });
   const out = all(r);
   if (!/Works without any outside tool/.test(out)) skip('checkup did not reach its report here: ' + out.split(/\r?\n/)[0].slice(0, 100));
   else {
     assert.match(out, /Works without any outside tool: /);
-    assert.match(out, /Connected optional tools: Canva\./);
+    assert.match(out, /Connected optional tools: Epidemic Sound\./);
     assert.match(out, /Optional upgrades you could add: .*Blender/);
-    assert.ok(!/Canva[^.]*could add/.test(out.split('Optional upgrades')[1] || ''));
+    assert.ok(!/Epidemic Sound[^.]*could add/.test(out.split('Optional upgrades')[1] || ''));
     assert.ok(!out.includes(SECRET));
     ok('kit checkup prints the "works without any outside tool" section and the upgrades by name');
   }
@@ -244,7 +243,9 @@ const tipRun = (b, step, extra = {}, args = []) => run(['tip', step, ...args], {
   const docs = read('template/docs/suggested-tools.md');
   assert.ok(docs.includes('How the kit prompts you') && docs.includes('kit suggest'));
   const bj = JSON.parse(read('template/brand/brand.json'));
-  assert.deepEqual(Object.keys(bj.tools).filter((k) => k !== '_note'), ['have', 'none', 'other', 'dismissed', 'asked', 'tips']);
+  assert.deepEqual(Object.keys(bj.tools).filter((k) => k !== '_note'), ['have', 'none', 'other', 'dismissed', 'asked', 'tips', 'higgsfield', 'canva']);   // higgsfield: the per-reel credit ceiling (docs/higgsfield.md); canva: the owner's one standing brand-kit choice (/canva-design); kit suggest keeps keys it does not own
+  assert.equal(bj.tools.higgsfield.budget_per_reel, null);
+  assert.equal(bj.tools.canva.on_brand, false); assert.equal(bj.tools.canva.brand_kit_id, '');
   assert.equal(bj.tools.tips, true);
   for (const f of ['studio/tools/suggest.mjs', 'studio/tools/tips.mjs', 'studio/suggestions.json', 'template/.claude/skills/suggested-tools/SKILL.md', 'template/docs/suggested-tools.md']) assert.ok(!read(f).includes('\u2014'), `${f} has an em dash`);
   const lib = await import(pathToFileURL(path.join(tools, 'suggest.mjs')).href);

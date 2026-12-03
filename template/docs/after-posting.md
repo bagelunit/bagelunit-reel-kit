@@ -30,6 +30,10 @@ Easiest of all: type `/analytics-readout` and paste or type the numbers. Claude 
 - `/account-audit`: which reels beat the brand's own median by 3 times (worth studying), from this same file.
 - `kit calibrate`: once **8 or more** posted reels are in the file (and their videos are still in `reels/`), it learns how this brand's reels hold viewers. After that, `/reel-predict` gives each new draft a watch-time and skip-rate estimate with a likely range, before you post it. Under 8 reels it gives measurements only, never a guess.
 
+## 2b. Close the loop: `kit learn`
+
+Run `kit learn` in the brand folder (`/analytics-readout` runs it for you). It joins each posted reel's make-time facts (the hook's first sentence, style, pace, plan, sound, script score) to the numbers in `brand/insights.csv` and writes `brand/learnings.md`, which the hook, script and plan stages read before they write. Under 8 posted reels it says "too few to conclude" and gives only plain facts (your median, your strongest and weakest hooks as written) and the choices you have never varied, which are the experiments that teach the most. From 8 on it also lists patterns: a number that rises or falls with skip rate, watch share, views, shares or saves, or a yes/no choice or style that differs by a clear margin. A pattern is a hint from your own reels, never a rule and never a cause.
+
 ## 3. The prompt
 
 ```

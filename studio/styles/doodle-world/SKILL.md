@@ -22,45 +22,43 @@ weather, parallax pans) and a deadpan reaction. Never a bare slide.
 Outfits are **era presets**, applied per scene: `caveman` (fur), `egyptian` (white linen, striped
 headdress), `roman` (tunic, red sash, laurel), `greek`, `medieval` (hood, belt), `viking`, `modern`
 (t-shirt, jeans), `future` (silver suit, visor). A location picks its era automatically
-(cave/savanna/tundra/forest → caveman, desert/nile → egyptian, roman-forum → roman, greek-agora →
-greek, medieval-village → medieval, modern-city → modern, future-city/dying-sun/cosmos → future).
+(cave/savanna/tundra/forest -> caveman, desert/nile -> egyptian, roman-forum -> roman, greek-agora ->
+greek, medieval-village -> medieval, modern-city -> modern, future-city/dying-sun/cosmos -> future).
 Set `era` only when the script deliberately mixes (a modern person in a cave is a joke; use it on purpose).
 
 Animals: `mammoth, sabretooth, camel, cat, dog, wolf, sheep`.
 
 **Continuity rules**
 - Pick one **narrator** for the video (usually `og`) and keep them in most scenes. Introduce at most
-  2–3 others and keep their roles (Pip always asks, Elder always explains, Zed always panics).
-- A chapter lives in one or two **locations**; change location at an era/chapter change, ideally with
-  `timeline-eras`, `journey-trek` or a `headline-thumb` kicker.
+  2 to 3 others and keep their roles (Pip always asks, Elder always explains, Zed always panics).
+- A chapter lives in one or two **locations**; change location at an era or chapter change, ideally on a
+  headline with a kicker or a year counter.
 - Keep the same era outfit across a chapter. Same character + same era = identical drawing.
 - Locations: `cave, savanna, tundra, forest, desert, nile, roman-forum, greek-agora, medieval-village,
   modern-city, future-city, dying-sun, cosmos, stage`.
 
-## Choosing templates (vary the shots!)
+## Shaping a shot (vary them!)
 
-Never use the same template more than twice in a row. A good rhythm: **living** (daily-life,
-group-gathering, journey-trek) → **showing** (survival-hack, mini-diagram, list-of-ways,
-versus-then-now, timeline-eras) → **reacting** (headline-thumb, reaction-close-up) → back to living.
+Every shot is custom code written for its reel with `docs.md`; start from `starter/01-intro.js` and borrow from
+`examples/`. Never the same shape more than twice in a row. A good rhythm: **living** (people doing the thing)
+-> **showing** (a callout, a diagram, a counter, a split screen) -> **reacting** (a headline slam, a close-up
+deadpan) -> back to living.
 
-| moment in the script | template |
+| moment in the script | build |
 |---|---|
-| "they hunted, cooked, slept…" everyday life, most scenes | `daily-life` (headline = the point in ≤ 6 caps words) |
-| "in a million years…", deep time, the future, "what if" | `what-if-time` (year counter + world changes) |
-| an ancient trick explained (cooling, fire, preserving food) | `survival-hack` (labelled arrows + thermometer) |
-| ancient vs modern, before/after | `versus-then-now` |
-| the tribe/village talking, decisions, gossip | `group-gathering` (lines = exact narration wording) |
-| migration, travelling, "they walked for weeks" | `journey-trek` |
-| hook, twist, chapter kicker, the thumbnail line | `headline-thumb` |
-| how a thing works (cross-section, airflow, chambers) | `mini-diagram` |
-| "five ways they…", steps, lists | `list-of-ways` |
-| a punchline landing on one face | `reaction-close-up` |
-| the whole arc of history, chapter map | `timeline-eras` |
+| "they hunted, cooked, slept..." everyday life (most shots) | two or three people on `sc.slots()`, activities as looping poses, a headline on the point |
+| "in a million years...", deep time, the future | `S.yearCounter` racing on its word, the world changing under it (`S.tint`, `S.weather`), see `02-deep-time` |
+| an ancient trick explained (cooling, fire, food) | `S.callout` arrows on the props, `S.indicator` thermometer, `S.diagram` card in the top third |
+| ancient vs modern, before and after | a split screen: two `S.scene(..., { viewport })`, see `03-then-now` |
+| the tribe talking, gossip, decisions | `S.dialogue` with the narration's exact lines, listener reactions |
+| migration, "they walked for weeks" | `span: 4` world, `walkTo` + `cam.follow` |
+| hook, twist, chapter kicker | a big `xl` headline with a `kicker`, a camera push and `shake` on the word |
+| a punchline landing on one face | `cam.focus(actor, at)` + an expression and a mark |
 
 ## Signature grammar (use it)
 
 - **Headlines** are chunky caps with a black outline - yellow by default, white for calm facts, red for
-  danger. 2–6 words, the thumbnail version of the sentence: `NO JOBS`, `ANCIENT AC?!`, `50 C AND NO
+  danger. 2 to 6 words, the thumbnail version of the sentence: `NO JOBS`, `ANCIENT AC?!`, `50 C AND NO
   FRIDGE`. Wrap one word in `*asterisks*` to turn it red. Put it on the word it belongs to.
 - **Deadpan reactions**: marks `...`, `?!`, `!`, `?`, `sweat`, `zzz`, `drool`, `idea`, `heart`, `anger`;
   faces `deadpan`, `shocked`, `scared`, `hot`, `cold`, `hungry`, `smug`, `tired`. One or two per scene.
@@ -69,22 +67,21 @@ versus-then-now, timeline-eras) → **reacting** (headline-thumb, reaction-close
 - **Labelled arrows** (`callouts`) for anything the voice names on screen; **year counters** for time.
 - Activities are looping poses: `hunt, cook, eat, dig, build, chop, fish, carry, fan, shiver, sleep,
   sit, think, pray, trade, guard, phone, type, read, write, dance, panic, cower, cheer, look-around`.
-  Several add their prop automatically (hunt → spear, cook → stick, phone → phone).
+  Several add their prop automatically (hunt -> spear, cook -> stick, phone -> phone).
 
 ## Text rules
 
-- Keep screen text short: headlines ≤ 6 words, callouts ≤ 5, list items ≤ 6, bubbles ≤ 12. The voice
+- Keep screen text short: headlines <= 6 words, callouts <= 5, list items <= 6, bubbles <= 12. The voice
   says the detail; the screen shows the joke.
-- Bubble/line text in `group-gathering` must be the exact narration wording so it lands in sync.
-- Every `word` / `keyword` must literally appear in the narration.
+- Bubble and dialogue lines must be the exact narration wording so they land in sync.
+- Every cue word must literally appear in the narration (`S.cue("word")`).
+- Readable things stay inside the safe zone (x 60 to 960, y 250 to 1620); text never under 44 px.
 
-## Custom mode
+## Building a shot
 
-Templates cover ~90 % of scenes. Go custom for specific staging (a prop hand-off, a running gag with
-the wolf, a sun growing in the sky, three callouts on an animal). `S.scene(location)` first, then
-`S.character(...)`/`S.animal(...)`/`S.setpiece(...)`, act with `.pose/.expression/.say/.moveTo/.hold/
-.mark`, add `S.headline/S.callout/S.indicator/S.yearCounter/S.bubble/S.diagram`, direct `S.camera()`.
-Sync everything with `V.at("word")`; keep every time inside `V.duration`. See the component docs.
+`S.scene(location)` first, then `S.character(...)` / `S.animal(...)` / `S.setpiece(...)`, act with `.pose`,
+`.expression`, `.say`, `.moveTo`, `.hold`, `.mark`, add `S.headline` / `S.callout` / `S.indicator` /
+`S.yearCounter` / `S.bubble` / `S.diagram`, and direct `S.camera()`. Sync everything with `S.cue("word")`.
 
 ## Camera grammar
 

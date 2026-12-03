@@ -1,78 +1,87 @@
 # Origin Story - art direction
 
-This style is the **hand-inked business-history illustration**: a big-headed editorial caricature of a
-generic business archetype stands in the foreground, a sweeping aerial empire (factories, campus, ports,
-stores, test tracks, cities) spreads out behind them, and a paper **headline plate** top-right carries the
-company name in bold caps with a "1937 – 2026" year band. Muted watercolour fills, crisp ink outlines,
-cross-hatched shading, paper grain. Think "the ENTIRE history of a company in 20 minutes".
+The **hand-inked business-history illustration**: a big-headed editorial caricature of a generic business
+archetype in the foreground, a sweeping aerial empire (factories, campuses, ports, stores, cities) behind, and a
+paper **headline plate** with the company name in bold caps over a red "1937 - 2026" year band. Muted watercolour
+fills, crisp ink outlines, cross-hatched shading, paper grain, hard offset shadows. Think "the ENTIRE history of a
+company", told one decade, one deal and one disaster at a time.
 
-**Originality rules (hard).** Archetypes are generic (`founder`, `engineer`, `inventor`, `retailer`,
-`techie`, `investor`, `executive`) - never describe or request a real person's likeness. Company names are
-plain typed text from your props - never logos, slogans or trademarks drawn as graphics. You may use
-real company names and real numbers from the script; the pictures stay generic.
+Every scene is custom shot code (the body of `scene(V, S, root)`) written for that reel with the API in `docs.md`.
+Start from `starter/01-intro.js` or the closest file in `examples/`.
 
-## Cast & continuity
+**Originality rules (hard).** Archetypes are generic (`founder`, `engineer`, `inventor`, `retailer`, `techie`,
+`investor`, `executive`) and any founder is built from look fields; never describe or request a real person's
+likeness. Company names are plain typed text, never logos, slogans or trademarks drawn as graphics. Real company
+names and numbers from the script may appear as text; the pictures stay generic.
+
+## The portrait frame (1080x1920)
+
+Three bands, top to bottom. Plan every shot on them:
+
+1. **Plate** (y 250 to 470): company and years, on nearly every scene. It is the signature of the genre.
+2. **One hero card** (y 480 to 950): a headline, OR a stat, OR a paper card (blueprint, chart, timeline, map,
+   contract). One at a time: hand over with `until`. Two cards here at once is the most common mistake.
+3. **The face** (y 950 to 1450): the figure's head and shoulders, big. Its legs run under the platform UI.
+
+Keep figures between `sc.Ww * 0.28` and `sc.Ww * 0.72` (`sc.heroX`, `sc.slots(2)`); two figures at `scale: 0.86`.
+Characters are checked against the safe zone like text.
+
+## Cast and continuity
 
 | archetype | look | use for |
 |---|---|---|
 | `founder` | navy suit, glasses, red tie, side-parted hair | the main company's boss (default narrator) |
-| `engineer` | blue overalls, yellow hard hat, moustache | factories, products, manufacturing scenes |
+| `engineer` | blue overalls, yellow hard hat, moustache | factories, products, manufacturing |
 | `inventor` | white lab coat, wild white hair, round glasses | origins, patents, R&D |
 | `retailer` | red cap, plaid shirt, store apron | retail, food, consumer brands |
 | `techie` | grey zip hoodie, messy hair, sneakers | software, internet, startups |
-| `investor` | charcoal pinstripe, silver slicked hair, bushy brows | banks, rivals, acquirers, Wall Street |
-| `executive` | teal blazer, bob haircut, gold earrings | later-era leadership, managers, partners |
+| `investor` | charcoal pinstripe, silver slicked hair, bushy brows | banks, rivals, acquirers |
+| `executive` | teal blazer, bob haircut, gold earrings | later-era leadership, partners |
 
-- Pick **one archetype per company** for the whole video and keep it (e.g. the company = `founder`,
-  its rival = `investor`). Change archetype only when the script changes era/leader.
-- Pick **one `empire` per company** (`tech`, `factory`, `auto`, `retail`, `shipping`, `finance`, `energy`,
-  `food`, `city`) and keep it; use `garage` only for the early-days scenes, then `growth: "small"` →
-  `"growing"` → `"full"` as the company grows through the video.
-- The `company` + `years` plate is the signature of the genre: put it on almost every scene.
+- One figure (archetype + look) per person for the whole reel; if the script names a founder, give them their own
+  look once (`look: { hairStyle, hair, glasses, outfit, ... }`) and reuse that exact object in every scene.
+- One `empire` per company (`tech`, `factory`, `auto`, `retail`, `shipping`, `finance`, `energy`, `food`, `city`).
+  `garage` is for the early days. Let `growth` rise through the reel (0.1 early, 0.5 middle, 1 at the end) and use
+  `S.grow(from, to)` inside a scene when the script says the company grew.
+- Sky tells the mood: `dawn` for beginnings, `day` for growth, `sunset` for legacy, `storm` for crisis, `night`
+  for late-night pivots.
 
-## Template choice (vary the shots - never the same template 3× in a row)
+## Shot vocabulary (pick per beat, vary them, never the same card three scenes in a row)
 
-| moment in the script | template |
+| moment in the script | build it with |
 |---|---|
-| hook, intro, key statement, most talking scenes | `founder-intro` (workhorse; add `stat` when a number is said) |
-| founding, garage days, first invention | `origin-workshop` |
-| any product / model / patent reveal | `product-launch` |
-| opening in new cities / countries, store counts | `expansion-map` |
-| revenue, sales, users, share price going up | `revenue-chart` |
-| competitors, lawsuits, price wars | `rivals` |
-| recall, crash, bankruptcy, scandal, layoffs | `crisis-moment` |
-| scale, mass production, automation | `factory-floor` |
-| new era / decade / chapter opener | `era-chapter` |
-| merger, acquisition, funding, partnership | `deal-handshake` |
-| ending, wrap-up with final numbers | `legacy-skyline` |
-
-A good 20-minute rhythm: `era-chapter` → `founder-intro` → `origin-workshop` → `product-launch` →
-`founder-intro` → `revenue-chart` → `expansion-map` → `rivals` → `crisis-moment` → `deal-handshake` →
-`factory-floor` → … → `legacy-skyline`.
+| hook, key statement | plate + `S.headline` + `boss.pose("point-up")`, camera `rise` |
+| a big number | `S.stat` (`size: "lg"`, `from` to count from an earlier value) |
+| new era, decade, chapter | `S.chapter(year, title, { until })` then the world |
+| founding, first invention | `garage` empire + `S.productCard` with specs on words (`examples/01`) |
+| growth over decades | `S.timeline` + `S.grow` + camera rise (`examples/02`) |
+| revenue or share price | `S.chart` (it falls in red when the last value is lower) |
+| new cities or countries | `S.map` with pins on words |
+| rivals, lawsuits | two figures, `S.versus`, `nameTag`s |
+| crash, recall, layoffs | `storm` sky, `cam.shake`, falling chart, `sweat` (`examples/03`) |
+| merger, acquisition, funding | `S.contract` signed and sealed on words, `handshake` |
+| ending, legacy | `sunset`, full growth, a last stat, `cam.rise` wide |
 
 ## Landing visuals on words
 
-- Every `keyword` / `word` must literally appear in the narration. The headline pops on `keyword`; stats,
-  pins, chart points and spec callouts land on their `word`. Spell numbers the way the voice says them
-  ("forty", "billion") and use those as sync words.
-- Headlines are **thumbnail text**: 2–7 words, caps, one `*word*` highlighted. Stats are `"$48B"`,
-  `"210000"`, `"47%"` - they count up.
-- 1–3 `beats` per scene is plenty (`{ word, pose, expression, mark }`); the figure already lip-syncs, blinks
-  and gestures on its own.
-- Emotion matches the news: good → `thumbs-up` / `fist-pump` / `celebrate` + `happy`/`excited` + `dollar`
-  or `sparkle`; bad → `worried` / `facepalm` + `worried`/`shocked` + `sweat`; doubt → `shrug` + `skeptical`
-  + `question`; insight → `point-up` + `idea`.
+- Every cue is `V.at("word")` with the word as the voice says it ("forty", "billion", "seventy"). List items
+  (specs, chart points, timeline years, map pins) take a `word` each.
+- Headlines are thumbnail text: 2 to 7 words, caps, one `*word*` in red. Stats are `"$48B"`, `"210,000"`, `"47%"`.
+- 2 or 3 `beats` per figure per scene (`{ word, pose, expression, mark }`); the figure already lip-syncs, blinks,
+  breathes and gestures while it talks.
+- Emotion matches the news: good news `thumbs-up` / `fist-pump` / `celebrate` + `happy` / `excited` + `dollar` or
+  `sparkle`; bad news `worried` / `facepalm` + `shocked` + `sweat`; doubt `shrug` + `skeptical` + `question`;
+  insight `point-up` + `idea`.
 
-## Custom mode
+## Camera and motion
 
-Templates cover ~90 % of scenes. Write custom code for special staging (three figures, a figure walking
-in, a chart and a map in one scene, a workbench in a later era). Build in this order: `S.scene({ empire,
-sky, growth })` → `S.figure(...)` + `S.narrate(fig)` → `S.plate(...)` → cards/headlines/stats with times
-from `V.at("word")` → `S.camera()` moves. Keep text in HUD components (plate, headline, stat, cards),
-never loose text in the world. See the component docs for the full API.
+The default is a slow `rise` over the empire (start low and tight on the figure, climb and widen). Add one accent:
+`focus` on a face for a line (the portrait default keeps the face in the lower band), `shake` on a crash or a seal,
+`to` back wide for a reveal. The ambient drift keeps every frame alive, so a scene never stands still; keep it on.
 
-## Camera grammar
+## Review before rendering
 
-The default is a slow **rise** over the empire (start low and tight on the figure, climb and widen).
-Add one accent: a `focus` on a face for a line, a `shake` on a crash or a seal stamp, a `cut` back wide
-on a reveal. One or two moves per scene.
+- Plate on the scene? One hero card at a time in the middle band? Face clear of cards?
+- Every card, stat and landing cued on a spoken word; no typed seconds.
+- Years written with a plain hyphen ("1937 - 2026"), no other company's logo or mascot, no real person's likeness.
+- Look at the check sheet: figures inside the magenta box, nothing important under y 1620 or right of x 960.

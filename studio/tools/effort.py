@@ -6,7 +6,7 @@
 Reels that people remember invent their own objects for the script. This counts the project's own code, per second of video:
   lines/s     non-blank, non-comment lines in the reel's scene code
   makers/s    drawing helpers the reel defines itself (props, machines, characters)
-  ready-made  calls to the mode's prop library (modes/<mode>/parts/*.js): fine once when the script is literally about that
+  ready-made  calls to the mode's prop library (styles/<style>/parts/*.js): fine once when the script is literally about that
               object, generic when the reel leans on them
 Starter files left untouched and files copied from the mode are not counted as the reel's own work.
 Motion helpers (springs, easing, typing, counters ...) are tools, not props: use them freely.
@@ -62,11 +62,11 @@ def main():
     project = resolve_reel(args[0])
     reel = reel_settings(project)
     mode = reel.get('style', 'print')
-    mode_dir = KIT_ROOT / 'modes' / mode
-    if not mode_dir.is_dir() and (KIT_ROOT / 'styles' / mode / 'engine.js').is_file():
+    mode_dir = KIT_ROOT / 'styles' / mode
+    if (mode_dir / 'engine.js').is_file():
         # local addition: a scene style draws with its engine's templates; the reel's own work is scenes.json (props, narration),
         # not shot code, so lines and makers per second say nothing about it. Not a pass: the check does not apply.
-        print(f'effort check ({mode}): SKIPPED, it measures hand-written shot code and {mode} is a scene style (scenes.json drives the '
+        print(f'effort check ({mode}): SKIPPED, it measures hand-written shot code and {mode} is a template style (scenes.json drives the '
               'style\'s templates). Judge the plan instead: kit scene <dir> plan, kit scene <dir> check, and look at the sheets.')
         sys.exit(0)
 
@@ -88,7 +88,7 @@ def main():
     ready, strict = {}, False
     props, strict = library_props(mode_dir)
     for name in props - defined:          # a helper the reel wrote itself with the same name is its own work
-        uses = len(re.findall(r'(?<![.\w])' + re.escape(name) + r'\s*\(', source))
+        uses = len(re.findall(r'(?<!\w)' + re.escape(name) + r'\s*\(', source))   # a dotted call such as k.rooms.shop( counts too
         if uses:
             ready[name] = uses
 

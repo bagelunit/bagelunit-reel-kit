@@ -10,5 +10,9 @@
   },
   "fonts": [
     "\"Inter\", \"Segoe UI\", \"Helvetica Neue\", Arial, \"Noto Sans\", system-ui, sans-serif"
+  ],
+  "formats": [
+    "wide",
+    "tall"
   ]
 }

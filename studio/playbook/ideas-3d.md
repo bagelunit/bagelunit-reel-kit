@@ -2,7 +2,7 @@
 
 The 3D companion of `playbook/ideas.md`. Read it before the concept card of any `depth` reel, and paste section 2 into every shot builder's brief.
 
-**The trap.** Each 3D mode ships with stock parts (sets, gadgets, people, signs) in `modes/<mode>/parts/`. They are backdrop and building blocks. A reel assembled only from them comes out correct and flat: a lone model in a void, the same effect repeated, ideas pasted on as paper cards. The job is to invent a **world** for this script, in new code.
+**The trap.** Each 3D mode ships with stock parts (sets, gadgets, people, signs) in `styles/<style>/parts/`. They are backdrop and building blocks. A reel assembled only from them comes out correct and flat: a lone model in a void, the same effect repeated, ideas pasted on as paper cards. The job is to invent a **world** for this script, in new code.
 
 ---
 
@@ -195,7 +195,7 @@ Keep plain white surfaces under the bloom threshold so only lamps, neon and scre
 
 Start from a example shots shot when the relation matches, then re-dress it (new words, new labels, new props for this script). Never ship one unchanged.
 
-**depth (`modes/depth/examples/SHOTS.md`, 25 shots):**
+**depth (`styles/depth/examples/SHOTS.md`, 25 shots):**
 
 | The line is about… | Start from |
 |---|---|

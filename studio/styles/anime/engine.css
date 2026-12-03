@@ -4,7 +4,7 @@
 html, body { background: #FDF6FF; }
 .an-film {
   position: absolute; inset: 0; overflow: hidden; background: #FDF6FF; color: #1F1A3A;
-  font-family: "Segoe UI", "Helvetica Neue", Arial, "Noto Sans", system-ui, -apple-system, sans-serif;
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Noto Sans", "Fallback", system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 .an-shots, .an-shot { position: absolute; inset: 0; overflow: hidden; }

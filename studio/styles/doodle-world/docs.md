@@ -2,38 +2,60 @@
 
 Everything below lives on `S`. (The shared `S.stage` / `S.title` helpers from the base components
 still exist but are not on-style here - build with `S.scene`.) World coordinates: the frame is
-**1000 units tall**, `sc.Ww = 1000 × width / height` units wide (1778 landscape, 1000 square, 562
+**1000 units tall**, `sc.Ww = 1000 x width / height` units wide (1778 landscape, 1000 square, 562
 portrait). x grows right, y grows **down**; people and animals stand with their feet on `sc.G`
-(≈ 900–910). Characters are ≈ 330 units tall. Use `sc.slots(n)` for good positions. Times are seconds - 
-get them from `V.at("word")`.
+(about 835 in 9:16, so feet stay inside the safe zone; about 900 in 16:9). Characters are about 330 units tall. Use `sc.slots(n)` for good positions. Times are seconds -
+get them from `S.cue("word")`.
+
+Every shot is custom code written for its reel (the body of `function scene(V, S, root)`). Start from
+`starter/01-intro.js`; borrow from `examples/` (`02-deep-time`: a year counter, heat tint, thermometer, panic vs
+deadpan; `03-then-now`: a split screen with two scenes in viewports).
 
 ```js
-const sc = S.scene("cave");                                   // painted world (cave has its own fire)
-const og = S.character("og", { x: sc.Ww * 0.36, facing: "right", pose: "stir", expression: "deadpan" });
-const ug = S.character("ug", { x: sc.Ww * 0.64, facing: "left", pose: "sit", expression: "hungry" });
-const wolf = S.animal("wolf", { x: sc.Ww * 0.9, facing: "left" });
-S.narrate(og);                                                 // mouth flaps on every narration phrase
-const t = V.at("nothing");
-S.headline("NO *JOBS*", V.at("jobs"), { pos: "top", color: "yellow", kicker: "stone age" });
-og.expression("deadpan", t).mark("...", t + 0.1, 1.8);
-ug.mark("drool", V.at("ate"), 1.5);
-S.callout("mystery stew", { get anchor() { return og.anchor; } }, V.at("cooked"), { anchor: "handR" });
-S.camera().set({ zoom: 1.04 }).to({ zoom: 1.12, x: og.x0 + 100 }, 0.2, V.duration - 0.4, "inOutSine");
+const sc = S.scene("cave");                                   // painted world; the camera drifts on its own
+const [xa, xb] = sc.slots(2);                                 // two x positions that never overlap
+const og = S.character("og", { x: xa, facing: "right", expression: "deadpan" });
+const ug = S.character("ug", { x: xb, facing: "left", pose: "sit", expression: "hungry" });
+S.narrate(og);                                                // mouth flaps on every narration phrase
+S.headline("NO *JOBS*", S.cue("jobs") - 0.1, { pos: "top", kicker: "stone age", size: "xl" });
+og.hold("spear", S.cue("hunted") - 0.1).pose("point", S.cue("hunted"), 0.35);
+S.callout("the plan", og, S.cue("hunted") + 0.2, { anchor: "handR" });
+S.camera().set({ zoom: 1.04 }).to({ zoom: 1.18, x: (xa + xb) / 2, y: sc.G - 260 }, S.cue("nothing") - 0.3, 1.4, "inOutSine");
 ```
 
+## Portrait (9:16) composition
+
+- The world is `sc.Ww` = 562 units wide and 1000 tall; `sc.G` (the feet line) sits inside the safe zone (about
+  y 1600 px). People are ~330 units (~630 px) tall, so the top third of the frame is free for the headline, a
+  year counter or a diagram card, and the cast acts in the lower half.
+- Use `sc.slots(n)` for x positions (two or three people; four is crowded). An animal next to two people goes
+  in the `rear` layer or enters and exits (`.runTo(sc.Ww + 140, at, 1.4)`) rather than standing cut off by the edge.
+- The safe zone is x 60..960, y 250..1620 (`S.safe()` in px). Headlines, callouts, bubbles, counters,
+  indicators, diagram cards, faces and animals are checked against it (`S.inspect`); something wholly off the
+  frame (an animal waiting to run in) is not.
+- Text sizes: headlines `lg`/`xl` (116/150 px), callouts and bubbles 54 px (never under 44), kickers 42 px.
+- Cue every beat with `S.cue("word")` (below), never typed seconds.
+
+## Timing
+| Call | Does |
+|---|---|
+| `S.cue(word, after?, fallback?)` | A spoken word's start time; a missing word falls back to its place in the narration, then `fallback`, then `after + 0.4`. Use it instead of `V.at`, which returns 0 for a word that is not in the narration. |
+| `S.find(word, after?)` | The same, `null` when the word cannot be placed. `S.when(word, after, fallback)` is the older form. |
+| `S.lines([...])`, `S.syncTimes(keys, { start, end, lead })`, `S.syncAt(word, after, fallback, lead)` | Windows and landing times for lines and lists. |
+
 ## Scene
-`S.scene(location, opts?)` → Scene (becomes the current scene; build it first).
+`S.scene(location, opts?)` -> Scene (becomes the current scene; build it first).
 - `location`: `cave | savanna | tundra | forest | desert | nile | roman-forum | greek-agora |
   medieval-village | modern-city | future-city | dying-sun | cosmos | stage`.
 - `opts`: `{ era }` outfit era for everyone (default from the location), `span` world width in
-  screens (3–8 for walks), `color` (stage only), `charScale`, `ground`, `noFire` (cave).
+  screens (3 to 8 for walks), `color` (stage only), `charScale`, `ground`, `noFire` (cave).
 - Fields: `sc.Ww`, `sc.G`, `sc.portrait`, `sc.square`, `sc.slots(n, spread?)`, `sc.cam`,
-  `sc.toScreen(x, y)` (world → px), `sc.onFrame(t => …)`, `sc.overlay` (screen-space HTML layer),
+  `sc.toScreen(x, y)` (world -> px), `sc.onFrame(t => ...)`, `sc.overlay` (screen-space HTML layer),
   `sc.osvg` (screen-space SVG), `sc.layers.{sky,far,mid,near,ground,action,front}.g` (world SVG groups
   with parallax depth), `sc.isDark / isHot / isCold` (set by the location).
 
 ## Characters
-`S.character(name, opts?)` → Actor. Names: `og, ug, nia, pip, elder, zed`.
+`S.character(name, opts?)` -> Actor. Names: `og, ug, nia, pip, elder, zed`.
 `opts`: `{ x, y, scale, facing: "right"|"left", outfit, pose, expression, gestures: true }`.
 Outfits: `caveman, egyptian, roman, greek, medieval, viking, modern, future`.
 
@@ -42,7 +64,7 @@ All methods chain. `at` = start time (s).
   point-viewer, arms-up, cheer, shrug, think, facepalm, cross-arms, hands-hips, sit, sleep, hold,
   hold-up, carry, eat, work, dig, fan, shiver, panic, cower, run, walk, nod, headshake, bow, lean-in,
   dance, present, fist-pump, jump, kneel, sad, look-around, stir`. Looping poses (work, dig, fan,
-  shiver, eat, stir, dance…) keep moving until the next pose.
+  shiver, eat, stir, dance...) keep moving until the next pose.
 - `.expression(name, at, dur = 0.2)` - `neutral, deadpan, happy, excited, sad, shocked, scared,
   confused, angry, tired, hot, cold, smug, thinking, hungry, sleepy, proud`.
 - `.say(from, to, text?)` - lip-sync window (visemes from `V.words`; synthesised rhythm without
@@ -61,7 +83,7 @@ All methods chain. `at` = start time (s).
   mouth, handR, feet, side`).
 
 ## Animals
-`S.animal(kind, { x, y, scale, facing })` → Critter: `mammoth, sabretooth, camel, cat, dog, wolf,
+`S.animal(kind, { x, y, scale, facing })` -> Critter: `mammoth, sabretooth, camel, cat, dog, wolf,
 sheep`. Methods: `.moveTo/.walkTo/.runTo/.enter/.exit/.face/.show/.hide/.mark`; has `.anchor` like
 actors (idle bob, blinking look, legs swing while walking, tails wag).
 
@@ -79,20 +101,20 @@ actors (idle bob, blinking look, legs swing while walking, tails wag).
 - `S.burst(x, y, at, { r, count, color })` world impact lines; `S.sburst(sx, sy, at)` screen-space
   (fractions of the frame).
 
-## Text & overlays (screen space; x/y are 0–1 fractions)
+## Text & overlays (screen space; x/y are 0 to 1 fractions)
 - `S.headline(text, at, { pos: "top"|"center"|"bottom", x, y, color: "yellow"|"white"|"red"|hex,
   size: "sm"|"md"|"lg"|"xl", kicker, until, rot, maxWidth, maxLines })` - chunky caps thumbnail text
   with black outline; `*word*` turns red.
-- `S.callout(text, target, at, { side, until, color, anchor, x, y })` - hand-drawn arrow + label.
+- `S.callout(text, target, at, { side, until, color, anchor, x, y, size })` - hand-drawn arrow + label.
   Target: an actor/animal (uses `anchor`: `head|handR|feet|top|side`), `{x, y}` world, or
   `{sx, sy}` screen fractions. Pass `{ get anchor() { return a.anchor; } }` to point at a live anchor.
 - `S.indicator(kind, at, { x, y, label, level, until, size, speed })` - `hot`/`cold` thermometer
   (label e.g. "50 C"), `sun` (rotating rays + heat waves), `snowflake`, `steam`, `clock`.
 - `S.yearCounter({ from, to, at, dur, stops: [{ at, value }], format: "plain"|"bc"|"ago", label, x, y,
   until })` - big YEAR counter; huge jumps count logarithmically; `stops` snaps at milestones.
-- `S.bubble(actor, text, from, to, { kind: "speech"|"thought"|"shout", side, hold, maxWidth })` - 
+- `S.bubble(actor, text, from, to, { kind: "speech"|"thought"|"shout", side, hold, maxWidth, size })` - 
   doodle speech bubble following the head; speech makes the actor talk. `S.thought(...)` shortcut.
-- `S.dialogue([actors], [{ speaker, text, expression?, pose?, mark?, reaction? }])` → windows
+- `S.dialogue([actors], [{ speaker, text, expression?, pose?, mark?, reaction? }])` -> windows
   (finds lines in `V.words`, adds bubbles, lip-sync, listener nods).
 - `S.diagram(kind, { title, labels: [{ text, x, y, word }], arrows: [{ from: [x,y], to: [x,y], label,
   color, word, curve }], at, x, y, w, h, flow })` - paper card with a self-drawing doodle cross-section:
@@ -106,18 +128,19 @@ actors (idle bob, blinking look, legs swing while walking, tails wag).
 - `cam.to(target, at, dur = 1, ease)`, `cam.cut(target, at)`, `cam.push(zoom, at, dur = 1.6)`,
   `cam.pan(dx, at, dur = 3)` - eased moves. `cam.focus(actor, at, dur = 0.9, zoom = 1.4, { dx, dy,
   focusY })`. `cam.follow(actor, from, to, { zoom, lead })`. `cam.shake(at, amp = 14, dur = 0.45)`.
-- Parallax is automatic: sky barely moves, the foreground overshoots; a subtle handheld drift is on.
+- Parallax is automatic: sky barely moves, the foreground overshoots. A handheld drift is always on: a small
+  wobble plus a slow loop at a steady speed, so no frame ever freezes even when nobody moves.
+  `cam.drift(0)` turns it off (then you must keep something moving yourself), `cam.drift(2)` doubles it.
 
 ## Timing helpers
-`S.lines(["line 1", …])` → `[{ start, end, found }]`; `S.syncAt(word, after, fallback, lead)`;
+`S.lines(["line 1", ...])` -> `[{ start, end, found }]`; `S.syncAt(word, after, fallback, lead)`;
 `S.syncTimes(keys, { start, end, lead })`; `S.autoKey(text)`.
 
 ## Rules
-- Build everything synchronously, schedule with times - never timers.
-- Keep screen text short and clamp every time inside `V.duration`.
-- Templates: `S.render("daily-life" | "what-if-time" | "survival-hack" | "versus-then-now" |
-  "group-gathering" | "journey-trek" | "headline-thumb" | "mini-diagram" | "list-of-ways" |
-  "reaction-close-up" | "timeline-eras", root, props)`.
+- Build everything synchronously, schedule with times - never timers, `Math.random` or `Date`.
+- Keep screen text short and every time inside `V.duration`; the last ~0.8 s should only settle.
+- The engine's own whole-scene templates (`S.render(id, root, props)`, ids in `S.templates`) are internal; the
+  kit does not plan reels with them, but their code in `engine.js` shows more techniques.
 
 ## Additions in this engine
 - `S.scene(location, { viewport: { x, y, w, h } })`: draw the scene in part of the frame (fractions 0-1).
@@ -135,8 +158,8 @@ actors (idle bob, blinking look, legs swing while walking, tails wag).
 - Name lists: `S.cast`, `S.castInfo()`, `S.poses`, `S.expressions`, `S.activities`, `S.outfits`,
   `S.locations`, `S.animals`, `S.propNames`, `S.setpieces`, `S.marks`, `S.icons`, `S.templates`.
 - `S.inspect(t)` returns the screen boxes of headlines, callouts, bubbles, counters, indicators, diagram
-  cards and faces (used by `core/test-style.mjs`).
+  cards, faces and animals (used by `kit scene <dir> check` for the safe zone).
 
 ## Opening (`enter`, every style)
 
-A scene option, not a template prop. `"enter": "none"` makes the scene open on its built picture: frame 0 already shows the subject and the title instead of an empty build-in, so a reel's hook frame is never blank. Frame 0 shows the scene as it is at 1 s; it then runs at half speed until it meets the real clock at 2 s, so the opening never stands still, and after that time is untouched, so the voice and the word cues stay in sync (a cue in the first 2 s lands up to 1 s early). A number sets that start point in seconds (0 to 3). Give it to `core/build-scene.mjs --enter none`, or as `"enter"` in a scene's props (taken out before the template sees them). In custom code `V.enter` is the hold in seconds (0 for a normal build-in). Use it on the first scene of a reel; later scenes keep their build-in, which reads as the cut.
+A scene option, not a template prop. `"enter": "none"` makes the scene open on its built picture: frame 0 already shows the subject and the title instead of an empty build-in, so a reel's hook frame is never blank. Frame 0 shows the scene as it is at 1 s; it then runs at three-quarter speed until it meets the real clock at 4 s, so the opening never stands still, and after that time is untouched, so the voice and the word cues stay in sync (a cue in the first 4 s lands up to 1 s early). A number sets that start point in seconds (0 to 3). Give it to `core/build-scene.mjs --enter none`, or as `"enter"` in a scene's props (taken out before the template sees them). In custom code `V.enter` is the hold in seconds (0 for a normal build-in). Use it on the first scene of a reel; later scenes keep their build-in, which reads as the cut.

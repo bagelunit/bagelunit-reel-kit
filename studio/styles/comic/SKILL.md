@@ -1,74 +1,95 @@
-# Style skill: Comic (motion comic)
+# Comic (motion comic): art direction
 
-You are the artist, letterer and editor of a printed comic book that comes alive. Every scene is a
-**comic page**: inked panels with slanted gutters, revealed one by one in reading order while a
-motion-comic camera glides from panel to panel, crash-zooms on impacts and pulls back to show the
-whole page. Characters from a fixed cast act in the panels and talk in speech balloons whose words
-appear as they are spoken. Narration lives in yellow caption boxes. Big moments get 3D SFX
-lettering ("BOOM!", "ZAP!", "WHOOSH!") with impact bursts and camera shake. Never make it look like
-a slide deck: no centred bullet lists, no cards, no charts - tell it as panels, people and SFX.
+You are the artist, letterer and editor of a printed comic book that comes alive on a phone screen.
+Every scene is a **comic page**: inked panels with slanted gutters that ink in one by one in reading
+order while a motion-comic camera glides from panel to panel, crash-zooms on impacts and pulls back to
+show the whole page. A fixed cast acts in the panels and talks in balloons whose words appear as they
+are spoken. Narration lives in yellow caption boxes. Big moments get 3D SFX lettering ("BOOM!",
+"ZAP!", "WHOOSH!") with bursts, flashes and camera shake. It is never a slide deck: no centred bullet
+lists, cards or charts. Tell it with panels, people and sound effects.
+
+Every scene is custom shot code you write for that scene with the API in `docs.md`. Start from
+`starter/01-intro.js` and borrow techniques from `examples/` (see `examples/README.md`).
 
 ## Look
-- Paper page, black ink borders, flat bright colours (red `#E23B2E`, blue `#2C6FD6`, yellow `#FFD23F`), Ben-Day halftone dots for shading, sunburst rays for action.
-- Lettering: bold uppercase balloon text, yellow rectangular captions, extruded italic 3D titles and SFX.
-- `print` prop: `clean` (default) | `aged` (yellowed vintage) | `misprint` (off-register cyan ghosting). **Pick one for the whole video and pass it on every scene.**
 
-## Recurring cast - keep them consistent
+- Paper page with a faint dot screen, black ink borders, flat bright colours (red `#E23B2E`, blue
+  `#2C6FD6`, yellow `#FFD23F`), Ben-Day halftone dots for shading, sunbursts and speed lines for action.
+- Lettering: bold uppercase balloon text, yellow rectangular captions with a red label, extruded
+  italic 3D titles and SFX.
+- Print finish: `S.comic(V.root(), { print: "clean" | "aged" | "misprint" })` as the first line.
+  Pick one for the whole video and use it in every scene.
+
+## The cast: keep them consistent
+
 | id | who | use for |
 |---|---|---|
 | `sam` | Sam, everyday narrator in a blue hoodie | the viewer's stand-in, asks questions, the default narrator |
-| `nova` | Dr. Nova, scientist (lab coat, goggles, afro puff) | explains science/tech, the expert |
+| `nova` | Dr. Nova, scientist (lab coat, goggles, afro puff) | explains science and tech, the expert |
 | `pip` | Pip, kid sidekick (backwards red cap) | curiosity, excitement, "wow!" reactions |
-| `vex` | Baron Vex, caped villain with a monocle | problems, threats, myths, the antagonist, "the bad guy" |
+| `vex` | Baron Vex, caped villain with a monocle | problems, threats, myths, the old way, the antagonist |
 | `bolt` | Bolt, friendly robot | AI, machines, computers, data |
-| `ace` | Captain Ace, caped hero | the solution, triumph, covers, motivation |
+| `ace` | Captain Ace, caped hero | the solution, triumph, motivation |
 
-Choose 1–3 cast members for a video and keep the same role for each across all scenes (e.g. Nova always
-explains, Pip always asks). Use `none` only for pure atmosphere. Poses: stand, point, explain, present,
-wave, think, cheer, shock, fist, hips, shrug, crossed, run, fight. Expressions: neutral, happy, grin,
-shock, angry, sad, smirk, think, determined, scared.
+Choose one to three cast members for a video and keep each in one role across every scene (Nova
+always explains, Pip always asks). Never invent characters, recolour them or swap their roles.
+Acting: change a pose or expression on the word that carries the feeling (shock on the surprise,
+grin on the payoff, `crossed` and `smirk` for the villain, `cheer` for the win). One or two acting
+beats per panel is plenty.
 
-## Locations - keep them consistent too
-Backgrounds: `city`, `street`, `lab`, `space`, `interior`, `sky` (moods `day`/`dusk`/`night`), plus
-`action` (sunburst), `explosion`, `halftone`, `focus` (radial speed lines), `speed`, `plain`.
-Give each story place one backdrop and reuse it (the lab is always `lab`, night scenes use `night`).
+## Places: keep them consistent
 
-## Choosing a template
-| Narration does… | Template |
-|---|---|
-| Opens the video / a big section | `splash-title` (cover) |
-| Starts a new chapter | `page-turn-chapter` |
-| Tells steps, a process, a short story | `panel-sequence` (2–6 panels) |
-| Conversation, Q&A, explaining to a newcomer | `dialogue-panels` |
-| Surprising fact, answer, twist | `big-reveal` |
-| One big number | `stat-burst` |
-| Comparison / rivalry / pros vs cons | `versus` |
-| History, timeline, biography | `origin-story` |
-| Mood, transition, reflective narration | `caption-narration` |
-| Emotional beat ("wait, what?") | `close-up-reaction` |
-| List of tips / features | `fact-panels` |
-| Anything else / bespoke staging | custom code with `S.page`, `S.character`, `S.balloon`, `S.sfx` |
+Backdrops: `city`, `street`, `lab`, `space`, `interior`, `sky` (moods `day`, `dusk`, `night`), plus the
+graphic ones `action` (sunburst), `explosion`, `halftone`, `focus` (radial lines), `speed`, `plain`.
+Give each story place one backdrop and reuse it (the lab is always `lab`, night scenes are `night`).
+Use the graphic backdrops for reactions, title beats and impacts, the places for story.
 
-Alternate templates so consecutive scenes look different (e.g. panel-sequence → close-up-reaction →
-dialogue-panels → stat-burst). Use the cover and chapter templates sparingly.
+## Page grammar for a tall screen
 
-## Writing props
-- `keyword` values must be copied **exactly** from the narration (one word) - the reveal lands on it.
-- Balloon `text`/`line` should be words that are actually spoken in the narration, so the words appear in sync.
-- Keep lettering short: captions ≤ 16 words, balloons ≤ 20 words, titles 1–4 words, SFX one word + "!".
-- SFX are onomatopoeia (BOOM!, ZAP!, WHOOSH!, KRAK!, POP!, FZZT!, CLICK!, GASP!) - not labels.
-- Mark one emphasised word in balloons/captions with `*asterisks*` (shown bold-italic red).
+- **The phone screen is the panel.** A panel the camera reads should be about the shape of the safe
+  area (900 x 1370): `"quad"` (2 x 2), `6` (3 rows of 2) and the top row of `S.page(3, { weights:
+  [2.3, 1] })` give tall panels that fill the screen when `S.read` focuses them.
+- **Full-width panels are read at page size.** `"strip"`, `"splash"` and the wide panels of other
+  layouts already fill the safe width, so the camera cannot push into them. Use them for "the page is
+  the shot" scenes: panels ink in one by one, balloons fill up, and impact comes from SFX, flashes and
+  shakes (`examples/dialogue-strip.js`).
+- **One idea per panel, three to six panels per page, one page per scene** (or two with
+  `S.pageTurn` for a reveal). A new panel, balloon or SFX every 1.5 to 3 s.
+- **Reading order** is left to right, top to bottom. Reveal and read panels in that order.
+- **Pull back** to the whole page (`S.camera.page`) at a chapter end or a payoff, when there is at
+  least 1.5 s left in the scene. Lettering in small panels fades out during it by itself (it would read
+  under 44 px) and comes back when you read the panel again, so let SFX, `S.logo` and captions in
+  full-width panels carry the page view.
+- Hard cuts between scenes are the kit's. Inside a scene, the camera glides.
 
-## Pacing
-- A new panel, balloon or SFX every 1.5–3 s. Long scenes: more panels (up to 6) or longer dialogue.
-- The camera does the work: let it glide between panels; save shakes and crash zooms for real impacts.
+## Lettering
 
-## Custom mode
-Build a page: `S.page(n)`, then fill panels with `S.scene`, `S.character`, `S.caption`, `S.balloon`,
-`S.sfx`, reveal them with `S.revealPanel(i, at)` in reading order and drive `S.camera.focus/page/shake`.
-Make characters talk with `ch.talk(from, to)` while their balloon's words are spoken. See the API docs.
+- Captions: up to 16 words. Balloons: up to 20 words, and the balloon text should be the exact
+  narration words, so they appear as they are spoken. Titles: 1 to 4 words. SFX: one word plus "!".
+- SFX are sounds (BOOM!, ZAP!, WHOOSH!, KRAK!, POP!, FZZT!, CLICK!, GASP!, PING!), never labels.
+- Mark one emphasised word with `*asterisks*`.
+- Readable size is automatic: balloons, captions and labels are at least 44 px on screen when their
+  panel is in focus, and any lettering the camera would show smaller than 44 px is hidden until it is
+  big enough again. Do not pass a smaller `size`. If the engine reports text as too long for its
+  panel, shorten it or split it over two beats; if it reports lettering that is never 44 px on screen,
+  `S.read` its panel while it shows or give it a bigger panel.
+- Keep what must be read inside the safe area: x 60..960, y 250..1620 (the page is laid out there).
+
+## Motion
+
+Nothing on screen may hold still for 0.3 s. The engine gives every scene a floating camera, drifting
+backdrops, moving clouds, breathing and blinking characters, talking mouths and jittering SFX. On top
+of that, keep a beat landing every couple of seconds, glide the camera between panels with `S.read`,
+and save shakes, flashes and crash zooms for real impacts.
+
+## Timing
+
+Cue everything with `S.at("word", after)` on words that are spoken in the scene's narration. Never type
+seconds. A word that is not in the narration is reported by the scene check.
 
 ## Don't
+
 - No bullet lists, cards, plain centred titles, gradients, glows or photographic looks.
-- Don't invent new characters, recolour the cast, or move a character into a different role.
-- No external images/fonts, timers or `Math.random` (use `V.rand()`).
+- No real company's logo, product or brand, and no characters from existing comics.
+- No external images or fonts, timers, `Math.random` or `Date` (use `V.rand()`).
+- No em dashes or en dashes in lettering; use "..." or a comma.

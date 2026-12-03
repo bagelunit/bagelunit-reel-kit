@@ -1,7 +1,7 @@
 // session.mjs · opens a reel page in headless Chromium and draws any moment of it, plus the machine-wide render lock
 // (one render at a time, so a laptop never melts).
 //
-// Every mode's page fills ONE object, window.studio (modes/MODE-RULES.md):
+// Every shot style's page fills ONE object, window.studio (styles/STYLE-RULES.md):
 //   ready    a Promise that resolves once fonts, assets, words and shots are loaded (the rest is read after it)
 //   length   the reel's length in seconds
 //   show(t)  draws moment t (it may return a Promise) and never looks at the wall clock

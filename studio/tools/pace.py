@@ -136,7 +136,7 @@ def check_talking(project, video):
     if off:
         print('  changes that miss a word: ' + ' '.join(f'{c:.1f}' for c in off[:20]))
     passed = all(r[0] for r in rows)
-    print('PASS' if passed else 'BELOW THE BAR: see modes/talking/GUIDE.md (pacing bar)')
+    print('PASS' if passed else 'BELOW THE BAR: see styles/talking/GUIDE.md (pacing bar)')
     return 0 if passed else 3
 
 
@@ -183,7 +183,7 @@ def check_motion(project, video, mode, reel):
     if not passed and mode in CALM_STYLES:
         print(f'PASS (calm style: {mode} is slow by design, so the busy bar above is shown for information only; /reel-review scores it against the calm bar)')
         return 0
-    guide = f'modes/{mode}/GUIDE.md (quality bar)' if (KIT_ROOT / 'modes' / mode).is_dir() else f'styles/{mode}/SKILL.md (a scene style: modes/MODE-RULES.md, "Scene styles")'
+    guide = f'styles/{mode}/GUIDE.md (quality bar)' if (KIT_ROOT / 'styles' / mode / 'GUIDE.md').is_file() else f'styles/{mode}/SKILL.md (a template style: styles/STYLE-RULES.md, "Template styles")'
     print('PASS' if passed else f'BELOW THE BAR: see {guide}')
     return 0 if passed else 3
 

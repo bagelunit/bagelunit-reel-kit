@@ -1,39 +1,59 @@
 # Tiny Cube World - art direction
 
-Every scene is a **miniature living diorama** seen from a 2.5D isometric camera: floating grass
-islands with soil edges, tiny buildings, roads with cars, people walking, clouds drifting, data
-glowing along cables. Think a tiny living city on a desk, like an isometric infographic - *never* a slide with bullet points.
+Every shot is a **miniature living diorama** seen from a 2.5D isometric camera: a floating grass island with soil
+edges, tiny buildings, roads with cars, people walking, clouds drifting, data glowing along cables. Think a tiny
+living city on a desk, an isometric infographic come alive, never a slide with bullet points. The idea of the
+scene is told by what stands on the island and what moves across it; text only names things.
 
-## How to pick
-- Prefer a template; they are tuned and sync to key words. Use custom code only when no template fits.
-- Openers / chapter starts → `iso-title` (short `blockText`: ≤ 11 letters landscape, ≤ 7 portrait).
-- Growth over time, history, scaling → `city-grows`. One headline number → `stat-tower`.
-- Compare quantities → `iso-bar-chart` (`style: "buildings"` for cities/companies, `"stacks"` for counts of things).
-- Shares of a whole → `iso-donut`. Places/segments/markets → `island-map`.
-- Step-by-step making of something → `process-line`; moving goods between places → `supply-chain`.
-- Internet, cloud, APIs, communication → `network` (looks best with `theme: "night"`).
-- "What happens inside X" → `zoom-into`. Before/after or A vs B → `compare-worlds`.
-- General narration with no diagram → `town-signs` (2–4 short signs on key words).
-- Don't use the same template more than twice in a row; alternate data scenes with world scenes.
+Every shot is custom code you write for the reel with the API in `docs.md`. Start from `starter/01-intro.js`
+(a whole block with a cue on every spoken word) and borrow from `examples/` (`SHOTS.md` lists them: a 3D bar
+chart, a night network of data arcs, a chain of floating islands).
 
-## Writing props
-- Labels are tiny signs on the world: **≤ 3 words**, ≤ 22 characters. Numbers go in `value`/`year`/`stat`, not in labels.
-- Always set `keyword` to a word that is actually spoken in that scene's narration - that is when the
-  building rises / the bar grows / the sign pops. List items in narration order.
-- Titles ≤ 50 characters; `*word*` highlights one word in the accent colour. Titles are optional on
-  world scenes - the diorama is the message.
-- Keep counts small: 2–6 milestones/steps/stops/regions, 2–7 bars, ≤ 8 network nodes, ≤ 4 rooms.
+## One idea per shot
 
-## Continuity (long videos)
-- Pick **one theme** (`day` default, `dusk`, `night`, `mint`) for the whole video; switch only when the
-  story changes (e.g. night for a "the internet never sleeps" chapter).
-- Reuse the same building kinds for the same concepts across scenes (e.g. "the bank" is always
-  `bank`, "our company" always `office`, "the cloud" always `cloud`), and keep region kinds stable in
-  repeated `island-map`s, so viewers recognise places.
+- One island, one idea, 6 to 10 s. 2 to 5 things appear, each on the word that names it.
+- Build the idea as a place: a process is a road or a conveyor between buildings; a comparison is two bars or two
+  islands side by side; growth is buildings rising one after another; a network is arcs between props; "inside X"
+  is `w.cutaway` or a `focus` close-up.
+- Frame 0 is never an empty island: put the setting (roads, a few buildings, traffic, trees) there from the start
+  and let the story pieces arrive on their words.
 
-## Custom code (only if needed)
-Build one world with `S.iso.world(root, {...})`, add buildings/roads/life, time entrances with
-`S.iso.appear(obj, V.at("word") - 0.15)`, add `w.label(...)` callouts, and give the camera something
-to do (`S.iso.breathe(w)` or `w.camera.to(...)`). Always add some life: a road with 1–3 cars, 2–6
-walkers, `w.clouds(2)`. Never place DOM text over the middle of the world; use `S.iso.head` for a
-headline. Everything must be a function of time - no timers, no Math.random (use `S.iso.hash(n)`).
+## Portrait framing (1080 x 1920)
+
+- Text stays in the safe zone (x 60..960, y 250..1620); the engine keeps labels, captions and headlines there.
+- The island's left and right corners run off the frame in portrait. Put what matters on the top-to-bottom
+  diagonal (x close to y); put things meant to be compared on a line where x + y is constant (and set `crop: 1.05`).
+- Square islands of 8 to 10 tiles fill the frame best. Keep the diorama big: close-ups (`zoom` 1.3 to 1.6) read
+  better on a phone than a tiny whole island, so travel between close-ups and save the whole view for the reveal.
+
+## Motion (nothing is ever still)
+
+- Every world drifts by itself (a slow turn and push-in) and the island bobs; keep it. On top of it, move the
+  camera on the words: `focus` on what is named, `home` for the reveal, a small `rotate` for energy.
+- Always add life: a road with 1 to 3 cars, 2 to 6 walkers or a `crowd`, `w.clouds(2)`, and one moving story
+  element (a `flow` with packets, an `arc`, a turning turbine, a crane, smoke, a looping `ping`).
+- Entrances: `rise` for buildings, `drop` for houses that land, `pop` for small props, a slab rising for a new
+  place. Start each 0.2 to 0.4 s before its word.
+
+## Words on screen
+
+- One headline per shot at most (`S.iso.head`, under 50 characters, `*word*` for the accent), or none: the
+  diorama is the message. A caption chip (`S.iso.caption`) only for one short line the picture cannot say.
+- Labels are signs on the world: 3 words or fewer, 22 characters or fewer. Numbers go in `value` (counts up) or
+  `big`, not in the label text. Badges (`badge: "1"`) number the steps of a sequence.
+- Cue only on words spoken in that scene (`V.at("word")`); check `kit scene <dir> plan` and the check sheet.
+
+## Continuity (a whole reel)
+
+- One theme for the reel (`day` by default, `dusk`, `night`, `mint`); switch only when the story does (night for
+  "the internet never sleeps").
+- The same concept is always the same building: "the bank" is always `bank`, "our company" always `office`,
+  "the cloud" always `cloud`, so viewers recognise places across scenes.
+- Vary the shot types along the reel: a world shot, then a data shot, then a close-up or a journey.
+- No real company's logos, brands or products on the buildings or screens.
+
+## Never
+
+- Text over the middle of the world (use the headline, labels or a caption chip).
+- Timers, `Math.random` or `Date`: every frame is a function of `t` (`S.iso.hash(n)` or `V.rand` for variety).
+- A long stretch with nothing new: if a scene runs past 8 s, give the camera a second move.

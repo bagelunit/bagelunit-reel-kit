@@ -145,7 +145,7 @@ def mask_allowed(text, phrases):
 
 def brand_bar():
     """The human score's floor: brand.json -> writing.human_score_min (the kit default is 70, the panel's own PASS).
-    It is a floor, not the goal. The 90 bar is the retention script score."""
+    It is a floor, not the goal. The 80 bar is the retention script score."""
     try:
         return float(load_brand().get("writing", {}).get("human_score_min", 70))
     except Exception:
@@ -355,7 +355,7 @@ def render(results, overall, verdict, label=None, out=sys.stdout):
     print(f"  {'HUMAN SCORE':<13} {bar(overall)} {overall:5.1f}   {verdict}", file=out)
     need = brand_bar()
     print(f"  {'FLOOR':<13} {need:5.0f} needed   {'MET' if overall >= need else 'NOT MET: rewrite the weakest check'}", file=out)
-    print(f"  {'':<13} floor only. The 90 bar is the retention score (kit score / /script-score).", file=out)
+    print(f"  {'':<13} floor only. The 80 bar is the retention score (kit score / /script-score).", file=out)
     if verdict != "PASS":
         weakest = min(CHECKS, key=lambda c: results[c][0])
         print(f"\n  Weakest signal: {weakest}. Fix that first.", file=out)

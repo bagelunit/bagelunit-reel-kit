@@ -1,16 +1,13 @@
-# Scene styles (synced copy)
+# Styles
 
-These folders are copies made by `sync-to-kit.mjs` in the **bagelunit-styles** repo. Edit a style there, never here:
-the next sync replaces every file in this folder, and `node sync-to-kit.mjs --kit <this kit> --check` fails while a copy
-differs from the styles repo.
+Every look the kit can make is a folder here and an entry in `STYLES.json`. `node tools/kit.mjs styles` lists them all.
 
-- `_core/` is the scene runtime: `runtime.js` (the `V` API and the `window.__scene` seek contract), `build-scene.mjs`
-  (one scene page from runtime + engine + template props + narration + word times), `render-scene.mjs` and `assemble.sh`
-  (the styles repo's own renderer and joiner, kept for reference; the kit renders with `tools/scenes.mjs`).
-- `<id>/` is one style: `engine.js` + `engine.css` (the drawing engine), `meta.json` (name, palette, fonts),
-  `SKILL.md` (art direction), `docs.md` (the drawing API for custom scenes), `templates.json` (scene templates with props
-  schemas, example props and example narration).
-- `STYLES.json` is the registry the kit reads to offer these styles (`kit start <reel> --style <id>`, `kit scene list`):
-  id, name, palette, formats, template ids, the styles repo version and the sync date, and a fingerprint of every file.
+- **Shot styles** (`print`, `depth`, `talking`): the reel is shot code on one page. Each has a `GUIDE.md`, `runtime/`, `parts/`, `starter/` and `examples/`.
+- **Scenes styles** (the other 20): the reel is a `scenes.json` of scenes, each running one custom shot file. Each has `engine.js` + `engine.css`, `meta.json`, `SKILL.md` (art direction), `docs.md` (the drawing API for shot code) and `starter/` (a working first shot and its script).
 
-How a reel uses them: `modes/MODE-RULES.md`, section "Scene styles".
+Every shot in every style is custom code written for the reel. There are no ready-made templates to pick from.
+- `_core/` is the scenes styles' shared runtime: `runtime.js` (the `V` API and the `window.__scene` seek contract), `build-scene.mjs` (one scene page from runtime + engine + template props + narration + word times) and the old stand-alone renderer kept for reference (the kit renders with `tools/scenes.mjs`).
+- `STYLES.json` is the one registry: id, name, kind (shots or scenes), description, palette, fonts and formats.
+- `STYLE-RULES.md` is the agreement between a style and the rest of the kit.
+
+These folders are edited here. (They used to be copied in from a separate `bagelunit-styles` repo; that is no longer the source.)

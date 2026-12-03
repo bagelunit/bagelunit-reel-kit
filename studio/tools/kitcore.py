@@ -17,7 +17,7 @@ KIT_ROOT = Path(__file__).resolve().parent.parent          # the studio/ folder
 
 KEY_ENV = {'elevenlabs': 'ELEVENLABS_API_KEY', 'openai': 'OPENAI_API_KEY'}
 
-VOICE_DEFAULTS = {'provider': 'elevenlabs', 'model': 'eleven_v4', 'speed': 1.15, 'gap': 0.28,
+VOICE_DEFAULTS = {'provider': 'elevenlabs', 'model': 'eleven_v4', 'speed': 1.05, 'gap': 0.28,
                   'stability': 0.45, 'similarity': 0.8, 'style': 0.2}
 
 
@@ -105,7 +105,8 @@ def reel_settings(project):
 
 
 # the brand's own voice choices (brand/brand.json "voice"): which provider, the built-in voice's settings, a user-supplied command
-BRAND_VOICE_KEYS = ('provider', 'command', 'local_engine', 'local_voice', 'local_rate', 'local_model', 'chunk_chars', 'timings')
+BRAND_VOICE_KEYS = ('provider', 'command', 'local_engine', 'local_voice', 'local_rate', 'local_model', 'chunk_chars', 'timings',
+                    'speed', 'gap', 'voice_id', 'voice_name', 'model')   # speed, gap, voice_id, voice_name, model: the brand's tempo and voice, found ignored on the first one-line run
 OWN_PROVIDERS = ('local', 'command', 'auto')
 
 
@@ -334,13 +335,13 @@ def is_calm(style):
     return str(style or '') in CALM_STYLES
 
 
-# ── the score bar (owner rule 2026-11-11): anything scored must reach 90 or more, or it is redone and rechecked ──────────
-MIN_SCORE = 90
+# ── the score bar (owner rule 2026-11-11, bar lowered to 80 by the owner on 2026-12-03): anything scored must reach 80 or more, or it is redone and rechecked ──
+MIN_SCORE = 80
 
 
 def review_score(line):
     """The score in a /reel-review verdict line, on a 0 to 100 scale, or None. Reads "(92/100; ..." and the older "(4.3/5; ..."
-    (4.5 out of 5 is 90)."""
+    (4 out of 5 is 80)."""
     m = re.search(r'\((\d+(?:\.\d+)?)\s*/\s*(100|5)\b', str(line or ''))
     if not m:
         return None
@@ -357,6 +358,11 @@ def spoken_hash(script_path):
     except OSError:
         return None
     lines = [l.strip() for l in raw.splitlines() if l.strip() and not l.strip().startswith(('#', '//', '['))]
+    try:                      # voice direction markers (*stress*, {pause 0.3}...) are not words: a direction-only change keeps the same fingerprint
+        import direction
+        lines = [direction.clean_line(l) for l in lines]
+    except ImportError:
+        pass
     return hashlib.sha256(re.sub(r'\s+', ' ', ' '.join(lines)).strip().lower().encode()).hexdigest()[:12]
 
 
@@ -398,4 +404,108 @@ def gate_a_problem(project):
     if m and m.group(1) != spoken_hash(p / 'script.txt'):
         return 'script.txt changed after Gate A (its review was for other words): run /script-score and record Gate A again.'
     return None
+
+
+# ── placements (owner 2026-12-02): 9:16 is the stage, 4:5 and 1:1 are crops of the finished picture ───────────────────────
+# One table for Python and JavaScript: studio/aspects.json (tools/aspects.mjs reads the same file). A reel lists its placements in
+# reel.json "placements" (default ["9:16"]); with more than one, every tool that uses the safe area takes safe_box(project), the
+# intersection of the text areas of every placement, so each shot survives every crop. With no "placements" (or only "9:16") every
+# helper below returns the kit's one safe zone, x 60..960, y 250..1620, exactly as before. studio/playbook/placements.md.
+_ASPECTS_FALLBACK = {      # used only when aspects.json cannot be read: the 9:16 stage alone, so a broken file never changes a reel
+    'frame': {'w': 1080, 'h': 1920}, 'default': ['9:16'], 'order': ['9:16'],
+    'zones': {'top': [250, 700], 'middle': [700, 1250], 'lower': [1250, 1620], 'full': [250, 1620]},
+    'placements': {'9:16': {'tag': '9x16', 'name': 'full screen', 'size': [1080, 1920], 'crop': {'x': 0, 'y': 0, 'w': 1080, 'h': 1920},
+                            'margin': {'top': 250, 'bottom': 300, 'left': 60, 'right': 120}}},
+}
+_ASPECTS = None
+
+
+def aspects():
+    """The placement table (studio/aspects.json), read once."""
+    global _ASPECTS
+    if _ASPECTS is None:
+        data = read_json(KIT_ROOT / 'aspects.json', None)
+        ok = isinstance(data, dict) and isinstance(data.get('placements'), dict) and '9:16' in data['placements'] \
+            and isinstance(data.get('zones'), dict) and isinstance(data.get('frame'), dict)
+        _ASPECTS = data if ok else _ASPECTS_FALLBACK
+    return _ASPECTS
+
+
+def placement_ids():
+    return [p for p in aspects()['order'] if p in aspects()['placements']]
+
+
+def placement_info(pid):
+    return aspects()['placements'].get(pid)
+
+
+def placement_tag(pid):
+    p = placement_info(pid)
+    return p['tag'] if p else str(pid).replace(':', 'x')
+
+
+def normalise_placement(v):
+    """'4:5', '4x5', '1:1', '1x1', '9:16' -> the id, or None."""
+    s = str(v if v is not None else '').strip().lower().replace('x', ':', 1)
+    return s if s in placement_ids() else None
+
+
+def _cfg_of(project):
+    return project if isinstance(project, dict) else reel_settings(project)
+
+
+def placements(project):
+    """The placements a reel is delivered in, in the kit's order, always starting with 9:16 (the main final): reel.json "placements"
+    (default ["9:16"]). project is a reel folder or its reel.json as a dict. Unknown ids are left out (unknown_placements names them)."""
+    raw = _cfg_of(project).get('placements')
+    want = {normalise_placement(p) for p in raw} if isinstance(raw, list) else set()
+    return ['9:16'] + [p for p in placement_ids() if p != '9:16' and p in want]
+
+
+def unknown_placements(project):
+    raw = _cfg_of(project).get('placements')
+    return [str(p) for p in raw if not normalise_placement(p)] if isinstance(raw, list) else []
+
+
+def multi_placement(project):
+    return len(placements(project)) > 1
+
+
+def text_area(pid):
+    """(x0, y0, x1, y1): where text may sit for one placement, in 9:16 frame pixels (its crop minus its margins)."""
+    p = placement_info(pid)
+    if not p:
+        raise ValueError(f'no placement "{pid}" (the kit has {", ".join(placement_ids())})')
+    c, m = p['crop'], p['margin']
+    return (c['x'] + m['left'], c['y'] + m['top'], c['x'] + c['w'] - m['right'], c['y'] + c['h'] - m['bottom'])
+
+
+def safe_box(project=None, ids=None):
+    """(x0, y0, x1, y1): the intersection of the text areas of the reel's placements (or of `ids`), 9:16 always included, in 9:16
+    frame pixels. One placement (the default): (60, 250, 960, 1620), the kit's one safe zone."""
+    ids = list(ids) if ids is not None else (placements(project) if project is not None else ['9:16'])
+    if '9:16' not in ids:
+        ids = ['9:16'] + ids
+    boxes = [text_area(p) for p in ids]
+    return (max(b[0] for b in boxes), max(b[1] for b in boxes), min(b[2] for b in boxes), min(b[3] for b in boxes))
+
+
+def safe_margins(project=None, ids=None):
+    """The safe box as margins of the 1080x1920 frame: {top, bottom, left, right} (the shape of qa.py's SAFE)."""
+    x0, y0, x1, y1 = safe_box(project, ids)
+    f = aspects()['frame']
+    return dict(top=y0, bottom=f['h'] - y1, left=x0, right=f['w'] - x1)
+
+
+def zone_bands(project=None, ids=None):
+    """{top: (y0, y1), middle, lower, full}: the visual plan's zones mapped onto the safe box, each keeping its share of the 9:16
+    safe height. One placement: top 250..700, middle 700..1250, lower 1250..1620, full 250..1620, as always."""
+    import math
+    base = text_area('9:16')
+    _, y0, _, y1 = safe_box(project, ids)
+    span = base[3] - base[1]
+
+    def m(v):
+        return int(math.floor(y0 + (v - base[1]) * (y1 - y0) / span + 0.5))
+    return {z: (m(a), m(b)) for z, (a, b) in aspects()['zones'].items()}
 

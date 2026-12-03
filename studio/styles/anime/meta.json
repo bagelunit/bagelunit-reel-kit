@@ -9,6 +9,6 @@
     "muted": "#6C6A9C"
   },
   "fonts": [
-    "\"Segoe UI\", \"Helvetica Neue\", Arial, \"Noto Sans\", system-ui, -apple-system, sans-serif"
+    "\"Segoe UI\", \"Helvetica Neue\", Arial, \"Noto Sans\", \"Fallback\", system-ui, -apple-system, sans-serif"
   ]
 }

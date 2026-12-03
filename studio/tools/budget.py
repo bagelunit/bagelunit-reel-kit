@@ -19,7 +19,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 def count_chars(text):
     """Characters the voice step would send: the spoken text, whitespace collapsed, no stage-direction lines."""
     lines = [l for l in text.splitlines() if l.strip() and not l.strip().startswith(('#', '//', '['))]
-    return len(re.sub(r"\s+", " ", " ".join(lines)).strip())
+    spoken = " ".join(lines)
+    try:                      # what the voice is sent: the words, without direction markers
+        import direction
+        spoken = direction.clean_text(spoken)
+    except ImportError:
+        pass
+    return len(re.sub(r"\s+", " ", spoken).strip())
 
 
 def verdict(need, left):

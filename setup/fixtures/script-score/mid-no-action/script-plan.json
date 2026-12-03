@@ -1,0 +1,44 @@
+{
+ "viewer": "a phone owner",
+ "promise": "understand why your battery percentage jumps",
+ "announced_count": 0,
+ "beats": [
+  {
+   "id": 1,
+   "role": "context",
+   "says": "the percentage is a guess",
+   "so_what": "",
+   "opens": [
+    "why"
+   ],
+   "closes": [],
+   "words": 12,
+   "visual": "a battery icon with a question mark",
+   "cue": "guess"
+  },
+  {
+   "id": 2,
+   "role": "item",
+   "says": "voltage estimate",
+   "so_what": "the number is estimated",
+   "opens": [],
+   "closes": [],
+   "words": 12,
+   "visual": "a voltage line wobbling",
+   "cue": "voltage"
+  },
+  {
+   "id": 3,
+   "role": "payoff",
+   "says": "it is a mood not a fact",
+   "so_what": "do not trust the last ten percent",
+   "opens": [],
+   "closes": [
+    "why"
+   ],
+   "words": 12,
+   "visual": "the battery icon shrugs",
+   "cue": "mood"
+  }
+ ]
+}

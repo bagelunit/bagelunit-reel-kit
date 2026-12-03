@@ -79,7 +79,7 @@ actually gets watched. Use a **hybrid engine**, matched to the tier:
    loop and read choppy - avoid them for real acting).
 3. **Sync the visual to the VOICEOVER, not a wall-clock.** Use the VO's word timestamps (`build/words.json`) and cut/act
    ON the word - the action must match what's being said. Lead the cut ~10 frames. The voice itself needs no
-   outside tool: with no ElevenLabs key `tools/voice.py` uses the free built-in voice (suggested upgrade: ElevenLabs,
+   outside tool except the voice: with no ElevenLabs key `tools/voice.py` stops and says how to connect a paid voice (ElevenLabs,
    `kit suggest elevenlabs`; any other service through `brand.json` `voice.provider` "command"). If
    `build/voice_source.json` says `"timings": "estimated"`, the word times are approximate: leave extra room on cuts.
 4. **Emphasis text must be high-contrast and readable** on every background (e.g. bright amber `#FFCC33`

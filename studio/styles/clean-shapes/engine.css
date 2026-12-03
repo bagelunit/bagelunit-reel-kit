@@ -86,3 +86,24 @@ html, body { background: #1E1452; }
   box-shadow: inset 0 0 0 0.12em #FFD43B, 0 0.14em 0 rgba(18, 9, 64, 0.45);
   text-shadow: 0 0.06em 0 rgba(18, 9, 64, 0.4);
 }
+
+/* speech bubble (S.bubble) */
+.fv-bubble {
+  position: absolute;
+  color: #1E1452;
+  background: #FFFFFF;
+  font-weight: 800;
+  line-height: 1.12;
+  white-space: nowrap;
+  box-shadow: 0 0.14em 0 rgba(18, 9, 64, 0.32);
+}
+.fv-bubble .fv-em { color: #FF5C8A; }
+.fv-bubtext { display: inline-block; text-align: center; word-spacing: 0.07em; position: relative; z-index: 1; }
+.fv-bubtail {
+  position: absolute;
+  background: #FFFFFF;
+  transform: rotate(45deg);
+  border-radius: 0.08em;
+}
+.fv-bubtail.fv-tail-b { bottom: -0.26em; box-shadow: 0.1em 0.1em 0 rgba(18, 9, 64, 0.18); }
+.fv-bubtail.fv-tail-t { top: -0.26em; }

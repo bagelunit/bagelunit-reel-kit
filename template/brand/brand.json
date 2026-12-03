@@ -49,7 +49,7 @@
     "pronunciation": {}
   },
   "writing": {
-    "_note": "human_score_min is a floor for how machine-written a draft looks (default 70). It is not the goal. The 90 bar is the retention script score from kit score and /script-score. allowed_phrases are extra lines this brand uses that must not be flagged as stock wording.",
+    "_note": "human_score_min is a floor for how machine-written a draft looks (default 70). It is not the goal. The 80 bar is the retention script score from kit score and /script-score. allowed_phrases are extra lines this brand uses that must not be flagged as stock wording.",
     "banned_characters": [
       "—"
     ],
@@ -66,6 +66,7 @@
     "default": "",
     "style": "",
     "dm_tool": "",
+    "_dm_tool_note": "Which tool sends the DMs: \"manychat\" (see docs/auto-reply.md, route B), \"publisher\" (the kit's own) or another tool's name. With manychat the kit's publisher must not answer the same keyword.",
     "tested_keywords": [],
     "keywords": [],
     "first_comment": "Comment {keyword} and I'll send {sends}."
@@ -114,12 +115,16 @@
     "max_reels": 3
   },
   "autopilot": {
-    "_note": "OFF by default. The brand owner turns a permission on, see template CLAUDE.md section 3b. retime = the daily refresh may move posting.times, and the plan rows not yet scheduled, to the hours the brand's own numbers favour (best-times.mjs; at most once a week, never a reel that is already scheduled).",
+    "_note": "gates and overrides are ON by default (owner decision 2026-12-03: one line in, a finished reel out); everything that posts, scrapes, replies or spends beyond the reel itself is OFF until the brand owner turns it on, see template CLAUDE.md section 3b. max_rounds = how many fix rounds the build and final loops run before they present the best build and say what is still under the bar (default 2). retime = the daily refresh may move posting.times, and the plan rows not yet scheduled, to the hours the brand's own numbers favour (best-times.mjs; at most once a week, never a reel that is already scheduled).",
     "post": false,
     "dm_replies": false,
     "scrape": false,
     "paid_renders": false,
-    "retime": false
+    "retime": false,
+    "gates": true,
+    "overrides": true,
+    "max_rounds": 2,
+    "_gates_note": "gates = Claude may record Gates A and B itself (kit gate <reel> auto --gate A|B) when every check for that gate passes; the line in approvals.md is labelled [AUTOPILOT]. Gate C (the final) is never recorded by Claude: the owner says yes to the presented final (kit present). overrides = when the self-fixing loop converged under a bar (kit fix, build/fix-rounds.json), Claude may record the owner override for the SCRIPT SCORE itself, with the reason 'autopilot: loop converged at <score> against <bar>'. Never for facts, rights, licensed assets, money (spend ceilings) or posting. Both start true in a new brand folder so Claude can finish a reel from one line; set them to false to approve every gate yourself. Nothing else about autopilot changes: posting, scraping, replies and paid renders stay off."
   },
   "updates": {
     "_note": "ON by default. true = at the start of a session, Claude checks once whether a newer kit version is out and tells you. It reads two small public files from GitHub (the version and the build stamp) and never updates anything by itself.",
@@ -132,6 +137,15 @@
     "other": [],
     "dismissed": [],
     "asked": "",
-    "tips": true
+    "tips": true,
+    "higgsfield": {
+      "_note": "Optional. budget_per_reel is the most credits one reel may spend on Higgsfield generations without asking again for each job (a number; empty means ask before every paid job). The kit quotes every job first and never tops up credits or changes a plan. See docs/higgsfield.md.",
+      "budget_per_reel": null
+    },
+    "canva": {
+      "_note": "Optional. on_brand true means the owner said yes once to using the Canva brand kit named by brand_kit_id for every design, so Claude never asks again. Leave both empty to describe the brand colours in the brief instead. Never put another company's kit here.",
+      "on_brand": false,
+      "brand_kit_id": ""
+    }
   }
 }

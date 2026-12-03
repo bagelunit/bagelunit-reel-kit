@@ -1,198 +1,253 @@
-# Clean Shapes - engine API (`S` in custom mode)
+# Clean Shapes - drawing API (`S` in shot code)
 
-A rich clean-shapes illustration engine: procedural SVG worlds, illustrations, round bird
-mascots, liquid shape morphs, particles and zooms through scales. Everything moves; every
-property is a pure function of time. **Use `S.scene()` - not `S.stage()` - in this style.**
+A rich clean-shapes illustration engine: procedural SVG worlds, illustrations, round bird mascots,
+liquid shape morphs, particles and zooms through scales. Everything moves and every property is a
+pure function of time, so frames can be drawn in any order. A shot file is the body of
+`function scene(V, S, root)`; read `SKILL.md` (art direction) first, start from
+`starter/01-intro.js` and borrow from `examples/` (listed in `examples/README.md`).
 
 ## Coordinates
 
-All engine sizes and positions are **design units (du)**: the short side of the frame is
-1080 du. `ctx.W × ctx.H` is 1920×1080 (16:9), 1080×1920 (9:16) or 1080×1080 (1:1).
-(0,0) is the top-left. You never multiply by `V.unit` for engine calls - the engine does.
-Keep text inside `ctx.safe = { x, y, w, h, r, b }`.
+All engine sizes and positions are **design units (du)**: the short side of the frame is 1080 du,
+so on a 1080 x 1920 reel 1 du is 1 px. `ctx.W x ctx.H` is 1080 x 1920 (9:16), 1920 x 1080 (16:9)
+or 1080 x 1080 (1:1). (0, 0) is the top-left. Never multiply by `V.unit` for engine calls.
+
+- `ctx.safe = { x, y, w, h, r, b, cx, cy }`: where everything the viewer must read goes. On a tall
+  frame it is x 60 to 960, y 250 to about 1594 (clear of the platforms' buttons and caption bar);
+  its centre `cx` is 510, not 540.
+- `ctx.inner`: the safe area minus room for the camera drift (56 du at the sides, 64 at top and
+  bottom). Keep world things (illustrations, creatures, morphs) inside it.
+- Text (`S.say`, `S.tag`, `S.bigNumber`, `S.bubble`) defaults to `x: ctx.safe.cx` and is nudged
+  back inside the safe area if it would cross an edge (`clamp: false` turns that off).
 
 ## Skeleton
 
 ```js
-const ctx = S.scene(root, { world: "space" });   // backdrop + camera + layers + text layer
-const t1 = S.when("planet", 0.3);                 // time a word is spoken (−0.15 s), or 30 % of the scene
-const p = S.illus("saturn", { x: ctx.W * 0.6, y: ctx.H / 2, size: 420 });
-p.pop(t1).float(12, 4, 3);                        // elastic entrance, then gentle bobbing
-S.say(ctx, "Rings of *ice*", { x: ctx.W / 2, y: ctx.H * 0.14, at: t1 + 0.2 });
-const pip = S.creature("pip", { x: ctx.W * 0.18, y: ctx.H * 0.68, size: 260, look: [1, -0.3] });
-pip.enter(0.2, "drop").feel("wow", t1);
+const ctx = S.scene(root, { world: "dusk" });          // backdrop + camera + layers + text layer
+const sa = ctx.safe;
+const tVolc = S.when("volcanoes"), tMagma = S.when("magma");   // spoken-word times (minus 0.15 s)
+const size = 700, gy = ctx.groundY(sa.cx);
+S.illus("volcano", { x: sa.cx, y: gy - 0.47 * size + 12, size, erupt: tMagma });   // there from frame 0
+S.say(ctx, "How *volcanoes* work", { y: sa.y + 95, size: 116, at: tVolc - 0.1 });
+S.burst(ctx, sa.cx, gy - 0.72 * size, tMagma + 0.1, { radius: 300 });
+ctx.cam.to(tMagma, { y: ctx.cy + 70, z: 1.07 }, 0.9, "outBack");                  // punch in on the word
+S.creature("pip", { x: ctx.inner.x + 120, y: sa.y + 560, size: 190, look: [0.9, 0.6] })
+  .enter(0.15, "drop").feel("wow", tMagma + 0.2);
 ```
 
-No `S.guard` needed. Never use CSS transitions, timers or `Math.random` - use `V.makeRand`.
+Never use CSS transitions, timers, `Math.random` or `Date`: use `V.makeRand(seed)`.
 
-## `S.scene(root, { world })` → ctx
+## Timing: `S.when(phrase, frac?, after?)`
 
-| world | look |
-|---|---|
-| `space` | deep violet cosmos, nebula glows, twinkling stars, dust |
-| `sky` | bright day: gradient sky, rotating sun, drifting clouds, layered hills with trees (has ground) |
-| `dusk` | purple→peach sunset, big low sun, mountain silhouettes (has ground) |
-| `night` | indigo night, glowing moon, stars, lit city skylines |
-| `micro` | teal liquid, out-of-focus cells, rising bubbles |
-| `body` | warm red interior, drifting blood cells |
-| `ocean` | underwater blue, swaying light rays, bubbles, sandy floor |
-| `studio` | indigo stage with slowly turning rings - data and numbers |
-| `none` | nothing (e.g. for `S.zoomThrough`, which paints its own worlds) |
+Returns when `phrase` is spoken (its first word's start minus 0.15 s), searching from `after`.
+Prefer it to `V.at`: if the word is not in this shot's narration it lands at `frac` of the shot
+(default 0.3) **and reports an error** (`kit scene check` lists it), where `V.at` silently falls
+back to an estimate or to 0. Entrances need about 0.4 to 0.6 s, so `S.when` is already the right
+start for a pop. `S.syncTimes(words, { lead })` returns ordered start times for a list of words
+(missing ones spread evenly).
 
-ctx fields: `W, H, cx, cy, safe, portrait, square, landscape, tone ("light"|"dark")`,
-`horizon`, `groundY(x)` (only sky/dusk - y of the hill surface at x),
-layers (SVG `<g>`): `bg` (static), `far` (parallax 0.25), `mid` (0.6), `world` (1, default parent),
-`front` (1.15), `fx` (particles); `ui` (HTML text layer, no camera), `defs`, `svg`, and
-`cam` - the camera:
+## `S.scene(root, opts)` returns ctx
+
+opts: `world` (below), `drift` (camera float in du, default 24; 0 locks it), `ambient` (world life:
+0 off, 1 default, up to 3), `seed`.
+
+| world | look | ambient life |
+| --- | --- | --- |
+| `space` | deep violet cosmos, nebula glows, twinkling stars | breathing nebulae, dust, shooting streaks |
+| `sky` | bright day, sun, layered hills with trees (has ground) | sailing clouds, birds, breathing light |
+| `dusk` | purple to peach sunset, low sun, mountains (has ground) | pink clouds, birds, breathing sun glow |
+| `night` | indigo night, moon, lit city skylines | flickering windows, shooting streaks |
+| `micro` | teal liquid, out-of-focus cells | drifting glows, bubbles, plankton |
+| `body` | warm red interior, blood cells | flowing cells, a slow heartbeat glow |
+| `ocean` | underwater blue, light rays, sandy floor | swaying rays and weeds, bubbles |
+| `studio` | indigo stage with turning rings: data and numbers | floating confetti shapes, breathing lights |
+| `none` | nothing (for `S.zoomThrough`, which paints its own worlds) | none |
+
+Aliases: `meadow`/`day`/`nature` (sky), `cosmos`/`galaxy` (space), `underwater`/`sea` (ocean),
+`city` (night), `cells` (micro), `blood` (body), `data` (studio), `sunset` (dusk). Unknown names
+use `studio`.
+
+ctx fields: `W, H, cx, cy, safe, inner, portrait, square, landscape, tone ("light"|"dark"),
+horizon, groundY(x)` (only `sky` and `dusk`, else null: the y of the ground surface at x),
+`worldName`, `root`, and the layers (SVG `<g>`): `bg` (static), `far` (parallax 0.25), `mid`
+(0.6), `world` (1, the default parent), `front` (1.15), `fx` (particles); `ui` (HTML text layer,
+no camera), `defs`, `svg`, and `cam`, the camera:
 
 ```js
-ctx.cam.to(t, { x, y, z }, dur = 1.2, ease = "inOut"); // pan/zoom (zoom interpolates in log space)
-ctx.cam.push = 0.035;   // slow push-in across the scene (default); ctx.cam.breathe = 0.014
+ctx.cam.to(t, { x, y, z }, dur = 1.2, ease = "inOut");   // pan/zoom (zoom interpolates in log space)
+ctx.cam.push = 0.035;   // slow push-in across the shot (default); ctx.cam.breathe = 0.014 (zoom wave)
+ctx.cam.drift = 24;     // elliptical float in du (default); 0 locks the camera
 ```
-Camera x/y are the world point at the frame centre (default `W/2, H/2`), z = zoom (1).
 
-## Actors (everything returned by illus / creature / morph / say / tag / bigNumber)
+Camera x/y are the world point at the frame centre (default `W/2, H/2`), z = zoom (1). Keyframes
+chain: `to` from the previous keyframe's values.
 
-Chainable; times in seconds; all motion composes.
+## Actors
+
+Everything returned by `S.illus`, `S.creature`, `S.morph`, `S.say`, `S.tag`, `S.bigNumber`,
+`S.bubble` and `S.actor` is an actor. Chainable; times in seconds; all motion composes.
 
 | Method | Effect |
-|---|---|
-| `.at(x, y)` `.size(s)` `.rot(deg)` `.alpha(o)` | Base placement (`size` is a scale factor; illus are 200 du at 1) |
-| `.enter(t, kind?, dur?)` | `pop` (elastic overshoot, default) `grow` `rise` `drop` (bounces in from above) `slide-left` `slide-right` `spin` `fade` |
-| `.pop(t)` | Same as `.enter(t, "pop")` |
+| --- | --- |
+| `.at(x, y)` `.size(s)` `.rot(deg)` `.alpha(o)` | base placement (`size` is a scale factor; illustrations are 200 du at 1) |
+| `.enter(t, kind?, dur?)` | `pop` (elastic, default) `grow` `rise` `drop` (bounces in from above) `slide-left` `slide-right` `spin` `fade` |
+| `.pop(t)` | same as `.enter(t, "pop")` |
 | `.exit(t, kind?, dur?)` | `shrink` (default) or `fade` |
-| `.float(amp=10, period=3.4, rotAmp=2)` | Organic bob + sway. Give *everything* a float. |
-| `.spin(degPerSec)` `.pulse(amt, period)` | Continuous rotation / breathing scale |
-| `.to(t, { x, y, s, r, o }, dur=0.8, ease="inOut")` | Keyframed move (s = scale). Eases: `pop outBack outCubic inOut inCubic outExpo bounce linear` |
-| `.hook(fn(t, state))` | Extra per-frame logic (pure in t) |
-| `.radius()` | Current radius in du (illus/creature) |
+| `.float(amp=10, period=3.4, rotAmp=2)` | organic bob and sway (replaces the default float) |
+| `.spin(degPerSec)` `.pulse(amt, period)` | continuous rotation / breathing scale |
+| `.to(t, { x, y, s, r, o }, dur=0.8, ease="inOut")` | keyframed move (s = scale). Eases: `pop outBack outCubic out inOut inCubic outExpo bounce linear` |
+| `.along(connector, t, dur, ease?)` | travel along an `S.connector` path (or anything with `point(q)`) |
+| `.hook(fn(t, state))` | extra per-frame logic (pure in t; `state` has x, y, s, r, o you may change) |
+| `.radius()` | current radius in du (illustrations, creatures) |
 
-`S.actor(node)` wraps any SVG element you drew (draw it centred on 0,0) into an actor;
-`S.actor(el, true)` for an HTML element in `ctx.ui`.
+**Idle life by default:** illustrations float gently (one standing on a `sky`/`dusk` ground line
+breathes instead, `pulse`), morphs float, headlines, tags, numbers and bubbles bob a little.
+Pass `float: false` in the options to keep one still. Calling `.float()` replaces the default.
 
-## Illustrations - `S.illus(name, opts)`
+`S.actor(node)` wraps any SVG element you drew (draw it centred on 0, 0); `S.actor(el, true)` for
+an HTML element you put in `ctx.ui`.
+
+## Illustrations: `S.illus(name, opts)`
 
 opts: `{ x, y, size (diameter du, default 200), color, color2, parent (default ctx.world),
-shadow: "glow"|"long"|"ground"|"none" (auto by world), seed, face (bacteria/virus/drop/sun) }`.
-Each illustration is animated on its own (earth rotates, galaxy spins, DNA twists, flames flicker,
-clocks tick, neurons fire, smoke rises…). List: `S.illusNames()`.
+shadow: "glow"|"long"|"ground"|"none" (auto by world), seed, face (bacteria/virus/drop/sun/cloud),
+float }`. Each illustration animates itself (earth rotates, galaxy spins, DNA twists, flames
+flicker, clocks tick, lava flows, smoke rises). An illustration's base is `actor.bottom / 200 x size`
+below its centre (0.47 for `mountain` and `volcano`, 0.5 for most others), which is how you stand it
+on `ctx.groundY(x)`. `S.illusNames()` lists them all.
 
 - **Cosmos:** `planet` (opts `ring`, `color`, `color2`), `saturn`, `gasgiant`, `mars`, `earth`, `moon`, `sun`, `star`, `galaxy`, `blackhole`, `rocket`, `satellite`
-- **Micro & life:** `cell`, `bacteria`, `virus`, `dna`, `molecule` (opts `atoms` 2–6), `atom`, `neuron`, `body` (opts `highlight`: brain|heart|lungs|stomach|gut), `brain`, `heart`, `pill`, `tree` (`fruit`), `sprout`, `flower`, `fish`, `people`
-- **World & things:** `city`, `house`, `factory`, `mountain`, `cloud` (`rain`), `wave`, `drop`, `flame`, `bolt`, `bulb`, `gear`, `clock` (`speed`), `blast`, `coin` (`symbol`), `cash`, `book`, `laptop`, `chip`, `magnet`, `trophy`
-- Unknown names (any shared icon name, e.g. `"shield"`) render as a shaded colour orb with the icon.
+- **Micro and life:** `cell`, `bacteria`, `virus`, `dna`, `molecule` (opt `atoms` 2 to 6), `atom`, `neuron`, `body` (opt `highlight`: brain, heart, lungs, stomach, gut), `brain`, `heart`, `pill`, `tree` (`fruit`), `sprout`, `flower`, `fish`, `people`
+- **World and things:** `city`, `house`, `factory`, `mountain`, `volcano` (opt `erupt`: time the lava fountain starts; `calm: true` for no smoke), `cloud` (`rain`), `wave`, `drop`, `flame`, `bolt`, `bulb`, `gear`, `clock` (`speed`), `blast`, `coin` (`symbol`), `cash`, `book`, `laptop`, `chip`, `magnet`, `trophy`
+- **Aliases:** `jupiter` (gasgiant), `globe`/`world` (earth), `lightbulb`/`idea` (bulb), `money` (cash), `dollar` (coin), `fire` (flame), `lightning` (bolt), `water` (drop), `person`/`crowd` (people), `building` (city), `microbe`/`germ` (bacteria), `computer` (laptop), `cpu` (chip), `award` (trophy), `time` (clock), `plant` (sprout), `lava`/`eruption`/`magma` (volcano), `explosion` (blast), `ocean`/`sea` (wave).
+- Unknown names draw a shaded orb; when the name is one of `S.shapes` (for example `shield`, `crown`) the orb carries that shape in white, otherwise a sparkle.
 
-`S.defineIllus(name, (g, o) => { …draw into g centred at 0,0, radius ≈ 100…; return { r: 100 } })`
-registers your own. Building blocks: `S.svgEl(tag, attrs, parent)`, `S.ball(parent, r, color)`
-(shaded sphere), `S.fvGrad(color)` (lit gradient fill), `S.fvGlow(color, alpha)` (radial glow fill),
+`S.defineIllus(name, (g, o, rand) => { ...draw into g centred at 0,0, radius about 100...; return { r, bottom, anim(t), glow } })`
+registers your own (`bottom` = local y of its base, `glow: true` skips the automatic glow).
+Building blocks: `S.svgEl(tag, attrs, parent)`, `S.ball(parent, r, color)` (shaded sphere),
+`S.fvGrad(color)` (lit gradient fill), `S.fvGlow(color, alpha)` (radial glow fill),
 `S.shade(c, p)` / `S.tint(c, p)` / `S.mix(a, b, p)`, `S.smoothPath(points)`, `S.sparkleD(r)`,
 `S.heartD(scale)`, `S.starD(r1, r2, n)`, `S.cloudD(w)`, `S.cuteFace(g, x, y, s)`.
 
-## Recurring cast - `S.creature(name, opts)`
+## Recurring cast: `S.creature(name, opts)`
 
-Round bird mascots, identical in every scene: **`pip`** (sunny yellow chick, curly tuft),
-**`nova`** (teal bird, pink crest, tail feathers), **`momo`** (violet owl, ear tufts, big eyes),
-**`zib`** (mint jelly blob with a glowing antenna - the micro-world guide).
-opts: `{ x, y, size (default 200 ≈ body diameter), parent, mood, look: [dx, dy] (−1…1), talk: true|false|[from, to], color }`.
+Round bird mascots, identical in every shot: **`pip`** (sunny yellow chick, curly tuft), **`nova`**
+(teal bird, pink crest), **`momo`** (violet owl), **`zib`** (mint jelly blob with a glowing antenna,
+the micro-world guide). Unknown names use `pip`.
+opts: `{ x, y, size (default 200, the body diameter), parent, look: [dx, dy] (-1 to 1),
+talk: true | false | [from, to], color }`. The feet are 0.53 x size below the centre.
 
-They blink, breathe, bob, flutter their wings and **talk automatically while words are spoken**
-(beak opens with the voice). Methods (plus all actor methods):
+They blink, breathe, flutter and **talk automatically while words are spoken**; give each speaker
+its own `talk: [from, to]` window in a dialogue. Methods (plus every actor method):
 
 | Method | Effect |
-|---|---|
-| `.feel(expr, t)` | `neutral` `happy` (^ ^ eyes) `wow` (big eyes, open beak, raised brows) `think` (looks up, one brow, head tilt) `sad` `excited` (happy + bouncing + flapping) |
-| `.look(dx, dy, t)` | Pupils glance (−1…1) |
-| `.wave(t, dur=1.6)` | Waves a wing |
-| `.hop(t, n=1)` | Hops n times |
-| `.talk(false)` | Silence (e.g. a second creature that listens) |
+| --- | --- |
+| `.feel(expr, t)` | `neutral` `happy` `wow` `think` `sad` `excited` (bouncing and flapping) |
+| `.look(dx, dy, t)` | pupils glance (-1 to 1) |
+| `.wave(t, dur=1.6)` | waves a wing |
+| `.hop(t, n=1)` | hops n times |
+| `.talk(false)` | silence (a listener) |
 
-`S.mini(parent, color, variant)` draws a cheap static mini creature (crowds); returns a `<g>` of radius ≈ 40.
+`S.mini(parent, color, variant)` draws a cheap static mini creature (crowds); returns a `<g>` of
+radius about 40 (wrap it with `S.actor` to move it).
 
-## Morphing - `S.morph(steps, opts)`
+## Speech bubbles: `S.bubble(ctx, text, opts)`
 
-`steps: [{ shape, color, at }]` - the silhouette liquid-morphs (matched 120-point outlines,
-aligned start, slight swirl, colour blend, squash on arrival) to each shape at its `at` time.
-opts: `{ x, y, size (default 300), dur (0.75), face }`. Shapes (`S.shapes`): `circle blob star sparkle
-heart drop leaf cloud hexagon triangle square bolt moon flower gear house arrow person tree bulb
-planet rocket brain virus cell shield crown fish`. `S.shapePath(name, scale)` → static path `d`.
-**Match-cut:** morph from a shape matching the outgoing illustration (e.g. `circle` for a planet)
-while `illus.exit()` hides it, then pop the next illustration as the morph lands.
+A white rounded card with a tail toward the speaker. opts: `{ from (a creature or [x, y]), x, y,
+at, until (it shrinks away), size (52), maxWidth, maxLines (3), color, em }`. Without `x, y` it
+sits above the speaker. Keep bubbles to 8 words; `*word*` is coloured.
 
-## Zoom through scales - `S.zoomThrough(ctx, levels, opts)`
+## Morphing: `S.morph(steps, opts)`
 
-`levels: [{ illus, label, world, color, size (fraction of short side, 0.52), focus: [x, y] }]`,
-outermost first. Each next world opens as a wobbly liquid portal inside the previous hero while
-the camera keeps zooming (log-scale, nested so every level stays crisp). `focus` is the point
-(in the hero's 200-du units) the camera dives into (default centre).
-opts: `{ times: [start of each transition], dur (1.6), K (scale step, 7) }`. Use `ctx` with
-`world: "none"`. Returns `{ z(t), levels: [{ g, inner, hero }] }`. Put labels/creatures on
-`ctx.front` / `ctx.ui`.
+`steps: [{ shape, color, at }]`: the silhouette liquid-morphs (matched outlines, slight swirl,
+colour blend, squash on arrival) to each shape at its `at` time. opts: `{ x, y, size (300), dur
+(0.75), face, float }`. Shapes (`S.shapes`): `circle blob star sparkle heart drop leaf cloud hexagon
+triangle square bolt moon flower gear house arrow person tree bulb planet rocket brain virus cell
+shield crown fish`. `S.shapePath(name, scale)` returns a static path `d`. Empty steps draw a circle.
+**Match-cut:** morph from a shape matching the outgoing illustration (`circle` for a planet) while
+`illus.exit()` hides it, then pop the next illustration as the morph lands.
 
-## Particles & effects
+## Zoom through scales: `S.zoomThrough(ctx, levels, opts)`
 
-- `S.particles(ctx, { kind, count, colors, speed, size, dir (deg), area: {x,y,w,h}, parent, opacity })` - 
-  kinds `dust stars bubbles sparks snow cells confetti`; stream endlessly (wrap-around).
-- `S.burst(ctx, x, y, t, { radius, count, size, colors, parent })` - ring + sparkles exploding outward.
-- `S.connector(ctx, x1, y1, x2, y2, { at, dur, bend, color, width, dash })` - curved dotted line that
-  draws itself; returns `{ path, mid, point(q) }` (use `point` to move something along it).
+`levels: [{ illus, label, world, color, size (share of the short side, 0.52), focus: [x, y] }]`,
+outermost first (up to 6). Each next world opens as a wobbly liquid portal inside the previous
+hero while the camera keeps zooming. `focus` is the point (in the hero's 200-du box) the dive goes
+into. opts: `{ times: [start of each dive], dur (1.6), K (scale step, 7) }`; start a dive about a
+second before its word. Use a ctx with `world: "none"`. Returns `{ z(t), level(t), times, K,
+levels: [{ g, inner, hero }] }`. Put labels on `ctx.ui` (tags) and creatures on `ctx.world`.
+
+## Particles and effects
+
+- `S.particles(ctx, { kind, count, colors, speed, size, dir (deg), area: {x, y, w, h}, parent, opacity })`:
+  kinds `dust stars bubbles sparks snow cells confetti`; they stream endlessly (wrap around). Returns
+  the update function. To show particles for part of a shot, give them `parent: S.svgEl("g", null, ctx.fx)`
+  and switch that group's display with `S.onT`.
+- `S.burst(ctx, x, y, t, { radius, count, size, colors, parent })`: ring and sparkles exploding outward.
+- `S.connector(ctx, x1, y1, x2, y2, { at, dur, bend, color, width, dash, head, parent })`: a dotted
+  curve that draws itself; returns `{ path, d, g, mid, point(q), len, exit(t) }`. Move something along
+  it with `actor.along(conn, at, dur)`.
 
 ## Friendly type (HTML layer, design-unit positions, centre-anchored)
 
-- `S.say(ctx, text, { x, y, at, size (96), maxWidth, maxLines (3), em, color, shadow, stagger, sync })` - 
-  heavy white headline, words pop in with elastic overshoot; `*word*` turns yellow. `sync: true`
-  pops each word when it is spoken.
-- `S.tag(ctx, text, { x, y, at, color, size (40), maxWidth, tone: "solid", float })` - rounded label pill with a colour dot.
-- `S.bigNumber(ctx, { value, from, prefix, suffix, decimals, at, dur, size (260), x, y, color })` - giant counting number.
+- `S.say(ctx, text, { x, y, at, size (96), maxWidth, maxLines (3), em, color, shadow, outline,
+  stagger, sync, weight, align, lineHeight, wordGap, float, clamp })`: heavy white headline, words pop
+  in with an elastic overshoot; `*word*` turns yellow; `sync: true` pops each word when it is spoken;
+  `outline: true` adds a navy outline for light backgrounds. Returns an actor with `w, h, size, lines`.
+- `S.tag(ctx, text, { x, y, at, color, size (48), maxWidth, maxLines (2), tone: "solid" | "light" |
+  "dark", enter, float, em, clamp })`: a rounded label pill with a colour dot. On a solid pill the
+  emphasis colour is chosen to contrast with the pill. Returns an actor with `w, h`.
+- `S.bigNumber(ctx, { value, from, prefix, suffix, decimals, at, dur, size (260), x, y, color,
+  maxWidth, float, clamp })`: a giant counting number; word suffixes longer than two letters
+  (`" million"`) are set smaller and white. It shrinks to fit `maxWidth` (default the safe width).
 
-All return actors (move with `.to`, hide with `.exit`).
+Text never shrinks below 44 px to fit: it takes up to two extra lines first. All of these return
+actors (move with `.to`, hide with `.exit`).
+
+## Layout helpers
+
+- `S.grid(box, n, cols)` returns `[{ x, y, w, h }]`: centres of n cells in rows of `cols` inside
+  `box` (default `ctx.inner`), the last row centred. For crowds, rows of icons and lists.
+- `S.measureBlock(text, { size, maxWidth, maxLines, weight })` returns `{ w, h, size, lines }`;
+  `S.measureText(text, size, weight)` one line's width. `S.safe()` is the safe area.
 
 ## Helpers
 
-`S.when(phrase, fracFallback, after)` → seconds; `S.syncTimes(keys)` (shared);
-`S.onT(fn(t))` per-frame function registered with the scene; `S.palette` (`ink night deep violet lilac
-pink rose coral orange sun cream mint green leaf teal aqua sky blue navy white brown sand grey red gold`)
- - palette names work anywhere a colour is accepted; `S.cast`, `S.worlds`, `S.illusNames()`, `S.worldFor(illusName)`.
+`S.onT(fn(t))` adds a per-frame function (pure in t); `S.palette` (`ink night deep violet lilac pink
+rose coral orange sun cream mint green leaf teal aqua sky blue navy white brown sand grey red gold
+yellow purple`): palette names work anywhere a colour is accepted; `S.colorOf(c, fallback)`;
+`S.cast`, `S.worlds`, `S.illusNames()`, `S.worldFor(illusName)`. `S.inspect(t)` returns the screen
+boxes of titles, labels, numbers, illustrations and creatures for the kit's safe-area check
+(particles and items inside a zoom are left out). `S.flush()` reports an entrance that is still
+running when the shot ends.
 
-## Engine notes (added with the engine)
+## Never still
 
-What the engine adds or settles beyond the API above. Everything above works as written.
+The kit's QA compares the picture every 0.1 s and flags any 0.3 s where the whole frame barely
+changes. Small bobs alone do not pass it; big moving shapes do. The engine gives you a floating
+camera, ambient world life and idle floats; on top of that:
 
-- **Square frames.** `title-landscape` and `big-number-world` use their stacked (tall) layout on 1:1;
-  `creature-explains` scales its side-by-side layout to the width.
-- **`S.say` extra options:** `outline: true` (navy outline, for text over a light world when the
-  scene world is dark, for example a sky panel in a split), `weight`, `align`, `lineHeight`, `wordGap`
-  (extra space between words in em, default 0.07). Returns an actor with `w`, `h`, `size`, `lines`.
-- **`S.tag` extra options:** `tone: "solid" | "light" | "dark"` (light = white pill with dark text;
-  default follows the world), `maxLines` (2), `enter` (entrance kind, default `pop`), `float: false`.
-  Returns an actor with `w`, `h`.
-- **`S.bigNumber`:** `maxWidth` (default the safe width) shrinks the number to fit. Word suffixes
-  longer than two letters (`" billion"`) are set smaller and white; short ones (`"%"`, `" h"`) stay big.
-- **`S.connector` returns** `{ path, d, g, mid, point(q), len, exit(t) }`; `exit(t)` fades the dotted
-  line out at t (use it after something has travelled along it). Option `head: false` drops the arrowhead.
-- **`S.particles` returns** its update function. Pass `parent: S.svgEl("g", null, ctx.fx)` and switch
-  that group with `S.onT` to show particles only for part of a scene.
-- **`S.zoomThrough` also returns** `level(t)` (0 at the first level, n - 1 at the last), `times`, `K`.
-- **`S.defineIllus(name, fn)`:** `fn(g, opts, rand)` returns `{ r, bottom, anim(t), glow }`;
-  `bottom` is the local y of the drawing's base (used to stand it on the ground), `glow: true` stops
-  the automatic glow shadow.
+- Give every key word a beat (pop, morph, burst, `ctx.cam.to` punch-in, creature reaction).
+- Keep the hero large: its float and the camera drift move a lot of pixels.
+- A shot that must be calm can lower `ambient` or `drift`, but then add your own motion.
+- Check with `kit render` and `kit qa` (the `motion` line).
+
+## Engine notes
+
+- **Square and wide frames** work with the same calls; `ctx.portrait`, `ctx.square` and
+  `ctx.landscape` tell you which one you are in. Reels are tall.
 - **Shadows (auto):** in `sky`/`dusk` an illustration whose base is near `ctx.groundY` gets a ground
   shadow, anything floating gets a soft glow; other worlds get a coloured glow.
-- **Illustration aliases:** `jupiter` (gasgiant), `globe`/`world` (earth), `lightbulb`/`idea` (bulb),
-  `money` (cash), `dollar` (coin), `fire` (flame), `lightning` (bolt), `water` (drop), `person`/`crowd`
-  (people), `building` (city), `microbe`/`germ` (bacteria), `computer` (laptop), `cpu` (chip),
-  `award` (trophy), `time` (clock), `plant` (sprout). Unknown names draw a shaded orb; when the name
-  is one of `S.shapes` (for example `shield`, `crown`, `heart`) the orb carries that shape in white,
-  otherwise a sparkle. There is no shared icon set in this repo.
-- **World aliases:** `meadow`/`day`/`nature` (sky), `cosmos`/`galaxy` (space), `underwater`/`sea`
-  (ocean), `city` (night), `cells` (micro), `blood` (body), `data` (studio), `sunset` (dusk).
-  Unknown names use `studio`.
-- **ctx extras:** `worldName`, `layers`, `root` (the scene element).
-- **Helpers:** `S.measureBlock(text, { size, maxWidth, maxLines, weight })` returns
-  `{ w, h, size, lines }` after fitting and balancing; `S.measureText(text, size, weight)`;
-  `S.safe()`; `S.colorOf(c, fallback)`; `S.templates`; `S.flush()`.
-- **`S.inspect(t)`** returns screen boxes of titles, labels, numbers, illustrations and creatures
-  for the tester. Decoration (swarms, particles, items inside a zoom or a scale stage) is left out.
+- The engine's internal scene functions (`S.templates`, `S.render`) are not for reels: every shot is
+  your own code. When a shot throws, `S.fallback` draws a simple picture so the render goes on, and the
+  error is in `__scene.errors`.
 
 ## Opening (`enter`, every style)
 
-A scene option, not a template prop. `"enter": "none"` makes the scene open on its built picture: frame 0 already shows the subject and the title instead of an empty build-in, so a reel's hook frame is never blank. Frame 0 shows the scene as it is at 1 s; it then runs at half speed until it meets the real clock at 2 s, so the opening never stands still, and after that time is untouched, so the voice and the word cues stay in sync (a cue in the first 2 s lands up to 1 s early). A number sets that start point in seconds (0 to 3). Give it to `core/build-scene.mjs --enter none`, or as `"enter"` in a scene's props (taken out before the template sees them). In custom code `V.enter` is the hold in seconds (0 for a normal build-in). Use it on the first scene of a reel; later scenes keep their build-in, which reads as the cut.
+A scene option, not a shot call. `"enter": "none"` makes the scene open on its built picture: frame
+0 already shows the subject and the title instead of an empty build-in, so a reel's hook frame is
+never blank. Frame 0 shows the scene as it is at 1 s; it then runs at three-quarter speed until it meets the
+real clock at 4 s, so the opening never stands still, and after that time is untouched, so the voice
+and the word cues stay in sync (a cue in the first 4 s lands up to 1 s early). A number sets that
+start point in seconds (0 to 3). In shot code `V.enter` is the hold in seconds (0 for a normal
+build-in). Use it on the first scene of a reel; later scenes keep their build-in, which reads as the
+cut. Either way, put the hero on screen from frame 0 in a reel's first shot.

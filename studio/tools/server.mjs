@@ -1,6 +1,6 @@
 // server.mjs · the local HTTP server reel pages are opened from (renders, stills, the live preview). Files stream straight from disk.
 // URL → folder, first match wins:
-//   /mode/…     studio/modes/<style>/…   the mode's runtime, parts and helpers
+//   /style/…    studio/styles/<style>/…   (/mode/… is the old name and still works)   the style's runtime, parts and helpers
 //   /fonts/…    studio/fonts/…           bundled fonts plus anything glyphs.py fetched
 //   /studio/…   studio/…                 the rest of the kit (three.js sits in studio/node_modules)
 //   /…          the reel folder           shots, build/, audio/, assets/
@@ -19,7 +19,7 @@ const CONTENT = {
 
 // the route table as [regex, folder]; the regex captures the rest of the path
 function routes(projectDir, style) {
-  return [[/^\/mode\/(.*)$/, `${SKILL}/modes/${style}`], [/^\/fonts\/(.*)$/, `${SKILL}/fonts`], [/^\/studio\/(.*)$/, SKILL], [/^\/(.*)$/, resolve(projectDir)]]
+  return [[/^\/(?:style|mode)\/(.*)$/, `${SKILL}/styles/${style}`], [/^\/fonts\/(.*)$/, `${SKILL}/fonts`], [/^\/studio\/(.*)$/, SKILL], [/^\/(.*)$/, resolve(projectDir)]]
     .map(([re, folder]) => [re, resolve(folder)]);
 }
 

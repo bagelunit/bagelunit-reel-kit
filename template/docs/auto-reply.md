@@ -2,7 +2,7 @@
 
 A reel that ends on "comment WORD and I'll send it" needs something that answers those comments: a short public reply and a DM with the resource. The kit's publisher (`publisher/`) can do it once you set it up and test it; `/comment-responder` writes the rule (the keyword, the public reply, the DM) with you. This page lists the ways to connect it for this brand. It is set up once per brand, per Instagram handle, with the brand owner's own accounts.
 
-**Be clear about the limit.** Automatic replies need Meta's approval of your app, which takes days to weeks and which nothing in the kit can speed up or skip (the Tech Provider step and the "Allowed usage" certification are legal clicks only you can make). Until then they stay in dry run, and you send each DM by hand or use a no-code tool (route B below).
+**Be clear about the limit.** Automatic replies need Meta's approval of your app, which takes days to weeks and which nothing in the kit can speed up or skip (the Tech Provider step and the "Allowed usage" certification are legal clicks only you can make). Until then they stay in dry run, and you send each DM by hand or use a no-code tool (route B below, ManyChat).
 
 ## Before anything goes live
 
@@ -34,7 +34,26 @@ The same publisher that posts your reels (`docs/connect.md` step 6) answers keyw
 
 Meta's side, and it takes days to weeks: Meta sends comment notifications only to an app that is **Live** with **Advanced Access** to the comments permission, which means passing **App Review** (a description and a screen recording for each permission), and production access needs **Business Verification**. In development mode Meta sends none, so nothing can be tested before that, and the account must be public. Before the permissions can even go into App Review, Meta asks the app's owner to become a **Tech Provider** (it cannot be undone), and a new review bundles every permission on the app into one submission, so remove the ones you do not need first (`docs/connect.md` step 7, point 4b). Claude does each of these in your browser and asks before sending anything to Meta: `docs/connect.md` step 7 has the order. Plan for it before you promise a keyword in a reel.
 
-### B. A no-code tool
+### B. ManyChat, or another no-code tool
+
+ManyChat is the no-code tool this kit is set up for (`brand.json` `cta.dm_tool: "manychat"`). It runs the "comment keyword, public reply, then DM" automation on its own servers, using its own approved Meta app, so you skip your own App Review.
+
+Set it up once per brand (Claude does each step in your browser, `docs/browser.md`, and stops at your login and at anything paid):
+
+1. Connect the brand's Instagram professional account to ManyChat. You sign in and approve Meta's permission screen yourself.
+2. Create an Instagram comment automation for one reel: trigger on a comment that contains the keyword (match it in any case), scoped to that reel, not to every post.
+3. Public reply: a short line with no link (rule 12). ManyChat can rotate a few versions so replies do not look identical.
+4. DM: the resource, with the link only in the DM. For a follow gate, send an opening message with a button first, then the link after they tap it.
+5. Test it from a second account before the reel goes live. Only then add the word to `brand.json` `cta.tested_keywords` (and to `cta.keywords` with what it sends).
+
+Rules that still apply with ManyChat:
+
+- The kit's own publisher must not answer the same keyword. Keep its comment mode off, or leave the keyword out of its `rules.json`, so nobody gets two replies.
+- One reel uses one keyword. Put the keyword in line 2 or 3 of the caption and in `out/first-comment.txt`, not as the caption's first words. Many identical public replies and captions that all open "Comment X" make a grid look automated.
+- The tool's prices, limits and which features are paid change: check them on its pricing page before you rely on them. Tools like this have been reported to trigger Instagram restrictions on some accounts, so turn it on for one low-stakes reel first.
+- The DMs only state what is in `brand/facts.md` and go only to people who commented (rules 1 and 6).
+
+Any other no-code comment-to-DM tool follows the same steps. Set `cta.dm_tool` to its name.
 
 A no-code comment-to-DM tool connects to an Instagram professional account and runs a "comment keyword, reply, then DM" automation on its own servers. You connect the account and paste in the rule from `/comment-responder`. Check the tool's current price and terms first: such tools typically cost about $15 to $40 a month, billed per contact or per message, and which features are paid differs (some charge for the public reply). This route skips your own App Review, because the tool uses its own approved Meta app. There are reports of Instagram restricting accounts after one of these tools is connected, so turn it on for one low-stakes reel first and test it from a second account.
 

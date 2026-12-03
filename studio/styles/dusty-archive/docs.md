@@ -1,95 +1,132 @@
-# Dusty Archive engine - custom-mode API (`S`)
+# Dusty Archive engine: the drawing API (`S`) for shot code
 
-The scene is an archive desk filmed by a slow camera. Coordinates are **world px**: by default the
-world is exactly `V.width × V.height` (at camera zoom 1 a world px is a screen px). Items are placed
-with `x,y` (top-left) or `cx,cy` (centre), a width `w` and a small rotation `rot` (degrees). Every
-item returns `{ el, x, y, w, h, rot, rect, point(fx, fy) }` - `point` gives the world position of a
-fraction of the item (rotation included). All `at` values are seconds (use `V.at("word")`).
+A scene is an archive desk filmed by a slow camera. Your shot file is the body of `function scene(V, S, root)`:
+lay materials on the desk, bring them in on the spoken words, move the camera, add a few screen overlays.
 
-## Skeleton
+- **World px.** By default the world is exactly `V.width x V.height` (1080 x 1920 on a reel) and at camera zoom 1 a
+  world px is a screen px. Items take `x, y` (top-left) or `cx, cy` (centre), a width `w` and a small rotation `rot`
+  (degrees). An item with no position is centred on the safe area.
+- **Every item** returns `{ el, x, y, w, h, rot, rect, point(fx, fy), local(lx, ly), sub(lx, ly, lw, lh) }`:
+  `point` is the world position of a fraction of the item, `local` of item px, `sub` a world rect of a part of it
+  (rotation included). Anything with `x, y, w, h` (an item, `item.rect`, `S.bounds(...)`, `S.slots(...)[i]`) can be
+  handed to the camera.
+- **Time.** Every `at` is in seconds and comes from the words: `V.at("word")`, `V.at("word", after)`. Never type
+  seconds. A word that is not in the narration falls back to an estimate (or 0), so copy cue words exactly from the
+  scene's narration.
+- **The safe area** on a tall frame is x 60..960, y 250..1620 (the right ~120 px and bottom ~300 px are under the
+  platform buttons and caption). The camera, the overlays, `S.slots` and default positions all keep to it.
+
+## Skeleton (the starter)
 
 ```js
-S.desk(root);                                              // wood desk, lamp, grain, dust, vignette
-const t1 = V.at("Lincoln"), t2 = V.at("letter", t1);
-const ph = S.photo({ subject: "portrait", tone: "sepia", cx: V.width * 0.36, cy: V.height / 2, w: V.s(620), rot: -2, caption: "Springfield, 1860" });
-S.place(ph, 0.1, "develop");
-const lt = S.letter({ text: "I am not bound to win, but I am bound to be true.", cx: V.width * 0.72, cy: V.height / 2, w: V.s(560), rot: 2, writeAt: t2 });
-S.place(lt, t2 - 1.2, "slide");
-S.camera.panZoom({ rect: ph.imgRect() }, 0, t2 - 1.2, { from: { fx: 0.5, fy: 0.5, zoom: 1 }, to: { fx: 0.5, fy: 0.35, zoom: 1.3 } });
-S.camera.focus(lt, t2 - 1, 1.6, { fill: 0.9 });
-S.lowerThird("Abraham Lincoln", { sub: "Illinois, 1860", at: t1 - 0.2 });
+S.desk(root);
+const tApril = V.at("April"), tShip = V.at("Titanic", tApril), tBig = V.at("largest", tShip);
+const [slot] = S.slots(1, { lower: true, top: true });          // safe area minus the date-stamp and lower-third bands
+const ph = S.photo({ subject: "ship", tone: "sepia", cx: slot.cx, cy: slot.cy, w: slot.w * 0.92, rot: -1.5, caption: "Southampton, 1912", tape: true });
+S.clutter(ph.rect, { tone: "sepia", count: 4 });
+S.place(ph, 0, "develop", { dur: Math.max(1, tShip - 0.2) });
+S.camera.push(ph, 0, null, { from: 0.86, to: 1.1, anchorTo: [ph.focus.fx, 0.42], lower: true, top: true, cut: true });
+S.dateStamp("April 10, 1912", { sub: "Southampton", at: tApril - 0.1, end: tBig - 0.4 });
+S.lowerThird("The Titanic", { kicker: "Maiden voyage", sub: "Southampton to New York", at: tShip, end: tBig - 0.3 });
+S.pullQuote("the *largest* moving object ever built", { at: tBig, pos: "bottom" });
 ```
 
-## Desk & camera
+Worked shots with other techniques are in `examples/` (see the end of this page).
+
+## Desk and layout
 
 | Call | Does |
 |---|---|
-| `S.desk(root, { surface, width, height, lamp:{x,y,r}, camera:{x,y,zoom}, drift, grain, flicker, dust, scratches, letterbox })` | Creates the world. surface: `wood` (default), `felt`, `cork` (evidence board), `leather`, `lightbox`, `black`. `width/height` make a bigger world (e.g. a long timeline). Call first. |
-| `S.camera.focus(itemOrRect, at, dur, { fill, zoom, cover, anchor:[fx,fy], ease })` | Glide so the item fills `fill` (0.86) of the frame. `dur: 0.01` = cut. |
-| `S.camera.panZoom(itemOrRect, at, dur, { from:{fx,fy,zoom}, to:{fx,fy,zoom}, cut })` | Classic pan-and-zoom across an item (zoom 1 = fill the frame). Use `{ rect: photo.imgRect() }` to move over the image only. `cut:false` glides in from the current shot. |
+| `S.desk(root, { surface, width, height, lamp:{x,y,r}, camera:{x,y,zoom}, drift, grain, flicker, dust, scratches, letterbox })` | Creates the world. Call first. surface: `wood` (default), `felt`, `cork` (evidence board), `leather`, `lightbox`, `black`. `width/height` make a bigger world (a long timeline). `drift` 0..2 is the handheld sway (default 1). |
+| `S.slots(n, { lower, top, gap, dir: "column"\|"row", weights:[...] })` | `n` rects `{x, y, w, h, cx, cy}` that share the safe content area: a column on a tall frame, a row on a wide one. `lower: true` leaves the lower-third band free, `top: true` the date-stamp band. Use them for `cx, cy, w` of your items. |
+| `S.bounds(a, b, ...)` | One world rect around several items or rects (arrays are fine). For the camera: `S.camera.focus(S.bounds(photo, card), ...)`. |
+| `S.safe()`, `S.contentRect({ lower, top })` | Screen rects: the safe area, and the part the camera frames things into. |
+
+## Camera
+
+The camera is what makes this style. Keep it moving: a push that creeps until the end of the scene is better than a
+move that lands and stops. Moves are slow (0.8 to 3 s, `inOutSine`); the drift, gate weave, grain and lamp flicker
+run on top.
+
+| Call | Does |
+|---|---|
+| `S.camera.push(item, at, dur, { from, to, anchor:[fx,fy], anchorTo:[fx,fy], lower, top, cut, glide, ease })` | **The default move.** Glides to the item at `from` fill (0.84) of the safe content area, then creeps to `to` fill (from x 1.14) until `at + dur` (`dur: null` = to the end of the scene). `anchor`/`anchorTo` move the point of interest during the creep. `cut: true` starts on the first framing instead of gliding to it. |
+| `S.camera.focus(item, at, dur, { fill, zoom, cover, anchor:[fx,fy], lower, top, ease })` | Glide so the item fills `fill` (0.86) of the safe content area, then hold (the drift keeps it alive; follow it with a `push` if the hold is long). `dur: 0.01` is a cut. |
+| `S.camera.follow(t => ({ x, y, zoom? }), at, { zoom, within: item, lower, top, blend })` | Ride a moving point (a map route head, a typing head) with the point kept inside the safe area. `within` keeps the close-up from sliding off the item (no bare desk at the edge). |
+| `S.camera.panZoom(item, at, dur, { from:{fx,fy,zoom}, to:{fx,fy,zoom}, cut })` | Classic pan-and-zoom where zoom 1 covers the **whole frame**. On a 9:16 frame that is a very deep zoom into a landscape print (soft and grainy): prefer `push`, or use it on `photo.imgRect()` of a tall print. |
 | `S.camera.to(x, y, zoom, at, dur, { ease, rot })` | Free move in world px. |
-| `S.camera.wide(at, dur, { fill })` | Show the whole world. |
-| `S.camera.track(t => ({ x, y, zoom }), at, blend)` | Follow something moving (e.g. a map route head). |
-| `S.camera.shake(at, amp, dur)` | Table thump (stamps, slams). `S.camera.drift(0..2)` handheld amount. |
-| `S.place(item, at, style, { from, dur })` | Entrance: `slide` (pushed in from a side, settles), `drop`, `develop` (photo develops from white), `spin` (newspaper), `fade`, `none`. |
-| `S.removeItem(item, at)` | Lift an item away. |
+| `S.camera.wide(at, dur, { fill, safe, lower, rect })` | Show the whole world (or `rect`); `safe: true` fits it into the safe area. |
+| `S.camera.track(t => ({ x, y, zoom }), at, blend)` | Raw follow: the point goes to the frame centre (not the safe centre). Prefer `follow`. |
+| `S.camera.set(x, y, zoom, rot)`, `S.camera.state(item, { fill, cover, anchor, lower, top })` | The state at t = 0; the state a `focus` would move to (use `set(...)` with it to open on a framing). |
+| `S.camera.shake(at, amp, dur)`, `S.camera.drift(0..2)` | Table thump (stamps already shake); handheld amount. |
+| `S.camera.at(t)`, `S.camera.toScreen(x, y, t)` | Read the camera; project a world point to the screen. |
+
+## Entrances
+
+| Call | Does |
+|---|---|
+| `S.place(item, at, style, { from, dur, rot })` | `slide` (pushed in from the nearest side, settles), `drop`, `develop` (a print comes up from blank paper; give it a long `dur`), `spin` (newspaper), `fade`, `rise`, `none` (there from the start). An item with no `place` is there from frame 0. |
+| `S.removeItem(item, at, { to, dur })` | Lift an item away. |
+
+Put something on the desk at frame 0 (`place(item, 0, ...)`): an empty desk is a bad first frame.
 
 ## Archival materials
 
 | Call | Returns / notes |
 |---|---|
-| `S.photo({ subject, tone, cx, cy, w, rot, caption, border, mounts, tape, damage, aspect, seed })` | Print with white/cream/black border, corner mounts, grain, scratches. Subjects: `S.subjectIds` (portrait, portrait-woman, group, crowd, city, street, building, ship, train, factory, landscape, aircraft, bridge). Tones: `sepia`, `silver`, `cyanotype`, `faded`, `modern`. Adds `.focus` (point of interest), `.imgRect()`. |
-| `S.document({ header, title, date, to, from, subject, ref, body, redact:[…], classification, typeAt, typeEnd, clip })` | Typewritten page; the text types itself between `typeAt` and `typeEnd`, redaction bars sweep over `redact` phrases. `.lines[i].start`, `.lineFy(line)`, `.typedEnd`. |
-| `S.stamp(item, text, { at, color: red\|blue\|black, fx, fy, rot })` | Rubber stamp thump (with camera shake). |
-| `S.newspaper({ name, date, headline, subhead, kicker, subject, caption, price, tone })` | Front page. `.headlineAt`, `.headlineRect`, `.photoAt`. |
-| `S.map({ title, terrain: continent\|coast\|islands\|inland, places:[{name,date,x,y}], w, h })` | Parchment map. `map.drawPlaces(times)`; `const r = map.route(times, { style: land\|sea\|air\|rail })` → `r.head(t)` for the camera. `map.placeAt(i)`. |
-| `S.indexCard({ title, lines, color: white\|manila\|pink\|blue, typed })` | Ruled index card. |
-| `S.pin(item, fx, fy)` → world point; `S.string(p1, p2, { at, dur, color })` | Push-pins and red investigation string. |
-| `S.letter({ text, salutation, signoff, signature, date, place, writeAt, writeEnd })` | Handwritten letter written line by line in sync with the words. `.end`, `.lineCenter(i)`. |
-| `S.ledger({ title, year, lines })` | Ruled ledger. `ledger.row(line, label, value, at, { prefix, suffix, decimals, total })`. `S.inkCircle(item, fx, fy, fw, fh, at)` circles something in red ink. |
-| `S.filmstrip({ frames:[{subject,tone}], frameW, x, y })` | 35mm strip; `.frameRect(i)`. Move it with `tl.to(strip.el, { x }, …)`. |
-| `S.envelope`, `S.loupe`, `S.pen`, `S.stain`, `S.tape`, `S.paperclip`, `S.clutter(rect)` | Desk props; `S.clutter` scatters old prints/papers around a rect. |
-| `S.textCanvas(parent, text, { size, font, style, weight, color, width, maxLines, align })` | Printed text on paper (canvas, crisp under zoom). `S.fonts.serif / times / type`. |
+| `S.photo({ subject, tone, cx, cy, w, rot, caption, border, mounts, tape, damage, aspect, crease, seed })` | A print with border, corner mounts, grain and scratches. Subjects: `S.subjectIds` (portrait, portrait-woman, group, crowd, city, street, building, ship, train, factory, landscape, aircraft, bridge; aliases like `liner`, `plane`, `town` work). Tones: `sepia`, `silver`, `cyanotype`, `faded`, `modern`. border: `cream`, `white`, `deckle`, `mount`, `none`. On a tall frame people are 4:5 prints, wide subjects 1.1:1 (`aspect` overrides). Adds `.focus {x, y, fx, fy}` (point of interest), `.imgRect()`. |
+| `S.document({ header, title, date, to, from, subject, ref, body, redact:[...], classification, typeAt, typeEnd, cpl, paper, clip })` | A typed page that types itself between `typeAt` and `typeEnd`. `redact` phrases get black bars (a phrase that wraps across lines is found whole). Returns `.lines`, `.bodyLines`, `.head(t)` (typing position, for `follow`), `.find(phrase)` (local rects of a phrase: feed them to `underline` / `inkCircle`), `.redactAt(t)`, `.typedEnd`, `.size`, `.adv`. `cpl` sets characters per line (fewer = bigger type; 26 to 32 reads well close up on a reel). paper: `memo`, `letter`, `news`, `card`, `manila`. |
+| `S.stamp(item, text, { at, color: red\|blue\|black\|green\|violet, fx, fy, rot, size, shake })` | Rubber stamp thump (with camera shake). |
+| `S.underline(item, rect, at, { color, width, dur, double })` or `S.underline(item, fx0, fx1, fy, at, o)` | Red pencil underline, drawn on at `at`. |
+| `S.inkCircle(item, rect, at, o)` or `S.inkCircle(item, fx, fy, fw, fh, at, o)` | Circles something in red ink. |
+| `S.newspaper({ name, date, headline, subhead, kicker, subject, caption, price, tone })` | Front page. `.headlineAt`, `.photoRect`. Bring it in with `place(paper, t, "spin")`. Invent the masthead. |
+| `S.map({ title, terrain: continent\|coast\|islands\|inland, places:[{ name, date, x, y }], w, h })` | Parchment map; `x, y` are fractions of the sheet (keep the first place below the title box, y > 0.2). `map.drawPlaces(times)` inks the places in; `const r = map.route(times, { style: land\|sea\|air\|rail })` draws the route, `r.head(t)` is its moving head. `map.placeAt(i)`, `map.places`. Up to 8 places. |
+| `S.letter({ text, salutation, signoff, signature, date, place, writeAt, writeEnd })` | Handwritten letter written line by line in sync with the spoken words. `.end`, `.lines`, `.lineCenter(i)`, `.pen(t)`. |
+| `S.ledger({ title, year, lines })` | Ruled ledger. `ledger.row(line, label, value, at, { prefix, suffix, decimals, total })`, `ledger.figure(value, at, dur, { prefix, suffix, decimals, fy })` (a big counted number), `ledger.source(text, at)`. |
+| `S.indexCard({ title, lines, color: white\|manila\|pink\|blue, typed, w })` | Ruled index card. |
+| `S.labelStrip(text, { h, w, maxW, cx, cy, rot, color: white\|manila })` | Typed label strip (case titles, year tags). |
+| `S.pin(item, fx, fy)` -> world point; `S.string(p1, p2, { at, dur, color })` | Push-pins and red investigation string. |
+| `S.filmstrip({ frames:[{subject, tone}], frameW, x, y, vertical, tone })` | 35mm strip; `vertical: true` for tall videos. `.frameRect(i)`, `.frameCenter(i)`. |
+| `S.envelope`, `S.loupe`, `S.pen`, `S.stain`, `S.tape`, `S.paperclip`, `S.clutter(rect, { count, kinds, tone })` | Desk props; `S.clutter` scatters old prints and papers around a rect (dressing that the checks ignore). |
+| `S.paper(parent, w, h, { kind, edge, age, stain, creases, seed })`, `S.photoImage(subject, tone, w, h, seed)`, `S.textCanvas(parent, text, { size, font, style, weight, color, width, maxLines, align })` | Lower-level painters for custom props. `S.fonts.serif / times / type / hand`. |
 
-## Screen overlays (not affected by the camera)
+Text painted on the desk is only readable when the camera brings it close: on a reel a typed line needs roughly
+40 px on screen, so frame a page at its readable size (`follow` the typing head, `push` on the part that is said).
+
+## Screen overlays (not under the camera)
 
 | Call | Does |
 |---|---|
-| `S.lowerThird(title, { sub, kicker, at, end, align })` | Serif small-caps lower-third with a gold rule. |
-| `S.dateStamp(text, { sub, at, end, pos: tl\|tr\|bl\|br })` | Typed Courier date stamp. |
-| `S.subtitle(text, { at, end })` | Italic documentary subtitle. |
-| `S.titleCard(title, { kicker, sub, date, at, titleAt })` | Centred chapter title. |
+| `S.lowerThird(title, { sub, kicker, at, end, align, size })` | Serif small-caps lower-third with a gold rule, at the bottom of the safe area. |
+| `S.dateStamp(text, { sub, at, end, pos: tl\|tr\|bl\|br, size, scrim })` | Typed Courier date stamp. At `bl`/`br` it steps up above a lower-third that is on screen. |
+| `S.subtitle(text, { at, end, y, size })` | Italic documentary subtitle (also steps above a lower-third). |
+| `S.pullQuote(text, { at, end, by, pos: top\|center\|bottom, y, size, italic, words, step })` | A big quote whose words appear as they are spoken; `*word*` is set in gold, `by` adds an attribution. The hook line of a reel, or the one sentence to remember. |
+| `S.titleCard(title, { kicker, sub, date, at, titleAt, end })` | Centred chapter title. |
 | `S.fadeIn(at, dur)`, `S.fadeOut(at, dur)` | From / to black. |
 
-`S.stage(root)` also works (desk + a padded flex column on top, for the shared helpers below), but
-prefer materials on the desk. Templates from code: e.g. `S.render("photo-pan", root, { subject: "ship" })`.
+One overlay at a time per band: the top band (date stamp), the middle (title card, centred quote), the bottom band
+(lower-third, subtitle, bottom quote). End one before the next starts in the same band.
 
-## Engine additions (dusty-archive engine.js)
+## Hooks for custom code
 
-Everything above works as written. These extras exist too:
-
-| Call | Does |
-|---|---|
-| `S.camera.set(x, y, zoom, rot)` | Camera state at t = 0 (before any move). |
-| `S.camera.at(t)`, `S.camera.toScreen(x, y, t)`, `S.camera.state(itemOrRect, { fill, cover, anchor, target, lower })` | Read the camera, project a world point, or get the state a `focus` would move to. |
-| `S.camera.wide(at, dur, { fill, safe, lower, rect })` | `safe: true` fits the world (or `rect`) into the safe area instead of the full frame; `lower: true` leaves room for a lower-third. |
-| `S.place(item, at, "rise")` | Extra entrance: fades in while rising a little. `develop` keeps the print opaque and brings the image up from blank paper. |
-| `S.document({ ..., cpl, paper, clip })` | `cpl` characters per line (default: the largest type that fits the page), `paper` (`memo`, `letter`, `news`, `card`, `manila`), `clip: true` adds a paperclip. Returns also `.head(t)` (typing position), `.bars` (redactions) and `.redactAt(t)`. |
-| `S.letter(...)` | Returns also `.lines` (with `start`, `dur`) and `.pen(t)` (where the nib is). Lines with spoken words are written while they are said. |
-| `ledger.figure(value, at, dur, { prefix, suffix, decimals, fy })` | A big counted number on the first page; returns `{ at, end, rect() }`. `ledger.source(text, at)` writes a source note. |
-| `S.newspaper(...)` | Also `.photoRect`, `.headlineLocal`, `.photoLocal`. |
-| `S.map(...)` | `.places` (with `lx, ly` page positions). Labels are placed on the side of each dot that crosses the route least. |
-| `S.filmstrip({ ..., vertical, tone })` | `vertical: true` stacks upright frames down the strip (tall videos). `.frameLocal(i)`, `.frameCenter(i)`. |
-| `S.labelStrip(text, { h, w, maxW, cx, cy, rot, color: white\|manila })` | Typed label strip (case titles, year tags). |
-| `item.sub(lx, ly, lw, lh)`, `item.local(lx, ly)` | World rect / point of a part of an item (local px from its top-left, rotation included). |
-| `S.paper(parent, w, h, { kind, edge: straight\|deckle\|torn, age, stain, creases, seed })` | Paint an aged sheet into any element. |
-| `S.photoImage(subject, tone, w, h, seed)` | The bare toned photograph as a canvas (no border). |
-| `S.onFrame(fn)` | Run `fn(t)` every frame after the engine's own updates. |
-| `S.safe()`, `S.contentRect({ lower, top })`, `S.tones`, `S.templates` | Layout helpers and lists. |
+`S.onFrame(fn)` runs `fn(t)` every frame after the engine's own updates (use `V`'s seeded random, never
+`Math.random` or `Date`). `S.tones`, `S.subjectIds`, `S.templates` are lists; `S.render(id, root, props)` runs one of
+the engine's internal template scenes (not used to plan a reel).
 
 Kept simple on purpose: photographs are drawn shapes (soft, grainy, toned), not photo-real; faces are generic
 studio busts; the "modern" tone is a cool-tinted grey, not full colour; the loupe does not magnify.
 
+## Examples (`examples/`)
+
+| File | Technique |
+|---|---|
+| `01-secret-memo.js` | A typed memo read close: `follow` on `memo.head(t)`, a wrapped `redact` phrase, `memo.find()` + `S.underline`, a stamp, a pull-back `push` and a top `pullQuote`. |
+| `02-voyage-map.js` | A journey: `map.drawPlaces` and `map.route` on the spoken place names, `follow` with `within: map`, a closing wide `push` and lower-third. |
+| `03-evidence-board.js` | A cork board: suspects `drop` in as they are named, `S.pin` + `S.string`, `focus` on `S.bounds(photo, card)` per name, `inkCircle` + `stamp` on the one that matters, a bottom `pullQuote`. |
+
+Each has a matching `.txt` narration. To try one: copy the `.js` into a reel's `scenes/` and its `.txt` words into
+`script.txt` and the scene's `narration`.
+
 ## Opening (`enter`, every style)
 
-A scene option, not a template prop. `"enter": "none"` makes the scene open on its built picture: frame 0 already shows the subject and the title instead of an empty build-in, so a reel's hook frame is never blank. Frame 0 shows the scene as it is at 1 s; it then runs at half speed until it meets the real clock at 2 s, so the opening never stands still, and after that time is untouched, so the voice and the word cues stay in sync (a cue in the first 2 s lands up to 1 s early). A number sets that start point in seconds (0 to 3). Give it to `core/build-scene.mjs --enter none`, or as `"enter"` in a scene's props (taken out before the template sees them). In custom code `V.enter` is the hold in seconds (0 for a normal build-in). Use it on the first scene of a reel; later scenes keep their build-in, which reads as the cut.
+A scene option, not a template prop. `"enter": "none"` makes the scene open on its built picture: frame 0 already shows the subject and the title instead of an empty build-in, so a reel's hook frame is never blank. Frame 0 shows the scene as it is at 1 s; it then runs at three-quarter speed until it meets the real clock at 4 s, so the opening never stands still, and after that time is untouched, so the voice and the word cues stay in sync (a cue in the first 4 s lands up to 1 s early). A number sets that start point in seconds (0 to 3). Give it to `core/build-scene.mjs --enter none`, or as `"enter"` in a scene's props (taken out before the template sees them). In custom code `V.enter` is the hold in seconds (0 for a normal build-in). Use it on the first scene of a reel; later scenes keep their build-in, which reads as the cut.

@@ -15,8 +15,9 @@
  * - Timing: templates find their key words with kwFind/labelTime (V.find first, then a narration
  *   estimate), fill gaps with spread(), keep the last second still (endT) and land each panel on
  *   its word. Balloon words appear on their spoken times (wordTimes).
- * - Layout: the page's panel area is the platform safe area (wide 7 % margins; tall x 60..1020,
- *   y 250..1450), so the whole-page view is always safe. Camera focus fits a panel inside the safe
+ * - Layout: the page's panel area is the platform safe area (wide 7 % margins; tall x 60..960,
+ *   y 250..1620: the right ~120 px and the bottom ~300 px are covered by the app's buttons and
+ *   caption), so the whole-page view is always safe. Camera focus fits a panel inside the safe
  *   area and never shows past the page edge. Text is measured with canvas and balanced.
  * - Characters: one rig for the whole cast (two-bone arms and legs with IK hand and foot targets,
  *   torso, head with a front face). Shapes are deliberately simple and consistent.
@@ -180,7 +181,8 @@
     function widest(ls) { var m = 0; ls.forEach(function (l) { m = Math.max(m, l.w); }); return m; }
     function tooBig(ls, s) { return ls.length > maxLines || widest(ls) > maxW + 0.5 || (maxH && ls.length * s * lh > maxH); }
     var s = size, lines = wrap(s, maxW);
-    for (var i = 0; i < 40 && tooBig(lines, s) && s > minSize; i++) { s *= 0.95; lines = wrap(s, maxW); }
+    // shrink in 5 % steps, never below minSize (the readable minimum)
+    for (var i = 0; i < 40 && tooBig(lines, s) && s > minSize; i++) { s = Math.max(minSize, s * 0.95); lines = wrap(s, maxW); }
     if (lines.length > 1 && o.balance !== false) {
       var lo = widest(lines) * 0.3, hi = widest(lines), n0 = lines.length;
       for (var b = 0; b < 16; b++) { var mid = (lo + hi) / 2; if (wrap(s, mid).length <= n0) hi = mid; else lo = mid; }
@@ -329,7 +331,7 @@
   function uid(p) { return "cb" + (p || "") + ++st.uid; }
   function need() { if (!st) comic(V.root(), {}); return st; }
   function safeRect() {
-    if (V.isPortrait) return { x: 60, y: 250, w: 960, h: 1200 };
+    if (V.isPortrait) return { x: u(60), y: H * (250 / 1920), w: u(900), h: H * (1370 / 1920) };
     if (V.isSquare || W / H < 1.15) { var mx = W * 0.06, my = H * 0.07; return { x: mx, y: my, w: W - 2 * mx, h: H - 2 * my }; }
     return { x: W * 0.07, y: H * 0.07, w: W * 0.86, h: H * 0.86 };
   }
@@ -349,7 +351,7 @@
     var printDiv = hel("div", "cb-print", R);
     st = {
       root: root, R: R, defs: defs, cam: cam, flapSvg: flapSvg, screen: screenG, flash: flash, printDiv: printDiv,
-      pages: [], cur: null, anims: [], items: [], camKeys: [], shakes: [], flashes: [], turns: [], driftAmt: 0.012,
+      pages: [], cur: null, anims: [], items: [], camKeys: [], shakes: [], flashes: [], turns: [], driftAmt: 0.012, floatAmt: 1,
       uid: 0, dirty: true, print: "clean", seed: num(o.seed, V.seed || 1), occ: [], pats: {},
     };
     V.onFrame(frame);
@@ -674,6 +676,16 @@
       sy += env * (Math.sin(tt * 1.37 + 2) * 0.6 + Math.sin(tt * 2.29 + 0.5) * 0.4);
       sr += env * 0.04 * Math.sin(tt * 1.9);
     });
+    // handheld float: the motion-comic camera is never locked off, so a held panel still breathes.
+    // Screen px, a pure function of t; it does not count as "moving" for the layout checks.
+    // A circle walked at a steady speed (about 11 px/s), so the float never stops at a turning point
+    // (a still stretch of 0.3 s fails the kit's motion check); a slow second circle keeps it organic.
+    var fa = s.floatAmt * u(10);
+    if (fa > 0) {
+      var fw = t * 1.1 + 0.4, fw2 = t * 0.23 + 1.7;
+      sx += fa * (Math.sin(fw) + 0.3 * Math.sin(fw2));
+      sy += fa * (Math.cos(fw) + 0.3 * Math.cos(fw2));
+    }
     c.sx = sx; c.sy = sy; c.sr = sr;
     return c;
   }
@@ -701,6 +713,7 @@
     shake: function (at, amp, dur) { need().shakes.push({ at: Math.max(0, num(at, 0)), amp: num(amp, u(14)), dur: num(dur, 0.45) }); },
     flash: function (at, strength) { need().flashes.push({ at: Math.max(0, num(at, 0)), k: clamp(num(strength, 0.85), 0, 1) }); },
     drift: function (amount) { need().driftAmt = clamp(num(amount, 0.012), 0, 0.2); },
+    float: function (amount) { need().floatAmt = clamp(num(amount, 1), 0, 4); },
     at: function (t) { return camAt(num(t, V.time())); },
   };
 
@@ -720,7 +733,7 @@
     var s = need();
     at = Math.max(0, num(at, 0)); dur = Math.max(0.3, num(dur, 1.1));
     var idx = s.turns.length, pg = s.pages[idx];
-    if (!pg || s.pages.length < 2 + idx) { V.error("S.pageTurn needs a second page under the one that turns (call S.page twice)"); if (!pg) return; }
+    if (!pg || s.pages.length < 2 + idx) { V.error("S.pageTurn needs a page under the one that turns: call S.page once more for every turn"); return; }
     var dir = V.isPortrait ? [0.55, 1] : [1, 0.42], L0 = Math.sqrt(dir[0] * dir[0] + dir[1] * dir[1]);
     dir = [dir[0] / L0, dir[1] / L0];
     var rect = [[-OV, -OV], [W + OV, -OV], [W + OV, H + OV], [-OV, H + OV]];
@@ -763,6 +776,7 @@
     s.flashes.forEach(function (k) { if (t >= k.at && t < k.at + 0.45) fl = Math.max(fl, k.k * Math.pow(1 - (t - k.at) / 0.45, 2)); });
     s.flash.setAttribute("opacity", f2(fl));
     for (var i = 0; i < s.anims.length; i++) s.anims[i](t);
+    gateFrame(t);
   }
 
   // ------------------------- backdrops (panel px) -------------------------
@@ -830,9 +844,11 @@
       skyFill(g, w, h, M, o.mood, R);
       sunMoon(g, w, h, o.mood, w * 0.8, h * 0.22, Math.min(w, h) * 0.1);
       var cl = o.mood === "night" ? "#5A6AA8" : o.mood === "dusk" ? "#FFE2C2" : "#FFFFFF";
-      [[0.18, 0.3, 0.16], [0.55, 0.55, 0.2], [0.88, 0.75, 0.14], [0.3, 0.82, 0.12]].forEach(function (q) {
-        var rx = w * q[2], ry = rx * 0.42;
-        svg("path", { d: bumpy(w * q[0], h * q[1], rx, ry, 9, R), fill: cl, stroke: C.ink, "stroke-width": INKW() }, g);
+      [[0.18, 0.3, 0.16], [0.55, 0.55, 0.2], [0.88, 0.75, 0.14], [0.3, 0.82, 0.12]].forEach(function (q, k) {
+        var rx = w * q[2], ry = rx * 0.42, cg = svg("g", null, g), sp = w * (0.012 + 0.008 * k), span = w + rx * 3, x0 = w * q[0];
+        svg("path", { d: bumpy(0, h * q[1], rx, ry, 9, R), fill: cl, stroke: C.ink, "stroke-width": INKW() }, cg);
+        // clouds drift across the sky and wrap around
+        st.anims.push(function (t) { cg.setAttribute("transform", "translate(" + f2(mod(x0 + t * sp + rx * 1.5, span) - rx * 1.5) + " 0)"); });
       });
       if (o.mood !== "night") {
         var d = "";
@@ -1016,10 +1032,22 @@
     name = bgName(name);
     var opts = { mood: moodOf(o.mood), pal: o.palette ? palOf(o.palette) : null, cx: o.cx, cy: o.cy, horizon: o.horizon, seed: hash(name + p.i) };
     var g = svg("g", { class: "cb-scene cb-scene-" + name }, p.bg);
+    var art = svg("g", null, g);
     var R = V.makeRand(hash(name + ":" + p.i + ":" + st.pages.length) || 1);
-    BGDRAW[name](g, p.w, p.h, opts, R);
+    BGDRAW[name](art, p.w, p.h, opts, R);
     p.sceneName = name;
     p.mood = opts.mood;
+    // parallax drift: the backdrop slides slowly behind the characters (motion-comic depth), so a held
+    // panel never freezes. drift: 0 turns it off, 2 doubles it. Scaled up a little so no edge shows.
+    var dr = clamp(num(o.drift, 1), 0, 3);
+    if (dr > 0) {
+      var ph = (hash(name + p.i) % 628) / 100, ax = p.w * 0.014 * dr, ay = p.h * 0.008 * dr, sc0 = 1 + 0.035 * dr, pcx = p.w / 2, pcy = p.h / 2;
+      st.anims.push(function (t) {
+        if (!panelOn(p, t)) return;
+        var w0 = t * 0.62 + ph, dx = ax * Math.sin(w0), dy = ay * Math.cos(w0), k = sc0 + 0.01 * dr * Math.sin(t * 0.37 + ph);
+        art.setAttribute("transform", "translate(" + P2(pcx + dx, pcy + dy) + ") scale(" + f2(k * 10000) / 10000 + ") translate(" + P2(-pcx, -pcy) + ")");
+      });
+    }
     return g;
   }
   function focusLines(panel, o) {
@@ -1575,7 +1603,9 @@
     });
     return best;
   }
-  function panelBounds(p, m) { m = m == null ? u(12) : m; var b = p.inner, sr = safeRect(); var x0 = Math.max(b.x + m, sr.x + u(4)), y0 = Math.max(b.y + m, sr.y + u(4)), x1 = Math.min(b.x + b.w - m, sr.x + sr.w - u(4)), y1 = Math.min(b.y + b.h - m, sr.y + sr.h - u(4)); return { x: x0, y: y0, w: Math.max(20, x1 - x0), h: Math.max(20, y1 - y0) }; }
+  // lettering keeps this far (px) inside the safe area, so the camera's float never carries it out
+  var SAFE_PAD = 18;
+  function panelBounds(p, m) { m = m == null ? u(12) : m; var b = p.inner, sr = safeRect(); var sm = u(SAFE_PAD), x0 = Math.max(b.x + m, sr.x + sm), y0 = Math.max(b.y + m, sr.y + sm), x1 = Math.min(b.x + b.w - m, sr.x + sr.w - sm), y1 = Math.min(b.y + b.h - m, sr.y + sr.h - sm); return { x: x0, y: y0, w: Math.max(20, x1 - x0), h: Math.max(20, y1 - y0) }; }
   function popAnim(g, cx, cy, at, end, o) {
     o = o || {};
     st.anims.push(function (t) {
@@ -1587,8 +1617,94 @@
       g.setAttribute("transform", "translate(" + P2(cx, cy) + ") rotate(" + f2(o.rot || 0) + ") scale(" + f2(k * 1000) / 1000 + ") translate(" + P2(-cx, -cy) + ")");
     });
   }
-  function emitItem(kind, label, panel, rect, t0, t1, screen) {
-    need().items.push({ kind: kind, label: label, panel: panel, rect: typeof rect === "function" ? rect : function () { return rect; }, t0: t0, t1: t1, screen: !!screen });
+  // Readable lettering. A panel is read while the camera is focused on it, at the zoom S.camera.focus
+  // (or S.read) gives it; lettering must then be at least READ_PX tall on the screen. A full-width panel
+  // is read at about zoom 1, a half-width panel at about zoom 2, so its lettering may be half as big on the page.
+  var READ_PX = 44;
+  function readZoom(p) {
+    if (!p) return 1;
+    var r = p.inset && p.host ? p.host.bbox : p.bbox, sr = safeRect(), pad = u(10);
+    return Math.max(1, Math.min((sr.w - 2 * pad) / Math.max(10, r.w), (sr.h - 2 * pad) / Math.max(10, r.h)));
+  }
+  function minLetter(p) { return u(READ_PX) / readZoom(p); }
+  function tooLong(kind, text, lay, bnd, p) {
+    if (lay.h > bnd.h * 1.02 || lay.w > bnd.w * 1.02) V.error("[comic] S." + kind + ' text is too long for panel ' + (p ? p.i : "screen") + ' at a readable size: "' + plain(text).slice(0, 40) + '..." (shorten it, give it a bigger panel or split it over two beats)');
+  }
+  function plain(text) { return str(text).replace(/\*/g, ""); }
+  // el + size (the smallest letter in page px) put a lettering item under the readable-size gate below
+  function emitItem(kind, label, panel, rect, t0, t1, screen, el, size) {
+    need().items.push({ kind: kind, label: label, panel: panel, rect: typeof rect === "function" ? rect : function () { return rect; }, t0: t0, t1: t1, screen: !!screen, el: el || null, size: num(size, 0) });
+  }
+
+  // Readable-size gate. Lettering lives on the page, so its size on screen is its page size times the camera zoom.
+  // Panels are lettered for the zoom that reads them; when the camera pulls back (S.camera.page, a looser focus, a glide
+  // to a wider panel) small-panel lettering would shrink under READ_PX. The camera is a pure function of time, so the
+  // engine samples its zoom once and works out, for every lettering item, the stretches in which it is at least READ_PX
+  // tall on screen. Outside them the item is hidden: it fades out (GATE_FADE s) just before the zoom takes it under
+  // READ_PX and fades in again just after the camera brings it back, so it is never on screen smaller than READ_PX.
+  // A readable stretch shorter than GATE_MIN s (the camera only passing through) is skipped. An item that is never
+  // readable for 0.4 s while it is on is reported as an error (the camera never reads its panel).
+  var GATE_DT = 1 / 60, GATE_FADE = 0.12, GATE_MIN = 0.3, GATE_READ = 0.4;
+  function gateSetup() {
+    var s = st;
+    if (!s) return;
+    var key = s.camKeys.length + "|" + s.driftAmt + "|" + s.items.length;
+    if (s.gateKey === key) return;
+    s.gateKey = key;
+    if (s.dirty) finalizeCam();
+    var n = Math.max(2, Math.ceil(D / GATE_DT) + 1), zs = [];
+    for (var i = 0; i < n; i++) zs.push(camAt(Math.min(D, i * GATE_DT)).z);
+    var lim = u(READ_PX);
+    s.items.forEach(function (it) {
+      it.gate = null;
+      if (!it.el || !(it.size > 0) || it.screen) return;
+      var t0 = typeof it.t0 === "function" ? it.t0() : num(it.t0, 0), t1 = it.t1 == null ? D : Math.min(D, it.t1);
+      var runs = [], a = null, prev = 0;
+      for (var k = 0; k < n; k++) {
+        var t = Math.min(D, k * GATE_DT), ok = it.size * zs[k] >= lim;
+        if (ok && a == null) a = t;
+        if (!ok && a != null) { runs.push([a, prev]); a = null; }
+        prev = t;
+      }
+      if (a != null) runs.push([a, D + 1]);
+      // a stretch that starts before the item appears needs no fade in (its own entrance shows it); one that runs
+      // past its exit needs no fade out. A stretch that shows the item for less than GATE_MIN s (the camera only
+      // passing through, or pulling back just after it appears) is dropped, unless it covers the item's whole life.
+      runs = runs.filter(function (r) { return Math.min(r[1], t1) - Math.max(r[0], t0) >= GATE_MIN || (r[0] <= t0 && r[1] >= t1); })
+        .map(function (r) { return { a: r[0], b: r[1], fi: r[0] > t0 + 1e-6, fo: r[1] < t1 - 1e-6 }; });
+      var whole = runs.length === 1 && !runs[0].fi && !runs[0].fo;
+      it.gate = whole ? null : runs;
+      // readable time while the item is on
+      var life = Math.max(0, t1 - t0), seen = 0;
+      runs.forEach(function (r) { seen += Math.max(0, Math.min(r.b, t1) - Math.max(r.a, t0)); });
+      if (life >= GATE_READ && seen < Math.min(GATE_READ, life) - 1e-6) {
+        var zmax = 0;
+        for (var j = 0; j < n; j++) { var tj = j * GATE_DT; if (tj >= t0 && tj <= t1) zmax = Math.max(zmax, zs[j]); }
+        V.error("[comic] S." + it.kind + ' "' + plain(it.label).slice(0, 40) + '"' + (it.panel ? " in panel " + it.panel.i : "") + " is never " + READ_PX + " px on screen while it is on (it is " + it.size.toFixed(1) + " px on the page, so it needs camera zoom " + (lim / it.size).toFixed(2) + "; the camera reaches " + zmax.toFixed(2) + "), so it stays hidden: S.read its panel while it shows, make it bigger, or move it to a bigger panel");
+      }
+    });
+  }
+  function gateAt(it, t) {
+    var g = it.gate;
+    if (!g) return 1;
+    for (var i = 0; i < g.length; i++) {
+      var r = g[i];
+      if (t < r.a || t > r.b) continue;
+      var v = 1;
+      if (r.fi) v = Math.min(v, (t - r.a) / GATE_FADE);
+      if (r.fo) v = Math.min(v, (r.b - t) / GATE_FADE);
+      return clamp(v, 0, 1);
+    }
+    return 0;
+  }
+  function gateFrame(t) {
+    gateSetup();
+    st.items.forEach(function (it) {
+      if (!it.el) return;
+      var v = gateAt(it, t);
+      it.el.style.opacity = v >= 1 ? "" : f2(v);
+      it.el.style.visibility = v <= 0 ? "hidden" : "";
+    });
   }
 
   // ------------------------- balloons -------------------------
@@ -1614,10 +1730,16 @@
     }
     return smoothClosed(superEll(cx, cy, rx, ry, 2.5, 40));
   }
+  // empty lettering draws nothing (never a placeholder word) but returns the same fields, so chained code keeps working
+  function blank(o, kind) {
+    var at = Math.max(0, num(obj(o).at, 0.3));
+    return { el: null, x: W / 2, y: H / 2, rx: 0, ry: 0, w: 0, h: 0, at: at, end: D, last: at, land: at, panel: null, size: 0, rect: { x: W / 2, y: H / 2, w: 0, h: 0 }, empty: kind };
+  }
   function balloon(text, o) {
     var s = need();
     o = obj(o);
     text = str(text);
+    if (!plain(text).trim()) return blank(o, "balloon");
     var sp = o.speaker && o.speaker.anchor ? o.speaker : null;
     var p = o.panel != null ? panelOf(o.panel) : sp ? sp.panel : panelOf(0);
     var kind = str(o.kind).toLowerCase();
@@ -1625,10 +1747,11 @@
     var at = Math.max(0, num(o.at, 0.3)), end = o.end != null ? num(o.end, D) : null;
     // an inset is small: its balloons may use the host panel's space
     var bnd = o.bounds && o.bounds.w ? o.bounds : panelBounds(p.inset && p.host ? p.host : p);
-    var size = num(o.size, clamp(Math.min(p.inner.h, p.inner.w * 0.75) * 0.068, u(26), u(44)));
+    var minS = o.size != null ? Math.min(num(o.size, 30), minLetter(p)) : minLetter(p);
+    var size = Math.max(num(o.size, clamp(Math.min(p.inner.h, p.inner.w * 0.75) * 0.068, u(26), u(44))), minS * 1.06);
     var k = kind === "shout" ? 1.42 : kind === "thought" ? 1.38 : 1.3, lay, rx, ry, bw, bh;
     function sizeFor(f) {
-      lay = layoutText(text, { size: size, maxWidth: num(o.maxWidth, Math.min(bnd.w * 0.62, size * 13)) * f, maxLines: 6, maxHeight: bnd.h * 0.55, weight: 800, minSize: u(20), lineHeight: 1.12 });
+      lay = layoutText(text, { size: size, maxWidth: Math.max(size * 4, num(o.maxWidth, Math.min(bnd.w * 0.66, size * 13)) * f), maxLines: 6, maxHeight: bnd.h * 0.6, weight: 800, minSize: minS, lineHeight: 1.12 });
       var padX = lay.size * 0.55, padY = lay.size * 0.45;
       rx = (lay.w / 2 + padX) * k * 0.92; ry = (lay.h / 2 + padY) * k;
       bw = rx * 2 + u(10); bh = ry * 2 + u(10);
@@ -1660,6 +1783,7 @@
       sizeFor(pick);
       cx = r0.x + bw / 2; cy = r0.y + bh / 2;
     }
+    tooLong("balloon", text, { w: rx * 2 * 0.9, h: ry * 2 * 0.9 }, bnd, p);
     var g = svg("g", { class: "cb-balloon cb-balloon-" + kind }, p.page.over);
     var strokeL = svg("g", null, g), fillL = svg("g", null, g);
     var bodyD = balloonShape(kind, cx, cy, rx, ry, R), tailD = "", bubbles = [];
@@ -1717,7 +1841,7 @@
     var rect = { x: cx - rx * 1.08, y: cy - ry * 1.08, w: rx * 2.16, h: ry * 2.16 };
     occupy(p, rect, at, end == null ? D + 1 : end, "balloon");
     var ek = kind === "shout" ? 1.12 : kind === "radio" ? 1.06 : kind === "thought" ? 1.04 : 1;
-    emitItem("balloon", text, p, { x: cx - rx * ek, y: cy - ry * ek, w: rx * 2 * ek, h: ry * 2 * ek }, at, end);
+    emitItem("balloon", text, p, { x: cx - rx * ek, y: cy - ry * ek, w: rx * 2 * ek, h: ry * 2 * ek }, at, end, false, g, lay.size);
     var lastWord = wt.length ? wt[wt.length - 1].e : at + 0.5;
     if (o.talk !== false && sp && sync) sp.talk(Math.max(0, at - 0.05), Math.max(at + 0.3, lastWord));
     return { el: g, x: cx, y: cy, rx: rx, ry: ry, w: bw, h: bh, at: at, end: end == null ? D : end, last: lastWord, panel: p };
@@ -1729,16 +1853,25 @@
     var s = need();
     o = obj(o);
     text = str(text);
+    if (!plain(text).trim()) return blank(o, "caption");
     var screenMode = !!o.screen, p = screenMode ? null : panelOf(o.panel != null ? o.panel : 0);
     var at = Math.max(0, num(o.at, 0.2)), end = o.end != null ? num(o.end, D) : null;
     var sr = safeRect();
     var bnd = screenMode ? { x: sr.x + u(6), y: sr.y + u(6), w: sr.w - u(12), h: sr.h - u(12) } : panelBounds(p, u(10));
+    if (!screenMode && str(o.label)) bnd = { x: bnd.x + u(6), y: bnd.y, w: bnd.w - u(6), h: bnd.h };
     var pos = str(o.pos).toLowerCase() || "tl", wide = pos === "top" || pos === "bottom";
-    var size = num(o.size, clamp((screenMode ? sr.h : Math.min(p.inner.h, p.inner.w * 0.8)) * 0.058, u(24), u(40)));
-    var lay = layoutText(text, { size: size, maxWidth: num(o.maxWidth, bnd.w * (wide ? 0.88 : 0.62)) - size * 1.1, maxLines: 4, maxHeight: bnd.h * 0.42, weight: 800, minSize: u(19), lineHeight: 1.14 });
+    var minS = screenMode ? u(READ_PX) : minLetter(p);
+    if (o.size != null) minS = Math.min(minS, num(o.size, minS));
+    var size = Math.max(num(o.size, clamp((screenMode ? sr.h : Math.min(p.inner.h, p.inner.w * 0.8)) * 0.058, u(24), u(40))), minS * 1.04);
+    var lay = layoutText(text, { size: size, maxWidth: Math.max(size * 4, num(o.maxWidth, bnd.w * (wide ? 0.9 : 0.7)) - size * 1.1), maxLines: 4, maxHeight: bnd.h * 0.45, weight: 800, minSize: minS, lineHeight: 1.14 });
+    tooLong("caption", text, { w: lay.w + lay.size * 1.1, h: lay.h + lay.size * 0.84 }, bnd, p);
     var padX = lay.size * 0.55, padY = lay.size * 0.42, bw = lay.w + padX * 2, bh = lay.h + padY * 2;
     var label = str(o.label), labH = 0, labLay = null;
-    if (label) { labLay = layoutText(label, { size: num(o.labelSize, lay.size * 0.66), maxWidth: Math.max(bw * 1.2, bnd.w * 0.8), maxLines: 1, weight: 900, italic: true }); labH = labLay.h + lay.size * 0.36; }
+    // the label is lettering too: never under the readable minimum
+    if (label) { labLay = layoutText(label, { size: Math.max(num(o.labelSize, lay.size * 0.72), minS * 1.02), maxWidth: Math.min(bnd.w - lay.size * 0.7, Math.max(bw * 1.2, bnd.w * 0.94)), maxLines: 1, minSize: minS, weight: 900, italic: true }); labH = labLay.h + lay.size * 0.36; }
+    // the label tab hangs 40 % into the box: give the box that much more room at the top so it never covers the first line
+    var labIn = labLay ? Math.max(0, (labLay.h + lay.size * 0.26) * 0.4 - padY + lay.size * 0.12) : 0;
+    bh += labIn;
     var x, y;
     if (o.x != null || o.y != null) {
       x = bnd.x + clamp(num(o.x, 0), 0, 1) * (screenMode ? sr.w : p.bbox.w) + (screenMode ? sr.x - bnd.x : p.bbox.x - bnd.x);
@@ -1747,7 +1880,8 @@
       x = pos.indexOf("r") >= 0 ? bnd.x + bnd.w - bw : pos === "top" || pos === "bottom" ? bnd.x + (bnd.w - bw) / 2 : bnd.x;
       y = pos.indexOf("b") >= 0 ? bnd.y + bnd.h - bh : bnd.y + labH * 0.6;
     }
-    x = clamp(x, bnd.x, bnd.x + bnd.w - bw); y = clamp(y, bnd.y + labH * 0.6, bnd.y + bnd.h - bh);
+    var labW = labLay ? labLay.w + lay.size * 0.7 - u(6) : 0, fullW = Math.max(bw, labW);
+    x = clamp(x, bnd.x, bnd.x + bnd.w - fullW); y = clamp(y, bnd.y + labH * 0.6, bnd.y + bnd.h - bh);
     var tone = TONES[str(o.tone).toLowerCase()] || TONES.yellow, tilt = num(o.tilt, 0);
     var parent = screenMode ? s.screen : p.page.over;
     var g = svg("g", { class: "cb-caption" }, parent);
@@ -1761,15 +1895,15 @@
       svg("rect", { x: f2(lx), y: f2(ly), width: f2(lw), height: f2(lh), fill: C.red, stroke: C.ink, "stroke-width": f2(u(3.5)) }, lg);
       writeBlock(lg, labLay, lx + lw / 2, ly + lh / 2, { color: "#FFFFFF" });
     }
-    var tb = writeBlock(g, lay, x + bw / 2, y + bh / 2, { color: tone[1], emColor: tone[0] === C.red ? "#FFD23F" : C.red });
+    var tb = writeBlock(g, lay, x + bw / 2, y + labIn + (bh - labIn) / 2, { color: tone[1], emColor: tone[0] === C.red ? "#FFD23F" : C.red });
     if (o.sync) {
       var toks = lay.lines.reduce(function (a, l) { return a.concat(l.toks.map(function (t) { return t.t; })); }, []), wt = wordTimes(toks, at);
       tb.spans.forEach(function (spn, i) { var ts = Math.max(at, wt[i].s); st.anims.push(function (t) { spn.setAttribute("opacity", t >= ts ? 1 : 0); }); });
     }
     popAnim(g, x + bw / 2, y + bh / 2, at, end, { from: 0.86, dur: 0.18, ease: EASE.outCubic, rot: tilt });
-    var rect = { x: x - u(8), y: y - labH, w: bw + sh + u(8), h: bh + labH + sh };
+    var rect = { x: x - u(8), y: y - labH, w: Math.max(bw, labW) + sh + u(8), h: bh + labH + sh };
     if (!screenMode) occupy(p, rect, at, end == null ? D + 1 : end, "caption");
-    emitItem("caption", text, p, { x: label ? Math.min(x, x - u(6)) : x, y: label ? y - labH * 0.6 - u(2) : y, w: bw + sh, h: bh + sh + (label ? labH * 0.6 : 0) }, at, end, screenMode);
+    emitItem("caption", text, p, { x: label ? x - u(6) : x, y: label ? y - labH * 0.6 - u(2) : y, w: Math.max(bw, labW + u(6)) + sh, h: bh + sh + (label ? labH * 0.6 : 0) }, at, end, screenMode, g, labLay ? Math.min(lay.size, labLay.size) : lay.size);
     return { el: g, x: x, y: y, w: bw, h: bh, at: at, panel: p, rect: rect };
   }
 
@@ -1816,10 +1950,11 @@
   function sfx(text, o) {
     var s = need();
     o = obj(o);
-    text = str(text).toUpperCase() || "POW!";
+    text = str(text).toUpperCase();
+    if (!text.replace(/\s/g, "")) return blank(o, "sfx");
     var p = o.panel != null ? panelOf(o.panel) : null;
     var at = Math.max(0, num(o.at, 0.5)), hold = o.hold != null ? num(o.hold, 99) : null;
-    var bnd = o.bounds && o.bounds.w ? o.bounds : p ? panelBounds(p, u(6)) : (function () { var sr = safeRect(); return { x: sr.x, y: sr.y, w: sr.w, h: sr.h }; })();
+    var bnd = o.bounds && o.bounds.w ? o.bounds : p ? panelBounds(p, u(6)) : (function () { var sr = safeRect(), sm = u(SAFE_PAD); return { x: sr.x + sm, y: sr.y + sm, w: sr.w - 2 * sm, h: sr.h - 2 * sm }; })();
     var auto = p && o.x == null && o.y == null;
     var x = o.x != null ? num(o.x, 0.5) : 0.5, y = o.y != null ? num(o.y, 0.5) : 0.5;
     if (p) { x = p.bbox.x + x * p.bbox.w; y = p.bbox.y + y * p.bbox.h; }
@@ -1834,7 +1969,9 @@
       var br = bestSpot(cs, ww, hh, bnd, occAt(p, at, hold == null ? D + 1 : at + hold), 0.3);
       x = br.x + ww / 2; y = br.y + hh / 2;
     }
-    var c2 = clampCenter(x, y, ww, hh, bnd);
+    // keep the burst behind the letters inside the bounds too (its spikes reach about 1.16 r)
+    var bR = o.burst ? Math.max(ww, hh * 1.6) * 0.62 * 1.16 : 0, bAsp = clamp(hh * 1.8 / ww, 0.45, 1);
+    var c2 = clampCenter(x, y, Math.min(bnd.w, Math.max(ww, bR * 2)), Math.min(bnd.h, Math.max(hh, bR * 2 * bAsp)), bnd);
     x = c2[0]; y = c2[1];
     var g = svg("g", { class: "cb-sfx" }, p ? p.page.over : s.cur ? s.cur.over : page(1).over);
     if (o.burst) {
@@ -1868,7 +2005,7 @@
     if (o.cameraShake) camera.shake(land - 0.12, typeof o.cameraShake === "number" ? o.cameraShake : u(12), 0.4);
     var rect = { x: x - ww / 2, y: y - hh / 2, w: ww, h: hh };
     if (p) occupy(p, rect, at, hold == null ? D + 1 : at + hold, "sfx");
-    emitItem("sfx", text, p, rect, at, hold == null ? null : at + hold);
+    emitItem("sfx", text, p, rect, at, hold == null ? null : at + hold, false, g, ramp ? size * 0.7 : size);
     return { el: g, x: x, y: y, w: ww, h: hh, at: at, land: land };
   }
   function clampCenter(x, y, w, h, b) {
@@ -1880,7 +2017,8 @@
   function logo(text, o) {
     var s = need();
     o = obj(o);
-    text = str(text).toUpperCase() || "TITLE";
+    text = str(text).toUpperCase();
+    if (!text.replace(/\s/g, "")) return blank(o, "logo");
     var sr = safeRect();
     var x = num(o.x, W / 2), y = num(o.y, H * 0.4), maxW = num(o.maxW, sr.w * 0.9), maxH = num(o.maxH, sr.h * 0.4);
     var at = Math.max(0, num(o.at, 0.3)), pal = Array.isArray(o.palette) ? o.palette : logoPal(o.palette), arc = num(o.arc, 0);
@@ -1924,14 +2062,14 @@
     var land = at + Math.max(0, k - 1) * stag + 0.2;
     if (o.shake !== false && o.slam !== false) camera.shake(land - 0.08, u(16), 0.45);
     var rect = { x: x - wmax / 2, y: y - total / 2 - Math.max(0, arc) * size * 0.1, w: wmax + size * 0.1, h: total + size * 0.12 };
-    emitItem("logo", text, o.panel ? panelOf(o.panel) : null, rect, at, null);
+    emitItem("logo", text, o.panel ? panelOf(o.panel) : null, rect, at, null, false, g, size);
     return { el: g, at: at, land: land, w: rect.w, h: rect.h, size: size, rect: rect };
   }
   // Jagged impact burst. With a panel, x/y are fractions and r a fraction of the panel's short side.
   function burst(o) {
     var s = need();
     o = obj(o);
-    var p = o.panel != null ? panelOf(o.panel) : null, x = num(o.x, 0.5), y = num(o.y, 0.5), r = num(o.r, p ? 0.3 : u(160));
+    var p = o.panel != null ? panelOf(o.panel) : null, x = num(o.x, p ? 0.5 : W / 2), y = num(o.y, p ? 0.5 : H / 2), r = num(o.r, p ? 0.3 : u(160));
     if (p && !o.abs) { x = p.bbox.x + x * p.bbox.w; y = p.bbox.y + y * p.bbox.h; if (r <= 2) r *= Math.min(p.bbox.w, p.bbox.h); }
     var n = Math.max(6, Math.round(num(o.spikes, 13))), asp = num(o.aspect, 1), R = V.makeRand(hash(x + ":" + y) + 3), at = Math.max(0, num(o.at, 0));
     var parent = o.parent || (p ? p.page.over : s.cur ? s.cur.over : page(1).over);
@@ -2569,24 +2707,27 @@
   function inspect(t) {
     if (!st) return [];
     t = num(t, V.time());
+    gateSetup();
     var c = camAt(t), mv = camMoving(t), sr = safeRect(), out = [];
     st.items.forEach(function (it) {
       var t0 = typeof it.t0 === "function" ? it.t0() : it.t0;
       if (t0 != null && t < t0) return;
       if (it.t1 != null && t > it.t1) return;
+      if (gateAt(it, t) < 0.5) return;   // hidden by the readable-size gate (the camera is too far out for it)
       var p = it.panel;
       if (p && !panelOn(p, t)) return;
       if (p && st.turns.some(function (k) { return k.page === p.page && t > k.at; })) return;
       var r = it.rect();
       if (!r || r.w < 1 || r.h < 1) return;
-      if (it.screen) { out.push({ kind: it.kind, label: it.label, x: r.x, y: r.y, w: r.w, h: r.h, moving: false }); return; }
+      if (it.screen) { out.push({ kind: it.kind, label: it.label, x: r.x, y: r.y, w: r.w, h: r.h, moving: false, size: it.size || undefined }); return; }
       if (p) {
         var a = proj(p.bbox.x, p.bbox.y, c), b = proj(p.bbox.x + p.bbox.w, p.bbox.y + p.bbox.h, c);
         var pr = { x: a[0], y: a[1], w: b[0] - a[0], h: b[1] - a[1] }, inS = overlapArea(pr, sr) / Math.max(1, pr.w * pr.h);
         if (inS < 0.7 && !mv) return;
       }
       var q0 = proj(r.x, r.y, c), q1 = proj(r.x + r.w, r.y + r.h, c);
-      out.push({ kind: it.kind, label: it.label, x: q0[0], y: q0[1], w: q1[0] - q0[0], h: q1[1] - q0[1], moving: mv });
+      // size: the smallest letter's height on screen (font px), for lettering items
+      out.push({ kind: it.kind, label: it.label, x: q0[0], y: q0[1], w: q1[0] - q0[0], h: q1[1] - q0[1], moving: mv, size: it.size ? Math.round(it.size * c.z * 10) / 10 : undefined });
     });
     return out;
   }
@@ -2625,6 +2766,36 @@
   S.measureBlock = measureBlock;
   S.u = u;
   S.find = kwFind;
+  // S.at(word, after): the cue for shot code. The spoken time of the word (or phrase) at or after `after`;
+  // a narration estimate when there are no word times yet. A word that is not in the narration at all is a
+  // mistake in the shot code: it is reported (the scene check lists it) and a time just after `after` is used,
+  // so the scene still plays in order instead of collapsing onto 0.
+  S.at = function (word, after) {
+    after = Math.max(0, num(after, 0));
+    var w = str(word);
+    if (!w) { V.error("[comic] S.at() needs a word from the narration"); return clamp(after + 0.6, 0, D); }
+    var t = V.find(w, after);
+    if (t == null) t = kwFind(w, after);
+    if (t == null) {
+      V.error('[comic] S.at("' + w + '"): that word is not in this scene\'s narration. Cue on a word that is spoken.');
+      return clamp(after + 0.6, 0, Math.max(0, D - 0.5));
+    }
+    return clamp(t, 0, D);
+  };
+  // S.read(panel, at, o): the motion-comic beat in one call. The camera glides to the panel so it arrives
+  // as the cue word is spoken, and the panel inks in on its way. o: { style: reveal style ("wipe"), lead:
+  // seconds the move starts before `at` (0.45), dur: length of the move (0.6), zoom, anchor, ease,
+  // reveal: false to only move the camera }. At t = 0 it cuts straight to the panel. Returns the panel.
+  S.read = function (panel, at, o) {
+    o = obj(o);
+    var p = panelOf(panel), t = Math.max(0, num(at, 0)), lead = Math.max(0, num(o.lead, 0.45)), dur = Math.max(0.05, num(o.dur, 0.6));
+    var t0 = Math.max(0, t - lead);
+    if (t0 < 0.05) { t0 = 0; dur = 0.01; }
+    if (o.reveal !== false) revealPanel(p, t0 < 0.05 ? 0 : Math.max(0, t - lead * 0.5), o.style || (t0 < 0.05 ? "none" : "wipe"));
+    camera.focus(p, t0, dur, { zoom: o.zoom, anchor: o.anchor, ease: o.ease });
+    return p;
+  };
+  S.readSize = function (panel) { return minLetter(panelOf(panel)); };
   S.when = function (word, after, fallbackT) { var t = kwFind(word, after); return t == null ? num(fallbackT, 0.3) : t; };
   S.templates = Object.keys(TPL);
   S.render = render;

@@ -57,9 +57,16 @@
     expo: function (x) { return x >= 1 ? 1 : 1 - Math.pow(2, -10 * x); },
     inOutExpo: function (x) { return x <= 0 ? 0 : x >= 1 ? 1 : x < 0.5 ? Math.pow(2, 20 * x - 10) / 2 : (2 - Math.pow(2, -20 * x + 10)) / 2; },
   };
+  // glide: a sine ease with a linear part mixed in, so a long camera move never sits still at its start (used by camera.move).
+  EASE.glide = function (x) { return 0.3 * x + 0.7 * EASE.sine(x); };
   EASE.inOutCubic = EASE.inOut; EASE.outCubic = EASE.out; EASE.inOutSine = EASE.sine; EASE.inCubic = EASE["in"];
   function ease(e) { return typeof e === "function" ? e : EASE[e] || EASE.inOut; }
   function prog(t, a, d, e) { if (!(d > 0)) return t >= a ? 1 : 0; return ease(e)(clamp((t - a) / d, 0, 1)); }
+  // Ambient clock. A reel's first scene opens on its built picture (V.enter > 0): the runtime then plays the first 2 x enter
+  // seconds at half speed. Ambient life (haze, dust, grain, camera float) runs on the real clock instead, so the opening is
+  // never slower or stiller than the rest. Pure in t (seekable), equal to t after the opening.
+  var ENT = num(V.enter, 0);
+  function amb(t) { return ENT > 0 && t < 2 * ENT ? 2 * (t - ENT) : t; }
   function normWord(s) {
     return String(s == null ? "" : s).toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, "");
   }
@@ -574,11 +581,15 @@
       if (d.sway) s.yaw += d.sway * Math.sin((TAU * t) / num(d.period, 18));
     }
     // Life: every camera keeps moving across the scene (slow push and a yaw sweep, a slight breathing pitch).
+    // The progress mixes a linear part into the sine ease so the camera never comes to rest (a pure sine ease has zero
+    // speed at both ends, which read as a frozen first and last second). `float` adds a slow slider-like sway of the frame.
     if (this.life !== false) {
-      var L = this.life || LIFE, q = EASE.sine(clamp(t / D, 0, 1));
+      var L = this.life || LIFE, x = clamp(t / D, 0, 1), q = 0.4 * x + 0.6 * EASE.sine(x), fl = num(L.float, 1), ta = amb(t);
       s.dist *= 1 - num(L.push, 0.08) * q;
-      s.yaw += num(L.yaw, 7) * (q - 0.5) * 2;
-      s.pitch += num(L.pitch, 1.2) * Math.sin((TAU * t) / 19);
+      s.yaw += num(L.yaw, 7) * (q - 0.5) * 2 + 1.1 * fl * Math.sin((TAU * ta) / 13);
+      s.pitch += num(L.pitch, 1.2) * Math.sin((TAU * t) / 19) + 0.5 * fl * Math.sin((TAU * ta) / 9.5 + 1.3);
+      s.sx += 0.006 * fl * Math.sin((TAU * ta) / 11 + 0.7);
+      s.sy += 0.004 * fl * Math.sin((TAU * ta) / 14.5);
     }
     for (var h = 0; h < this.hooks.length; h++) this.hooks[h](t, s);
     return s;
@@ -599,13 +610,14 @@
     o = obj(o);
     var a = num(o.from, 0), b = Math.max(a + 0.5, num(o.to, D)), amt = num(o.amount, 1), base = this.base, d0 = base.dist;
     kind = str(kind) || "orbit";
-    if (kind === "push-in") { this.set({ dist: d0 * (1 + 0.16 * amt) }); this.to(a, { dist: d0 * (1 - 0.1 * amt) }, b - a, "sine"); this.drift({ yaw: 1.2 }); }
-    else if (kind === "pull-out") { this.set({ dist: d0 * (1 - 0.1 * amt) }); this.to(a, { dist: d0 * (1 + 0.16 * amt) }, b - a, "sine"); this.drift({ yaw: -1.2 }); }
+    var me = str(o.ease) || "glide";
+    if (kind === "push-in") { this.set({ dist: d0 * (1 + 0.16 * amt) }); this.to(a, { dist: d0 * (1 - 0.1 * amt) }, b - a, me); this.drift({ yaw: 1.2 }); }
+    else if (kind === "pull-out") { this.set({ dist: d0 * (1 - 0.1 * amt) }); this.to(a, { dist: d0 * (1 + 0.16 * amt) }, b - a, me); this.drift({ yaw: -1.2 }); }
     else if (kind === "dolly-left" || kind === "dolly-right") {
       var sg = kind === "dolly-left" ? 1 : -1, y0 = base.yaw;
       this.set({ yaw: y0 + sg * 16 * amt });
-      this.to(a, { yaw: y0 - sg * 16 * amt }, b - a, "sine");
-    } else if (kind === "rise") { var p0 = base.pitch; this.set({ pitch: p0 - 8 * amt }); this.to(a, { pitch: p0 + 8 * amt }, b - a, "sine"); }
+      this.to(a, { yaw: y0 - sg * 16 * amt }, b - a, me);
+    } else if (kind === "rise") { var p0 = base.pitch; this.set({ pitch: p0 - 8 * amt }); this.to(a, { pitch: p0 + 8 * amt }, b - a, me); }
     else this.drift({ yaw: num(o.speed, 7) * amt });
     return this;
   };
@@ -642,6 +654,17 @@
   Node.prototype.exit = function (t, dur) { this.outT = Math.max(0, num(t, D)); this.outD = Math.max(0.05, num(dur, 0.8)); return this; };
   Node.prototype.spin = function (dps, axis) { this.spinV[axis === "x" ? 0 : axis === "z" ? 2 : 1] = num(dps, 8); return this; };
   Node.prototype.hook = function (fn) { if (typeof fn === "function") this.hooks.push(fn); return this; };
+  // Float: a slow hover (amp = fraction of the radius, default 0.035) with a gentle tilt sway, for a subject that should
+  // stay alive without a turntable spin. Runs on the ambient clock; period in seconds (default 6.5). Never bounces.
+  Node.prototype.float = function (amp, period) {
+    var A = num(amp, 0.035), P = Math.max(1, num(period, 6.5)), self = this;
+    return this.hook(function (t, s) {
+      var ta = amb(t);
+      s.pos[1] += A * self.r * Math.sin((TAU * ta) / P);
+      s.rot[0] += 2.4 * Math.sin((TAU * ta) / (P * 1.31) + 1.1);
+      s.rot[2] += 1.8 * Math.sin((TAU * ta) / (P * 1.73) + 0.4);
+    });
+  };
   Node.prototype.add = function (k) { if (k && k instanceof Node) { k.parent = this; this.kids.push(k); } return k; };
   Node.prototype.local = function (t) {
     if (this.dirty) {
@@ -881,7 +904,9 @@
   var st = null, registered = false;
   function safe() {
     var x0, y0, x1, y1;
-    if (PORT) { x0 = W * 0.056; x1 = W * 0.944; y0 = H * 0.13; y1 = H * 0.755; }
+    // Portrait: the kit's safe zone is x 60..960, y 250..1620 on 1080x1920 (the right ~120 px and the bottom ~300 px sit under
+    // the platform's buttons and caption). Text and subjects stay a little higher (y1 1450) so the post caption never covers them.
+    if (PORT) { x0 = W * 0.056; x1 = W * 0.889; y0 = H * 0.13; y1 = H * 0.755; }
     else { x0 = W * 0.07; x1 = W * 0.93; y0 = H * 0.075; y1 = H * 0.925; }
     return { x0: x0, y0: y0, x1: x1, y1: y1, w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
   }
@@ -897,7 +922,7 @@
     root.appendChild(wrap);
     st = {
       root: root, cv: cv, g: cv.getContext("2d"), views: [], over: [], fx: [], items: [], opts: o, laid: false, cacheT: null, cacheC: {},
-      grain: o.grain == null ? 1 : num(o.grain, 1), trans: o.transitions !== false, vignette: o.vignette !== false, dust: o.dust === false ? null : makeDust(o.dust),
+      grain: o.grain == null ? 1 : num(o.grain, 1), trans: o.transitions !== false, vignette: o.vignette !== false, haze: o.haze === false ? 0 : num(o.haze, 1), dust: o.dust === false ? null : makeDust(o.dust),
     };
     if (!registered) { V.onFrame(frame); registered = true; }
     return st;
@@ -984,7 +1009,7 @@
   // Bokeh dust: out-of-focus motes in a box around the focus plane. Far ones paint behind the views, near ones in front.
   function makeDust(o) {
     o = obj(o);
-    var n = Math.round(num(o.count, LAND ? 46 : 40)), rnd = V.makeRand(num(o.seed, 3141)), list = [];
+    var n = Math.round(num(o.count, LAND ? 46 : PORT ? 56 : 40)), rnd = V.makeRand(num(o.seed, 3141)), list = [];
     for (var i = 0; i < n; i++) {
       list.push({ x: (rnd() * 2 - 1) * 1.7, y: (rnd() * 2 - 1) * 1.6, z: rnd(), ph: rnd() * TAU, sp: 0.6 + rnd(), a: 0.35 + rnd() * 0.65, warm: rnd() < 0.12 });
     }
@@ -993,7 +1018,7 @@
   function dustPass(g, t, front) {
     var ds = st.dust;
     if (!ds || ds.alpha <= 0) return;
-    var flow = ds.flow ? ds.flow(t) : t * 0.045, v0 = st.views[0], yawOff = 0, pitOff = 0, roll = 0;
+    var flow = ds.flow ? ds.flow(t) : amb(t) * 0.06, v0 = st.views[0], yawOff = 0, pitOff = 0, roll = 0;
     if (v0) { var cs = viewCam(v0, t).cs; yawOff = cs.yaw * DEG; pitOff = cs.pitch * DEG; roll = cs.roll * DEG; }
     var cr = Math.cos(roll), sr = Math.sin(roll);
     g.globalCompositeOperation = "lighter";
@@ -1001,19 +1026,35 @@
       var p = ds.list[i];
       var zz = fract(p.z - flow * 0.32), z = 0.3 + zz * 3.2;
       if (front ? z >= 0.95 : z < 0.95) continue;
-      var x = p.x + 0.05 * Math.sin(t * 0.11 * p.sp + p.ph), y = p.y + 0.05 * Math.cos(t * 0.09 * p.sp + p.ph * 1.3);
+      var ta = amb(t), x = p.x + 0.05 * Math.sin(ta * 0.11 * p.sp + p.ph), y = p.y + 0.05 * Math.cos(ta * 0.09 * p.sp + p.ph * 1.3);
       var X = x * MIN * 0.5 / z - yawOff * MIN * 1.1 * (1 / z - 1), Y = y * MIN * 0.5 / z + pitOff * MIN * 0.8 * (1 / z - 1);
       var sx = W / 2 + X * cr - Y * sr, sy = H / 2 + X * sr + Y * cr;
       var coc = Math.abs(1 / z - 1) * MIN * 0.03 * ds.aperture + 1.4, r = coc;
       if (sx < -r || sx > W + r || sy < -r || sy > H + r) continue;
       var fade = sstep(0, 0.12, zz) * (1 - sstep(0.88, 1, zz));
-      var al = ds.alpha * p.a * fade * clamp(1.15 - coc / (MIN * 0.09), 0.18, 1) * (front ? 0.5 : 0.75) * 0.16;
+      var al = ds.alpha * p.a * fade * clamp(1.15 - coc / (MIN * 0.09), 0.18, 1) * (front ? 0.5 : 0.75) * 0.24;
       if (al < 0.003) continue;
       g.globalAlpha = al;
       g.drawImage(bokehSpr(p.warm ? [1, 0.82, 0.62] : [0.72, 0.88, 1]), sx - r, sy - r, r * 2, r * 2);
     }
     g.globalCompositeOperation = "source-over";
     g.globalAlpha = 1;
+  }
+  // Studio air: two broad, soft spill beams from the key side that drift slowly across the backdrop and breathe, so even a
+  // locked-off, calm frame keeps living light (opts.haze in S.scene: 0 off, 1 default, up to 2).
+  function hazePass(g, t) {
+    t = amb(t);
+    var k = clamp(st.haze, 0, 2);
+    g.save();
+    g.globalCompositeOperation = "lighter";
+    [[0.22, 17, 0.0, 0.42], [0.62, 23, 2.1, 0.3]].forEach(function (b, i) {
+      var x = W * (b[0] + 0.1 * Math.sin((TAU * t) / b[1] + b[2]) + 0.012 * t), y = H * 0.32, ang = -1.05 + 0.05 * Math.sin((TAU * t) / 29 + i);
+      var bw = W * b[3], a = k * (0.05 + 0.022 * Math.sin((TAU * t) / (6.5 + i * 2.3) + b[2]));
+      var nx = Math.cos(ang), ny = Math.sin(ang), gr = g.createLinearGradient(x - nx * bw, y - ny * bw, x + nx * bw, y + ny * bw);
+      gr.addColorStop(0, "rgba(120,170,220,0)"); gr.addColorStop(0.5, "rgba(150,195,235," + a.toFixed(4) + ")"); gr.addColorStop(1, "rgba(120,170,220,0)");
+      g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    });
+    g.restore();
   }
   function frame(t) {
     if (!st) return;
@@ -1023,16 +1064,17 @@
     g.globalAlpha = 1;
     g.globalCompositeOperation = "source-over";
     g.drawImage(bgCanvas(), 0, 0);
+    if (st.haze > 0) hazePass(g, t);
     dustPass(g, t, false);
     for (var i = 0; i < st.views.length; i++) renderView(g, st.views[i], t);
     for (i = 0; i < st.fx.length; i++) { g.save(); st.fx[i](g, t); g.restore(); }
     dustPass(g, t, true);
     if (st.vignette) g.drawImage(vignetteCanvas(), 0, 0);
     if (st.grain > 0) {
-      var tiles = grainTiles(), k = Math.floor(t * 12) % 4, tile = tiles[k];
+      var tiles = grainTiles(), k = ((Math.floor(amb(t) * 12) % 4) + 4) % 4, tile = tiles[k];   // 12 Hz on the ambient clock: a new tile every 0.1 s, also in the half-speed opening
       if (!st.pat) st.pat = tiles.map(function (c) { return g.createPattern(c, "repeat"); });
       var ox = (k * 53) % 192, oy = (k * 97) % 192;
-      g.globalAlpha = clamp(st.grain, 0, 2) * 0.9;
+      g.globalAlpha = clamp(st.grain, 0, 2) * 0.62;   // fine grain: strong grain multiplies the file size (it cannot be compressed)
       g.translate(-ox, -oy);
       g.fillStyle = st.pat[k];
       g.fillRect(ox, oy, W, H);
@@ -1048,7 +1090,17 @@
   }
   // In and out of every scene: a short push-through (zoom ghosts) and a soft light sweep, so cuts are not hard.
   function transition(g, t) {
-    var kin = 1 - prog(t, 0, 0.45, "out"), kout = D > 2 ? prog(t, D - 0.4, 0.4, "in") * 0.7 : 0, k = Math.max(kin, kout);
+    // A scene that opens on its built picture (V.enter, a reel's first scene) skips the push-through, so frame 0 is a
+    // clean hook frame; a slow, soft light sweep crosses it instead during the first 2.3 real seconds.
+    if (ENT > 0 && amb(t) < 2.4) {
+      var ta = amb(t), sp = prog(ta, 0.05, 2.3, "sine"), ka = Math.sin(PI * sp);
+      if (ka > 0.01) {
+        var bx0 = W * (-0.35 + 1.7 * sp), gr0 = g.createLinearGradient(bx0 - W * 0.3, 0, bx0 + W * 0.3, H * 0.35);
+        gr0.addColorStop(0, "rgba(160,215,250,0)"); gr0.addColorStop(0.5, "rgba(190,230,255," + (0.11 * ka).toFixed(3) + ")"); gr0.addColorStop(1, "rgba(160,215,250,0)");
+        g.save(); g.globalCompositeOperation = "lighter"; g.fillStyle = gr0; g.fillRect(0, 0, W, H); g.restore();
+      }
+    }
+    var kin = ENT > 0 ? 0 : 1 - prog(t, 0, 0.45, "out"), kout = D > 2 ? prog(t, D - 0.4, 0.4, "in") * 0.7 : 0, k = Math.max(kin, kout);
     if (k < 0.01) return;
     if (kin >= kout) {
       if (!st.tc) { st.tc = canvas(W, H); st.tg = st.tc.getContext("2d"); }
@@ -1075,7 +1127,7 @@
   }
 
   // ------------------------- type: measure, wrap, balance, draw -------------------------
-  var FONT = 'Inter, "Helvetica Neue", Helvetica, "Avenir Next", system-ui, Arial, sans-serif';
+  var FONT = 'Inter, "Helvetica Neue", Helvetica, "Avenir Next", Arial, "Fallback", system-ui, sans-serif';
   var MC = null;
   function fontStr(sz, wt) { return (wt || 400) + " " + sz.toFixed(2) + "px " + FONT; }
   function setFont(g, sz, wt, tr) { g.font = fontStr(sz, wt); if ("letterSpacing" in g) g.letterSpacing = (tr || 0).toFixed(2) + "px"; }
@@ -1111,8 +1163,17 @@
     if (o.track == null) c.track = sz >= u(44) ? -sz * 0.012 : sz * 0.055;
     return c;
   }
+  // Portrait reels are read on a phone: no line of text is set (or shrunk) below TMIN (40 px on 1080x1920), the kit's
+  // readability floor. A long line wraps to more lines instead. o.tiny = true opts out (fine print the viewer need not read).
+  var TMIN = PORT ? u(40) : 0;
   function layoutText(text, o) {
     o = capsOpts(o || {});
+    if (TMIN && !o.tiny) {
+      if (num(o.size, u(40)) < TMIN) o.size = TMIN;
+      if (o.min != null && num(o.min, 0) < TMIN) o.min = TMIN;
+      if (o.min == null) o.min = Math.max(TMIN, num(o.size, u(40)) * 0.5);
+      if (o.stack === false) o.maxLines = Math.max(num(o.maxLines, 3), 2);
+    }
     var toks0 = parseEm(text, o.upper);
     // Emphasis stack: split into segments at the *...* marks, big lines for the emphasised part.
     if (o.stack !== false && toks0.some(function (tk) { return tk.em; }) && toks0.some(function (tk) { return !tk.em; })) {
@@ -1276,8 +1337,24 @@
   function when(word, frac) {
     var t = kwFind(word, 0);
     if (t != null) return t;
+    if (str(word) && V.narration) V.error('S.when: "' + str(word) + '" is not in this scene\'s narration; using ' + Math.round(clamp(num(frac, 0.3), 0, 1) * 100) + ' % of the scene. Cue on a word the voice says.');
     return clamp(num(frac, 0.3), 0, 1) * D;
   }
+  // Spoken time of each word of a measured block, in reading order, for text that builds in word by word with the voice
+  // (opts.sync on S.say, S.lowerThird and S.text). A word the voice does not say lands a beat after the one before.
+  function wordTimes(L, t0) {
+    var out = [], prev = Math.max(0, t0 - 0.05), last = t0;
+    L.lines.forEach(function (line) {
+      line.ws.forEach(function (wd) {
+        var key = normWord(wd.w), f = key ? V.find(key, prev) : null;
+        if (f == null || f > last + (out.length ? 2.5 : 1.5)) f = last + (out.length ? 0.2 : 0);   // not said near here: a beat after the last word
+        f = Math.max(f, t0);
+        out.push(f); last = f; prev = f + 0.01;
+      });
+    });
+    return out;
+  }
+  function lastOf(a) { return a && a.length ? a[a.length - 1] : 0; }
   function syncTimes(keys, o) {
     o = o || {};
     var prev = 0, out = [];
@@ -1314,9 +1391,10 @@
   // Label: a dot on the target, a fine leader line with one elbow, then the text (upper case, tracked) and an optional sub line.
   function label(text, o) {
     o = obj(o);
-    var sa = safe(), sz = num(o.size, u(LAND ? 25 : 27));
-    var L = layoutText(text, { size: sz, weight: 900, upper: o.upper !== false, track: sz * 0.07, maxWidth: num(o.maxWidth, u(LAND ? 420 : 440)), maxLines: 2, lh: 1.18, stack: false });
-    var Ls = o.sub ? layoutText(o.sub, { size: sz * 0.86, weight: 800, maxWidth: num(o.maxWidth, u(LAND ? 420 : 440)), maxLines: 2, lh: 1.2, stack: false }) : null;
+    if (!str(text) && !str(o.sub) && !str(o.kicker)) return addOverlay({ kind: "empty", label: "", draw: function () {} });   // nothing to say: draw nothing
+    var sa = safe(), sz = num(o.size, u(LAND ? 25 : PORT ? 44 : 27)), lw = num(o.maxWidth, u(LAND ? 420 : PORT ? 560 : 440));
+    var L = layoutText(text, { size: sz, weight: 900, upper: o.upper !== false, track: sz * (PORT ? 0.04 : 0.07), maxWidth: lw, maxLines: 2, lh: 1.12, stack: false });
+    var Ls = o.sub ? layoutText(o.sub, { size: sz * (PORT ? 0.9 : 0.86), weight: 800, maxWidth: lw, maxLines: 2, lh: 1.16, stack: false }) : null;
     var Lk = o.kicker ? layoutText(o.kicker, { size: sz * 1.25, weight: 900, maxWidth: u(420), maxLines: 1, stack: false }) : null;
     var gap = u(8), bw = Math.max(L.w, Ls ? Ls.w : 0, Lk ? Lk.w : 0), bh = L.h + (Ls ? Ls.h + gap * 0.6 : 0) + (Lk ? Lk.h + gap * 0.5 : 0);
     var A = o.target != null ? anchorFn(o.target, o, o.view) : null;
@@ -1326,10 +1404,14 @@
       side: o.side || "auto", dir: o.dir || "up", stem: !!o.stem, len: num(o.len, u(58)), col: colorOf(o.color, C_TEXT), subc: colorOf(o.subColor, C_ICE), line: o.line !== false, dx: 0, dy: 0, sa: o.safe || sa,
     };
     ov.restT = num(o.restAt, clamp(at + 1.2, 0, D - 0.3));
+    // A node target with no offset or edge: the leader starts on the node's outline on the label's side (top for a
+    // stem), not at its centre, so the text never sits on the subject.
+    ov.autoNode = o.target instanceof Node && !o.offset && !o.edge && o.line !== false ? o.target : null;
     ov.geom = function (t) {
       var a = this.A ? anchorScreen(this.A, t) : this.fixed;
       if (!a) return null;
       var s = this.sideR, sg = s === "left" ? -1 : 1, up = this.dirR === "down" ? 1 : -1;
+      if (this.autoNode) { var sc0 = this.autoNode.screen(t); if (sc0) a = this.stem ? [a[0], a[1] + up * sc0.r * 0.62] : [a[0] + sg * sc0.r * 0.5, a[1] + up * sc0.r * 0.45]; }
       var len = this.line ? this.len : 0, ex = a[0] + sg * len * 0.62, ey = a[1] + up * len * 0.62 + this.dy;
       var hx = ex + sg * u(26), bx = sg > 0 ? hx + u(10) : hx - u(10) - this.bw, by = ey - this.bh / 2;
       if (!this.line) { bx = a[0] - this.bw / 2; by = a[1] - this.bh / 2; }
@@ -1425,15 +1507,16 @@
   function say(text, o) {
     o = obj(o);
     var sa = safe(), align = o.align || "center";
-    var L = layoutText(text, { size: num(o.size, u(LAND ? 64 : 62)), weight: num(o.weight, 900), maxWidth: num(o.maxWidth, sa.w * (LAND ? 0.7 : 0.96)), maxLines: num(o.maxLines, 2) });
-    var x = o.x != null ? num(o.x, W / 2) : align === "left" ? sa.x0 : align === "right" ? sa.x1 : W / 2;
+    var L = layoutText(text, { size: num(o.size, u(LAND ? 64 : PORT ? 96 : 62)), weight: num(o.weight, 900), maxWidth: num(o.maxWidth, sa.w * (LAND ? 0.7 : 0.96)), maxLines: num(o.maxLines, PORT ? 3 : 2) });
+    var x = o.x != null ? num(o.x, sa.cx) : align === "left" ? sa.x0 : align === "right" ? sa.x1 : sa.cx;
     var y = o.y != null ? num(o.y, sa.y0) : sa.y0 + u(6);
     if (o.valign === "bottom") y -= L.h; else if (o.valign === "middle") y -= L.h / 2;
+    var at0 = num(o.at, 0.3), times = o.sync ? wordTimes(L, at0) : null;
     var ov = {
-      kind: "headline", label: str(text), L: L, x: x, y: y, align: align, at: num(o.at, 0.3), until: o.until, col: colorOf(o.color, C_TEXT),
-      draw: function (g, t) { if (t < this.at - 0.001) return; drawText(g, this.L, this.x, this.y, this.align, this.col, revealAlpha(t, this.at, this.until, 0.01), t, this.at, {}); },
-      box: function (t) { if (t < this.at) return null; var bx = this.align === "left" ? this.x : this.align === "right" ? this.x - this.L.w : this.x - this.L.w / 2; return { x: bx, y: this.y, w: this.L.w, h: this.L.h }; },
-      moving: function (t) { return t < this.at + 0.07 * this.L.n + 0.8 || (this.until != null && t > this.until); },
+      kind: "headline", label: str(text), L: L, x: x, y: y, align: align, at: at0, until: o.until, col: colorOf(o.color, C_TEXT), times: times,
+      draw: function (g, t) { if (t < this.at - 0.001) return; drawText(g, this.L, this.x, this.y, this.align, this.col, revealAlpha(t, this.at, this.until, 0.01), t, this.at, { times: this.times, fade: 0.45 }); },
+      box: function (t) { if (t < this.at || !this.L.lines.length) return null; var bx = this.align === "left" ? this.x : this.align === "right" ? this.x - this.L.w : this.x - this.L.w / 2; return { x: bx, y: this.y, w: this.L.w, h: this.L.h }; },
+      moving: function (t) { return t < (this.times ? lastOf(this.times) + 0.5 : this.at + 0.07 * this.L.n + 0.8) || (this.until != null && t > this.until); },
     };
     ov.w = L.w; ov.h = L.h;
     return addOverlay(ov);
@@ -1441,10 +1524,10 @@
   // Generic text block (used for chart labels, points, dates). x, y = anchor; align left|center|right; valign top|middle|bottom.
   function textBlock(text, o) {
     o = obj(o);
-    var L = layoutText(text, { size: num(o.size, u(30)), weight: num(o.weight, 400), maxWidth: num(o.maxWidth, W * 0.4), maxLines: num(o.maxLines, 2), upper: o.upper !== false, track: o.track, lh: o.lh, caps: o.caps });
-    var align = o.align || "left", A = o.target != null ? anchorFn(o.target, o, o.view) : null;
+    var sa0 = safe(), L = layoutText(text, { size: num(o.size, u(PORT ? 44 : 30)), weight: num(o.weight, 400), tiny: o.tiny, maxWidth: num(o.maxWidth, PORT ? sa0.w * 0.9 : W * 0.4), maxLines: num(o.maxLines, PORT ? 3 : 2), upper: o.upper !== false, track: o.track, lh: o.lh, caps: o.caps, stack: o.stack });
+    var align = o.align || "left", A = o.target != null ? anchorFn(o.target, o, o.view) : null, at0 = num(o.at, 0.4), times = o.sync ? wordTimes(L, at0) : null;
     var ov = {
-      kind: o.kind || "text", label: str(text), L: L, x: num(o.x, W / 2), y: num(o.y, H / 2), align: align, valign: o.valign || "top", at: num(o.at, 0.4), until: o.until, A: A,
+      kind: o.kind || "text", label: str(text), L: L, x: num(o.x, sa0.cx), y: num(o.y, sa0.cy), times: times, align: align, valign: o.valign || "top", at: at0, until: o.until, A: A,
       off: [num(o.dx, 0), num(o.dy, 0)], col: colorOf(o.color, C_TEXT), stagger: num(o.stagger, 0.04), sa: safe(), clampSafe: o.clamp !== false,
       pos: function (t) {
         var x = this.x, y = this.y;
@@ -1457,9 +1540,9 @@
         }
         return { x: x, top: top, left: left };
       },
-      draw: function (g, t) { if (t < this.at - 0.001) return; var p = this.pos(t); if (!p) return; drawText(g, this.L, p.x, p.top, this.align, this.col, revealAlpha(t, this.at, this.until, 0.01), t, this.at, { stagger: this.stagger, fade: 0.6, rise: 0.18 }); },
-      box: function (t) { if (t < this.at) return null; var p = this.pos(t); return p ? { x: p.left, y: p.top, w: this.L.w, h: this.L.h } : null; },
-      moving: function (t) { return t < this.at + this.stagger * this.L.n + 0.6 || (this.until != null && t > this.until); },
+      draw: function (g, t) { if (t < this.at - 0.001) return; var p = this.pos(t); if (!p) return; drawText(g, this.L, p.x, p.top, this.align, this.col, revealAlpha(t, this.at, this.until, 0.01), t, this.at, { stagger: this.stagger, fade: this.times ? 0.45 : 0.6, rise: 0.18, times: this.times }); },
+      box: function (t) { if (t < this.at || !this.L.lines.length) return null; var p = this.pos(t); return p ? { x: p.left, y: p.top, w: this.L.w, h: this.L.h } : null; },
+      moving: function (t) { return t < (this.times ? lastOf(this.times) + 0.5 : this.at + this.stagger * this.L.n + 0.6) || (this.until != null && t > this.until); },
     };
     ov.w = L.w; ov.h = L.h;
     return addOverlay(ov);
@@ -1482,11 +1565,12 @@
   function lowerThird(title, subtitle, o) {
     o = obj(o);
     var sa = safe(), at = num(o.at, 0.6), maxW = num(o.maxWidth, LAND ? sa.w * 0.58 : sa.w * 0.94);
-    var Lk = o.kicker ? layoutText(o.kicker, { size: u(24), weight: 900, maxWidth: maxW, maxLines: 1, stack: false }) : null;
-    var Lt = title ? layoutText(title, { size: num(o.size, u(LAND ? 76 : 80)), weight: 900, maxWidth: maxW, maxLines: 3 }) : null;
-    var Ls = subtitle ? layoutText(subtitle, { size: u(LAND ? 27 : 29), weight: 800, maxWidth: maxW, maxLines: 2, stack: false }) : null;
+    var Lk = o.kicker ? layoutText(o.kicker, { size: u(PORT ? 42 : 24), weight: 900, maxWidth: maxW, maxLines: 1, stack: false }) : null;
+    var Lt = title ? layoutText(title, { size: num(o.size, u(LAND ? 76 : PORT ? 88 : 80)), weight: 900, maxWidth: maxW, maxLines: 3 }) : null;
+    var Ls = subtitle ? layoutText(subtitle, { size: u(LAND ? 27 : PORT ? 44 : 29), weight: 800, maxWidth: maxW, maxLines: 2, stack: false }) : null;
     var gap = u(16), h = (Lk ? Lk.h + gap : 0) + (Lt ? Lt.h : 0) + (Ls ? gap + Ls.h : 0);
-    var x = num(o.x, sa.x0), bottom = num(o.bottom, sa.y1), top = bottom - h;
+    var x = num(o.x, sa.x0), bottom = num(o.bottom, sa.y1), top = o.top != null ? num(o.top, sa.y0) : bottom - h;
+    var ttimes = o.sync && Lt ? wordTimes(Lt, at + 0.12) : null;
     var w = Math.max(Lk ? Lk.w : 0, Lt ? Lt.w : 0, Ls ? Ls.w : 0);
     var ov = {
       kind: "lower-third", label: str(title || subtitle), at: at, until: o.until, x: x, top: top, h: h, w: w,
@@ -1494,13 +1578,13 @@
         if (t < at - 0.001) return;
         var a = this.until != null ? 1 - prog(t, this.until, 0.6, "inOut") : 1, y = top;
         if (Lk) { drawText(g, Lk, x, y, "left", C_ICE, a, t, at); y += Lk.h + gap; }
-        if (Lt) { drawText(g, Lt, x, y, "left", C_TEXT, a, t, at + 0.12); y += Lt.h + gap; }
+        if (Lt) { drawText(g, Lt, x, y, "left", C_TEXT, a, t, at + 0.12, { times: ttimes, fade: 0.45 }); y += Lt.h + gap; }
         if (Ls) drawText(g, Ls, x, y, "left", C_SUB, a, t, at + 0.45);
       },
       box: function (t) { return t < at ? null : { x: x, y: top, w: w, h: h }; },
-      moving: function (t) { return t < at + 1.3 || (this.until != null && t > this.until); },
+      moving: function (t) { return t < Math.max(at + 1.3, ttimes ? lastOf(ttimes) + 0.5 : 0) || (this.until != null && t > this.until); },
     };
-    ov.h = h; ov.w = w; ov.top = top;
+    ov.h = h; ov.w = w; ov.top = top; ov.y = top;
     return addOverlay(ov);
   }
   function fmtNum(v, dec) {
@@ -1516,16 +1600,21 @@
     if (neg && !prefix) prefix = "\u2212";
     var wordSuf = suffix.replace(/\s/g, "").length > 3;
     var size = num(o.size, u(LAND ? 240 : 220)), maxW = num(o.maxWidth, sa.w * 0.94), wt = num(o.weight, 900);
+    // Portrait: a word suffix ("kilometres per hour") goes on its own line under the numeral, at a readable size, instead
+    // of shrinking beside it. A short unit ("%", "km", "C") stays beside the numeral, large, in ice blue.
+    var below = wordSuf && !LAND;
     var final = prefix + fmtNum(value, dec), sufSize = wordSuf ? size * 0.3 : size * 0.62;
+    var Lsuf = below ? layoutText(suffix, { size: Math.max(u(48), size * 0.24), weight: 800, maxWidth: maxW, maxLines: 2, stack: false }) : null;
     for (var i = 0; i < 20; i++) {
-      var wN = tw(final, size, wt, -size * 0.02), wS = suffix ? tw(suffix, sufSize, wordSuf ? 800 : 900, 0) + size * 0.06 : 0;
+      var wN = tw(final, size, wt, -size * 0.02), wS = suffix && !below ? tw(suffix, sufSize, wordSuf ? 800 : 900, 0) + size * 0.06 : 0;
       if (wN + wS <= maxW) break;
       size *= 0.93; sufSize = wordSuf ? size * 0.3 : size * 0.62;
     }
-    var totalW = tw(final, size, wt, -size * 0.02) + (suffix ? tw(suffix, sufSize, wordSuf ? 800 : 900, 0) + size * 0.06 : 0);
-    var cx = num(o.x, W / 2), cy = num(o.y, sa.cy), at = num(o.at, 0.4), dur = num(o.dur, 1.6), left = cx - totalW / 2, numRight = left + tw(final, size, wt, -size * 0.02);
+    var numW = tw(final, size, wt, -size * 0.02), totalW = numW + (suffix && !below ? tw(suffix, sufSize, wordSuf ? 800 : 900, 0) + size * 0.06 : 0);
+    var cx = num(o.x, sa.cx), cy = num(o.y, sa.cy), at = num(o.at, 0.4), dur = num(o.dur, 1.6), left = cx - totalW / 2, numRight = left + numW;
+    var subGap = size * 0.16, subH = Lsuf ? subGap + Lsuf.h : 0, boxW = Math.max(totalW, Lsuf ? Lsuf.w : 0);
     var ov = {
-      kind: "number", label: final + suffix, at: at, until: o.until, size: size,
+      kind: "number", label: final + (suffix ? " " + suffix : ""), at: at, until: o.until, size: size,
       draw: function (g, t) {
         if (t < at - 0.001) return;
         var a = revealAlpha(t, at, this.until, 0.5), p = prog(t, at, dur, "outQuart"), v = lerp(from, Math.abs(value) * (neg ? -1 : 1), p);
@@ -1535,16 +1624,17 @@
         setFont(g, size, wt, -size * 0.02); g.textBaseline = "alphabetic"; g.textAlign = "right"; g.fillStyle = rgba(C_TEXT, 1);
         var base = cy + size * 0.36 + (1 - prog(t, at, 0.7, "outQuart")) * size * 0.18;
         g.fillText(s, numRight, base);
-        if (suffix) {
+        if (suffix && !below) {
           setFont(g, sufSize, wordSuf ? 800 : 900, 0); g.textAlign = "left"; g.fillStyle = rgba(wordSuf ? C_SUB : C_ICE, 1);
           g.fillText(suffix, numRight + size * 0.06, base);
         }
         g.shadowBlur = 0;
+        if (Lsuf) drawText(g, Lsuf, cx, cy + size * 0.38 + subGap, "center", C_SUB, a, t, at + 0.35);
       },
-      box: function (t) { return t < at ? null : { x: left, y: cy - size * 0.38, w: totalW, h: size * 0.76 }; },
-      moving: function (t) { return t < at + 0.5 || (this.until != null && t > this.until); },
+      box: function (t) { return t < at ? null : { x: cx - boxW / 2, y: cy - size * 0.38, w: boxW, h: size * 0.76 + subH }; },
+      moving: function (t) { return t < at + (Lsuf ? 1.2 : 0.5) || (this.until != null && t > this.until); },
     };
-    ov.top = cy - size * 0.38; ov.bottom = cy + size * 0.38; ov.w = totalW;
+    ov.top = cy - size * 0.38; ov.bottom = cy + size * 0.38 + subH; ov.w = boxW; ov.h = ov.bottom - ov.top; ov.y = ov.top;
     return addOverlay(ov);
   }
 
@@ -1555,8 +1645,8 @@
     o = typeof o === "string" ? { text: o } : obj(o);
     var txt = str(o.text);
     if (!txt) return null;
-    var sz = num(o.size, u(LAND ? 22 : 23)), maxW = num(o.maxWidth, u(LAND ? 520 : 620));
-    var Ltag = layoutText("Source", { size: sz * 0.8, weight: 900, track: sz * 0.18, maxWidth: maxW, maxLines: 1, stack: false });
+    var sz = num(o.size, u(LAND ? 22 : PORT ? 40 : 23)), maxW = num(o.maxWidth, u(LAND ? 520 : PORT ? 720 : 620));
+    var Ltag = layoutText("Source", { size: sz * (PORT ? 0.9 : 0.8), weight: 900, track: sz * 0.18, maxWidth: maxW, maxLines: 1, stack: false });
     var Lt = layoutText(txt.replace(/\*/g, ""), { size: sz, weight: 900, maxWidth: maxW, maxLines: 2, stack: false });
     var Ls = o.sub ? layoutText(str(o.sub).replace(/\*/g, ""), { size: sz * 0.86, weight: 700, maxWidth: maxW, maxLines: 2, stack: false }) : null;
     var pad = u(16), gap = u(9), w = Math.max(Ltag.w, Lt.w, Ls ? Ls.w : 0) + pad * 2, h = pad * 2 + Ltag.h + gap + Lt.h + (Ls ? gap * 0.8 + Ls.h : 0);
@@ -1618,6 +1708,56 @@
       });
       sv.x = best[0]; sv.y = best[1];
       others.push({ b: { x: sv.x, y: sv.y, w: sv.w, h: sv.h }, k: 1 });
+    });
+  }
+
+  // Portrait layout: the safe area cut into a headline band (head), the subject's region (hero) and a caption band (foot).
+  // o.head / o.foot: a pixel height, or an overlay returned by S.say / S.text (head) or S.lowerThird (foot), whose box
+  // decides the band. o.gap: space between the bands (default 36 px). Each region is { x, y, w, h, cx, cy }.
+  function rgn(x0, y0, x1, y1) { var r = region(x0, y0, x1, y1); r.cx = r.x + r.w / 2; r.cy = r.y + r.h / 2; return r; }
+  function regions(o) {
+    o = obj(o);
+    var sa = safe(), gap = num(o.gap, u(36)), hd = o.head, ft = o.foot;
+    var hb = hd == null ? sa.y0 : typeof hd === "number" ? sa.y0 + hd : num(hd.y, num(hd.top, sa.y0)) + num(hd.h, 0) + gap;
+    var ftop = ft == null ? sa.y1 : typeof ft === "number" ? sa.y1 - ft : num(ft.top, num(ft.y, sa.y1)) - gap;
+    hb = clamp(hb, sa.y0, sa.y1 - u(200)); ftop = clamp(ftop, hb + u(200), sa.y1);
+    return { safe: sa, head: rgn(sa.x0, sa.y0, sa.x1, Math.max(sa.y0 + 10, hb - gap)), hero: rgn(sa.x0, hb, sa.x1, ftop), foot: rgn(sa.x0, Math.min(sa.y1 - 10, ftop + gap), sa.x1, sa.y1), full: rgn(0, 0, W, H) };
+  }
+  // Highlight: a fine ring that draws on around a target (a node, a world point or fn(t) -> world point) with a soft
+  // halo, then breathes slowly while a faint second ring eases outward. For pointing at one atom, a face, a region.
+  // opts: at, until, color (ice; coral only for heat or negative charge), r (px; default from the node's screen size),
+  // scale (1.15 of a node's radius), view, alpha, flat (true: lie on the floor, squashed by the camera pitch; or a 0..1
+  // squash). Decoration only: not reported by S.inspect.
+  function highlight(target, o) {
+    o = obj(o);
+    var A = anchorFn(target, o, o.view), at = num(o.at, 0.6), col = colorOf(o.color, C_ICE), k = num(o.scale, 1.15), aa = num(o.alpha, 1);
+    if (!A) { V.error("S.highlight: no target (give a node, an [x, y, z] point or a function of t)"); return null; }
+    return addOverlay({
+      kind: "highlight", at: at, until: o.until,
+      draw: function (g, t) {
+        if (t < at - 0.001) return;
+        var a = revealAlpha(t, at, this.until, 0.5) * aa;
+        if (a <= 0.003) return;
+        var p = anchorScreen(A, t);
+        if (!p) return;
+        var r = o.r != null ? num(o.r, u(80)) : target instanceof Node && target.screen(t) ? target.screen(t).r * k : u(80);
+        r = Math.max(u(18), r);
+        var ta = amb(t), br = 1 + 0.035 * Math.sin((TAU * ta) / 2.6), dp = prog(t, at, 0.8, "inOut"), sq = 1;
+        if (o.flat) { var hv = A.view || (st && st.views[0]); sq = o.flat === true ? (hv ? clamp(Math.abs(Math.sin(viewCam(hv, t).cs.pitch * DEG)) * 1.25, 0.14, 1) : 0.3) : clamp(num(o.flat, 0.3), 0.05, 1); }
+        g.save(); g.translate(p[0], p[1]); g.scale(1, sq); p = [0, 0];
+        g.globalCompositeOperation = "lighter";
+        g.globalAlpha = a * (0.22 + 0.08 * Math.sin((TAU * ta) / 2.6));
+        var gr = r * 1.5;
+        g.drawImage(glowSpr(col), p[0] - gr, p[1] - gr, gr * 2, gr * 2);
+        g.globalCompositeOperation = "source-over";
+        g.strokeStyle = rgba(col, 1); g.lineCap = "round";
+        g.globalAlpha = a * 0.9; g.lineWidth = u(2.4);
+        g.beginPath(); g.arc(p[0], p[1], r * br, -PI / 2, -PI / 2 + TAU * dp); g.stroke();
+        var ph = fract(ta / 2.6), r2 = r * br * (1 + 0.45 * EASE.outSine(ph));
+        g.globalAlpha = a * dp * 0.35 * (1 - ph); g.lineWidth = u(1.4);
+        g.beginPath(); g.arc(p[0], p[1], r2, 0, TAU); g.stroke();
+        g.restore();
+      },
     });
   }
 
@@ -2126,12 +2266,14 @@
     n.draw = function (t, C, items, X) {
       var q = toView(C, X.p);
       if (q[2] < C.near) return;
-      var s = projQ(C, q), r = (C.F * 1.05 * X.s) / q[2], img = cloudSpr(), a = X.a, ang = t * 0.05;
+      // the cloud is symmetric, so a turn alone reads as still: it also breathes (size and density) on the ambient clock
+      var ta = amb(t), br = 1 + 0.065 * Math.sin((TAU * ta) / 3.2), dn = 1 + 0.2 * Math.sin((TAU * ta) / 4.3 + 1.2);
+      var s = projQ(C, q), r = (C.F * 1.05 * X.s * br) / q[2], img = cloudSpr(), a = X.a, ang = ta * 0.09;
       items.push({ t: 4, z: q[2] + 1.05 * X.s, a: a, fn: function (g) {
         g.globalCompositeOperation = "lighter";
         g.translate(s[0], s[1]);
-        g.rotate(ang); g.globalAlpha = a * 0.8; g.drawImage(img, -r, -r, r * 2, r * 2);
-        g.rotate(-ang * 2.3); g.globalAlpha = a * 0.45; g.drawImage(img, -r * 0.82, -r * 0.82, r * 1.64, r * 1.64);
+        g.rotate(ang); g.globalAlpha = clamp(a * 0.8 * dn, 0, 1); g.drawImage(img, -r, -r, r * 2, r * 2);
+        g.rotate(-ang * 2.3); g.globalAlpha = clamp(a * 0.45 * (2 - dn), 0, 1); g.drawImage(img, -r * 0.82, -r * 0.82, r * 1.64, r * 1.64);
       } });
       var gr = Math.max(u(6), r * 0.09);
       items.push({ t: 1, z: q[2], img: glowSpr([1, 0.86, 0.72]), x: s[0] - gr * 2.2, y: s[1] - gr * 2.2, w: gr * 4.4, h: gr * 4.4, a: a * 0.9, add: true });
@@ -2168,14 +2310,14 @@
     n.r = 1.25;
     n.draw = function (t, C, items, X) {
       emitBall("sphere", shell, X.p, 1.2 * X.s, C, items, X.a * 0.85, { bias: 0 });
-      var pos = [];
+      var pos = [], ta = amb(t);
       for (var i = 0; i < 3; i++) {
-        var a = t * 0.35 + (i * TAU) / 3, rr = 0.48 + 0.05 * Math.sin(t * 1.7 + i * 2);
+        var a = ta * 0.55 + (i * TAU) / 3, rr = 0.48 + 0.06 * Math.sin(ta * 1.7 + i * 2);
         pos.push(add(X.p, mv(X.M, [Math.cos(a) * rr, Math.sin(a * 0.7 + i) * 0.12, Math.sin(a) * rr * 0.7])));
       }
       pos.forEach(function (p, i) {
         emitBall("sphere", q[i], p, 0.15 * X.s, C, items, X.a, {});
-        emitGlow(C, p, 0.42 * X.s, [C_ICE, C_CORAL, C_GOLD][i], X.a * 0.35, items, 0.2 * X.s);
+        emitGlow(C, p, 0.42 * X.s, [C_ICE, C_CORAL, C_GOLD][i], X.a * 0.35 * (1 + 0.35 * Math.sin(ta * 2.3 + i * 2.1)), items, 0.2 * X.s);
       });
       for (var k = 0; k < 3; k++) {
         var A = pos[k], B = pos[(k + 1) % 3], qa = toView(C, A), qb = toView(C, B);
@@ -2220,7 +2362,7 @@
     if (!list.length) list = [{ kind: "object", object: "ice-cube", label: "" }, { kind: "molecule", label: "" }];
     if (list.length === 1) list.push({ kind: "atom", label: "" });
     var n = list.length, rev = !!o.reverse, K = num(o.K, 6), fill = num(o.fill, 0.6), rect = o.rect || { x: 0, y: 0, w: W, h: H };
-    var cxy = o.center || [W / 2, H / 2];
+    var sa0 = safe(), cxy = o.center || (PORT ? [sa0.cx, sa0.y0 + sa0.h * 0.45] : [W / 2, H / 2]);
     var visit = list.map(function (l, i) { return rev ? n - 1 - i : i; });
     var lands = Array.isArray(o.times) ? o.times.slice() : landsFor(visit.map(function (li) { return { text: list[li].label, kw: list[li].keyword }; }), { start: 0.3, end: D - 1.4, gap: 1.0 });
     var arrive = lands.map(function (t, j) { return j === 0 ? 0 : t - 0.15; }), trans = [];
@@ -2244,7 +2386,7 @@
       var base = lv.R / (fill * tn), cam = new Camera({ fov: fovT, pitch: lv.pitch, yaw: -20 + i * 23, dist: base, sx: (cxy[0] - (rect.x + rect.w / 2)) / rect.w, sy: (cxy[1] - (rect.y + rect.h / 2)) / rect.h });
       cam.hook(function (t, cs) {
         var rel = i - sl(t);
-        cs.dist = base * Math.pow(K, rel);
+        cs.dist = base * Math.pow(K, rel) * Math.exp(-0.015 * t);   // plus a slow creep inward, so a settled level never holds still
         var into = rel < 0 ? sstep(0, 0.75, -rel) : 0;
         cs.target = mul(lv.focus, into);
         cs.yaw += 5 * t;
@@ -2286,7 +2428,7 @@
     stage(root, o);
     var v = addView({ camera: o.camera, floor: o.floor, dof: o.dof });
     st.main = v;
-    return { W: W, H: H, safe: safe(), view: v, camera: v.cam, add: function (n) { return v.add(n); }, portrait: PORT, landscape: LAND, square: V.isSquare, stage: st };
+    return { W: W, H: H, safe: safe(), regions: regions, view: v, camera: v.cam, add: function (n) { return v.add(n); }, portrait: PORT, landscape: LAND, square: V.isSquare, stage: st };
   }
   // Place a bounding sphere (radius R at the camera target) so it fills `fill` of the region's short side, centred in it.
   // Portrait (a wide-first scene drawn at 1080x1920): the subject is kept a margin inside the safe area, so a big hero
@@ -2298,7 +2440,8 @@
     return x1 - x0 < 10 || y1 - y0 < 10 ? reg : region(x0, y0, x1, y1);
   }
   function frameCam(cam, R, reg, fill, rect) {
-    if (PORT && !rect) { reg = portraitRegion(reg); fill = Math.min(num(fill, 1), PORT_MAX_FILL); }
+    // the camera's life push (8 % by default) makes the subject grow by the end, so the cap leaves room for it
+    if (PORT && !rect) { reg = portraitRegion(reg); fill = Math.min(num(fill, 1), PORT_MAX_FILL * (1 - (cam.life === false ? 0 : num((cam.life || LIFE).push, 0.08)))); }
     return frameCamRaw(cam, R, reg, fill, rect);
   }
   function frameCamRaw(cam, R, region, fill, rect) {
@@ -2888,7 +3031,12 @@
     if (typeof drawFn === "function") n.draw = function (t, C, items, X) { drawFn(t, { C: C, items: items, X: X, project: function (p) { return project(C, p); }, line: function (a, b, o2) { o2 = obj(o2); emitLine(C, a, b, rgba(colorOf(o2.color, C_ICE), 1), num(o2.width, u(1.5)), num(o2.alpha, 0.8) * X.a, items, o2.dash || null); }, glow: function (p, size, col, a) { emitGlow(C, p, size, colorOf(col, C_ICE), num(a, 0.5) * X.a, items); } }); };
     return n;
   };
-  S.frameSubject = function (cam, R, reg, fill, rect) { return frameCam(cam, R, reg, fill, rect); };
+  S.frameSubject = function (cam, R, reg, fill, rect) { return frameCam(cam, R, reg || regions().hero, fill == null ? 0.8 : fill, rect); };
+  S.regions = regions;
+  S.vec = { add: add, sub: sub, mul: mul, dot: dot, cross: cross, len: vlen, norm: nrm, lerp: vlerp };   // [x, y, z] helpers for targets
+  S.frameBox = function (cam, hw, hh, reg, fill, rect) { return frameBox(cam, num(hw, 1), num(hh, 1), reg || regions().hero, fill, rect); };
+  S.boxView = boxView;
+  S.highlight = highlight;
   S.when = when;
   S.syncTimes = syncTimes;
   S.lands = function (items, o) { return landsFor(arr(items).map(function (it) { return typeof it === "string" ? { text: it } : { text: str(obj(it).text), kw: obj(it).keyword }; }), o); };

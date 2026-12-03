@@ -1,0 +1,66 @@
+{
+ "viewer": "a freelancer who sends invoices",
+ "promise": "get your invoices paid on time with one subject line",
+ "announced_count": 0,
+ "beats": [
+  {
+   "id": 1,
+   "role": "context",
+   "says": "invoices",
+   "so_what": "",
+   "opens": [
+    "how"
+   ],
+   "closes": [],
+   "words": 12,
+   "visual": "an inbox full of invoices",
+   "cue": "invoices"
+  },
+  {
+   "id": 2,
+   "role": "lean",
+   "says": "freelancers wait",
+   "so_what": "",
+   "opens": [],
+   "closes": [],
+   "words": 12,
+   "visual": "a clock ticking",
+   "cue": "wait"
+  },
+  {
+   "id": 3,
+   "role": "snapback",
+   "says": "due date in the subject",
+   "so_what": "",
+   "opens": [],
+   "closes": [
+    "how"
+   ],
+   "words": 12,
+   "visual": "a subject line with a date",
+   "cue": "subject"
+  },
+  {
+   "id": 4,
+   "role": "payoff",
+   "says": "put amount and date in the subject",
+   "so_what": "put the amount and due date in the subject line",
+   "opens": [],
+   "closes": [],
+   "words": 12,
+   "visual": "typing the subject",
+   "cue": "amount"
+  },
+  {
+   "id": 5,
+   "role": "ask",
+   "says": "save",
+   "so_what": "",
+   "opens": [],
+   "closes": [],
+   "words": 12,
+   "visual": "a bookmark",
+   "cue": "save"
+  }
+ ]
+}
