@@ -1,0 +1,737 @@
+{
+  "version": 2,
+  "_note": "The catalog of OPTIONAL outside tools the kit suggests (read by tools/suggest.mjs and tools/tips.mjs). The kit works on its own code without any of them. detect = existence checks only (a command on PATH, an app path, a non-empty key FILE, an MCP server name): keys are never read, nothing goes over the network. No prices and no plan claims here: the user checks each site. Version 2 (2026-12-02): only connectors the kit is actually tied into (each has tied_in: the commands, tools or docs that use it) and a without path (what you do with no connector). A tool counts as tied in when a kit command, tool, skill or document uses it (Canva and Adobe through /thumbnail-design and kit cover --image); any other design tool works the same way through kit cover --image. Group reference-skills (2026-12-03): open-source skills and tools the kit REFERENCES (it never copies or bundles them); each carries reference {repo, license, stars, last_push, observed} read from GitHub, and the owner runs the install after reading the code. Judged and skipped: vargHQ/skills (small, depends on paid models), the Three.js skill packs (tiny; Depth already uses three), the awesome lists (no licence on the largest, directories only), MotionClone (heavy model downloads and clones another video's motion), Ghost Editor (deprecated).",
+  "baseline": [
+    "every part of a reel except the voice (scripts, hooks, scenes, sound, checks and reviews) is the kit's own code; the voice is the one thing that needs a paid service",
+    "scripts, hooks and captions, fact checks and the Gate A, B and C approvals",
+    "animated reels drawn from code in every style (print, depth, talking and the scene styles), rendered on your own computer",
+    "the built-in cover from your brand template, the on-screen text checks and the final-file checks",
+    "the content calendar, the dashboard and the analytics read-outs from your own numbers"
+  ],
+  "categories": [
+    {
+      "id": "voice",
+      "title": "Voice",
+      "question": "Do you have a voice service for the voice-over?",
+      "tools": [
+        {
+          "id": "elevenlabs",
+          "name": "ElevenLabs",
+          "what_you_get": "A natural, steady voice-over for the whole reel, in a voice you pick or your own recorded voice, (required: reels are never voiced with the free built-in voice).",
+          "example": "a natural voice for the whole reel instead of the built-in basic voice",
+          "kind": "key",
+          "detect": {
+            "file": [
+              "~/.config/bagelunit-reels/elevenlabs.key",
+              "~/.config/elevenlabs/key"
+            ]
+          },
+          "url": "https://elevenlabs.io",
+          "connect": [
+            "Check the site for the current plan and licence terms, and that your plan allows commercial use. A cloned voice must be your own, or you need written permission.",
+            "Claude makes the empty file ~/.config/bagelunit-reels/elevenlabs.key and opens it (SETUP.md section 3).",
+            "You paste the key into that file yourself and save it. Never paste it into the chat.",
+            "Run kit checkup to confirm the kit finds it (it tests the key and never shows it)."
+          ],
+          "tips": [
+            "voice"
+          ],
+          "tip_lines": {
+            "voice": "could give this reel a natural voice instead of the built-in basic voice"
+          },
+          "tied_in": [
+            "voice.py",
+            "voicebank.py",
+            "budget.py",
+            "take.py",
+            "kit budget",
+            "kit direct"
+          ],
+          "without": "Another paid voice service (voice.provider openai or command) or your own voice-only recording (voice.py --provider file). The free built-in voice is not used for reels."
+        },
+        {
+          "id": "other-voice",
+          "name": "Another voice service",
+          "what_you_get": "Any other text-to-speech service (Azure, Google, Amazon Polly, OpenAI, a local model) or your own recording as the reel's voice.",
+          "example": "a take you recorded yourself, or an export from a voice tool you already pay for",
+          "kind": "app",
+          "detect": {},
+          "url": "",
+          "connect": [
+            "Check the service's terms for commercial use.",
+            "Put a tiny script around the service's API (its key stays in the script's own environment, never in the kit), then set brand/brand.json voice to {\"provider\": \"command\", \"command\": \"python3 /path/my-tts.py --in {text_file} --out {audio_file}\"}. The command must write an audio file to the second path. A wrapper example is in docs/sound.md, section 'The voice itself'.",
+            "Or record the voice yourself and drop the audio file in the reel folder as the kit's voice step describes (studio/KIT.md, own recordings)."
+          ],
+          "tips": [],
+          "tip_lines": {},
+          "tied_in": [
+            "voice.py --provider openai|file|command",
+            "voicebank.py provider",
+            "localvoice.py"
+          ],
+          "without": "Another paid voice service, or your own recording."
+        }
+      ]
+    },
+    {
+      "id": "music-and-effects",
+      "title": "Music and sound effects",
+      "question": "Do you have a music or sound-effects library?",
+      "tools": [
+        {
+          "id": "uppbeat",
+          "name": "Uppbeat",
+          "what_you_get": "Licensed music beds you download by hand and record in the kit with their licence.",
+          "example": "a music bed that ducks under your voice, recorded with its licence",
+          "kind": "download",
+          "detect": {},
+          "url": "https://uppbeat.io",
+          "connect": [
+            "Check the site for what your plan covers and the credit line it asks for on the channel you post on.",
+            "Download the track from the site (there is no API).",
+            "Record it with kit licensed add <file> --type music --title \"...\" --artist \"...\" --url ... so its licence and credit are kept (see /licensed-assets)."
+          ],
+          "tips": [
+            "sound",
+            "export"
+          ],
+          "tip_lines": {
+            "sound": "could supply a licensed music bed that ducks under your voice, recorded with its licence",
+            "export": "could supply a licensed music bed for this reel, recorded with its licence"
+          },
+          "tied_in": [
+            "kit licensed add",
+            "kit sound (music bed, ducked under the voice)",
+            "/licensed-assets"
+          ],
+          "without": "No music: voice and effects only (the real-sound step and kit soundplan still add effects)."
+        },
+        {
+          "id": "epidemic-sound",
+          "name": "Epidemic Sound",
+          "what_you_get": "Licensed music and sound effects, searchable from Claude if you have its connector.",
+          "example": "a search for a calm 40-second track and a door-slam effect, both recorded with their licence",
+          "kind": "mcp",
+          "detect": {
+            "mcp": "epidemic"
+          },
+          "url": "https://www.epidemicsound.com",
+          "connect": [
+            "Check the site for what your plan covers for the channel you post on.",
+            "Add the Epidemic Sound connector in Claude (Settings, Connectors) and sign in yourself.",
+            "Search and download through it, then record each file with kit licensed add (see /licensed-assets)."
+          ],
+          "tips": [
+            "sound",
+            "export"
+          ],
+          "tip_lines": {
+            "sound": "could supply licensed music and effects you can search from Claude",
+            "export": "could supply licensed music and effects you can search from Claude"
+          },
+          "tied_in": [
+            "kit licensed add",
+            "kit sound",
+            "kit soundplan",
+            "/licensed-assets"
+          ],
+          "without": "The kit's own CC0 effects through the real-sound step; no music."
+        }
+      ]
+    },
+    {
+      "id": "3d",
+      "title": "3D",
+      "question": "Do you have a 3D tool?",
+      "tools": [
+        {
+          "id": "blender",
+          "name": "Blender (with the Blender Lab MCP)",
+          "what_you_get": "Real 3D shots rendered on your own computer: a product, a label, a phone mock-up, a 3D title or a map as a short clip or a still. The MCP lets Claude open a .blend and look at it; the kit's scripts do not need it.",
+          "example": "a 3D product shot or a shaded-relief terrain map",
+          "kind": "app",
+          "detect": {
+            "command": "blender",
+            "paths": [
+              "/Applications/Blender.app",
+              "C:/Program Files/Blender Foundation"
+            ],
+            "mcp": "blender"
+          },
+          "url": "https://www.blender.org",
+          "connect": [
+            "Blender is free from blender.org. Install it the usual way for your system.",
+            "Run kit checkup, or ask Claude to run /blender-shot: the kit renders from the command line.",
+            "Optional: add the Blender Lab MCP so Claude can open a .blend and take screenshots (Blender's own docs have the steps; check them for the current ones).",
+            "Models, textures and fonts you bring in carry their own licences: keep them in your brand folder."
+          ],
+          "tips": [
+            "start",
+            "cover",
+            "render"
+          ],
+          "tip_lines": {
+            "start": "could add a 3D product shot or a shaded-relief terrain map to this reel",
+            "cover": "could render a 3D still for this cover",
+            "render": "could add a 3D shot or a terrain map (/blender-shot)"
+          },
+          "tied_in": [
+            "/blender-shot",
+            "kit blender (when installed)",
+            "kit blender-fit",
+            "playbook/blender-hybrid.md",
+            "plan tool \"blender\""
+          ],
+          "without": "Every shot is drawn from code by the style engine; a hero object is drawn flat. Nothing is lost except true 3D rotation, materials and depth of field."
+        }
+      ]
+    },
+    {
+      "id": "generated-video",
+      "title": "Generated video",
+      "question": "Do you have a generated-video tool?",
+      "tools": [
+        {
+          "id": "higgsfield",
+          "name": "Higgsfield",
+          "what_you_get": "Short vertical generated clips, stills, cover backgrounds, consistent cartoon characters and upscaling for what you cannot film or draw from code, always labelled on screen and never carrying the claim. Every job is quoted first and capped by a budget you set.",
+          "example": "a 5 second establishing shot of a 1900s factory floor, labelled Re-creation",
+          "kind": "mcp",
+          "detect": {
+            "mcp": "higgsfield"
+          },
+          "url": "https://higgsfield.ai",
+          "connect": [
+            "Check the site for its current plan, credits and commercial-use terms. The kit quotes every paid job first and stops at the per-reel budget you set (brand.json tools.higgsfield.budget_per_reel); it never tops up credits or changes a plan.",
+            "Add the Higgsfield connector in Claude (Settings, Connectors) and sign in yourself, or use its command line (npm i -g @higgsfield/cli, higgsfield auth login), or make the shot on the site and download it. docs/higgsfield.md says which model to use for what.",
+            "Record the file with kit licensed add <file> --type generated-video --tool \"Higgsfield\" (see /generated-shots). Label it on screen as a re-creation."
+          ],
+          "tips": [
+            "start"
+          ],
+          "tip_lines": {
+            "start": "could make a short labelled re-creation shot for this reel (/generated-shots)"
+          },
+          "tied_in": [
+            "/generated-shots",
+            "kit spend",
+            "kit connectors",
+            "docs/higgsfield.md",
+            "plan tool \"generated\""
+          ],
+          "without": "Code-drawn shots only (the norm); a Blender shot where a 3D object is needed. Generated clips are an extra, never the story."
+        },
+        {
+          "id": "other-generated-video",
+          "name": "Another generated-video tool",
+          "what_you_get": "Any other generator: download the clip and the kit records it the same way, with its tool and label.",
+          "example": "a short atmosphere clip from the generator you already use, recorded and labelled",
+          "kind": "app",
+          "detect": {},
+          "url": "",
+          "connect": [
+            "Make the shot in that tool and check its terms for commercial use.",
+            "Record it with kit licensed add <file> --type generated-video --tool \"<name>\" (see /generated-shots)."
+          ],
+          "tips": [],
+          "tip_lines": {},
+          "tied_in": [
+            "/generated-shots (any provider)",
+            "kit spend",
+            "plan tool \"generated\""
+          ],
+          "without": "Code-drawn shots only, or Blender."
+        }
+      ]
+    },
+    {
+      "id": "design",
+      "title": "Design",
+      "question": "Do you have a design tool?",
+      "tools": [
+        {
+          "id": "canva",
+          "name": "Canva",
+          "what_you_get": "Covers and graphics designed from your own brand template, through Claude's Canva connector or by hand. Once connected, Claude designs, exports and imports it itself with /canva-design and redoes it until the words sit inside the safe area.",
+          "example": "a branded cover from your template in two minutes",
+          "kind": "mcp",
+          "detect": {
+            "mcp": "canva"
+          },
+          "url": "https://www.canva.com",
+          "connect": [
+            "Check the site for what your plan includes and the licence of any template or stock element you use.",
+            "Add the Canva connector in Claude (Settings, Connectors) and sign in yourself, or design by hand and export a JPG or PNG.",
+            "Put the picture in your brand folder and run kit cover <reel> --image <file> (see /thumbnail-design)."
+          ],
+          "tips": [
+            "cover"
+          ],
+          "tip_lines": {
+            "cover": "could design this cover from your brand template"
+          },
+          "tied_in": [
+            "/canva-design (Claude makes, exports and imports the design itself)",
+            "kit canva brief|import|status",
+            "/thumbnail-design",
+            "kit cover --image",
+            "kit licensed add (record any third-party element)"
+          ],
+          "without": "The kit's own cover (kit cover), a Blender still, or any other design tool: export a JPG or PNG and use kit cover --image."
+        },
+        {
+          "id": "adobe-firefly",
+          "name": "Adobe Firefly or Adobe Express",
+          "what_you_get": "Images, backgrounds and cover layouts you make by hand and bring into the kit.",
+          "example": "a background plate or a cover picture made in Firefly, placed behind your title",
+          "kind": "app",
+          "detect": {},
+          "url": "https://www.adobe.com",
+          "connect": [
+            "Check the site for its current terms on commercial use of generated images.",
+            "Make the picture and export a JPG or PNG into your brand folder.",
+            "Run kit cover <reel> --image <file>. No other brand's logos, no real people."
+          ],
+          "tips": [
+            "cover"
+          ],
+          "tip_lines": {
+            "cover": "could make a cover or background picture"
+          },
+          "tied_in": [
+            "/thumbnail-design",
+            "kit cover --image <file>",
+            "kit licensed add --type generated-image"
+          ],
+          "without": "The kit's own cover, a Blender still, or any other design tool through kit cover --image."
+        },
+        {
+          "id": "adobe-connector",
+          "name": "Adobe connector for Claude",
+          "what_you_get": "Lets Claude work in your Adobe apps for you, if you have it.",
+          "example": "Claude resizing and exporting a cover from your Adobe file",
+          "kind": "mcp",
+          "detect": {
+            "mcp": "adobe"
+          },
+          "url": "https://www.adobe.com",
+          "connect": [
+            "Check the site for which Adobe plan the connector needs.",
+            "Add the Adobe connector in Claude (Settings, Connectors) and sign in yourself.",
+            "Export the result into your brand folder and use kit cover <reel> --image <file>."
+          ],
+          "tips": [],
+          "tip_lines": {},
+          "tied_in": [
+            "/thumbnail-design",
+            "kit cover --image <file>"
+          ],
+          "without": "The kit's own cover, a Blender still, or any other design tool through kit cover --image."
+        }
+      ]
+    },
+    {
+      "id": "research",
+      "title": "Research and competitors",
+      "question": "Do you have a research or scraping tool?",
+      "tools": [
+        {
+          "id": "apify",
+          "name": "Apify",
+          "what_you_get": "Competitor tracking beyond what Meta's API shows: other accounts' recent reels with views, likes and comments, personal accounts included. /account-audit and the dashboard's competitors section read it. You pay Apify as you go: the kit shows the estimated cost first, logs it, and runs nothing unless brand.json autopilot.scrape is true.",
+          "example": "/account-audit on five rival accounts: the reels that beat each account's own median (the 3x rule), shown on the dashboard with post ideas",
+          "kind": "key",
+          "detect": {
+            "file": [
+              "~/.config/bagelunit-reels/apify.key"
+            ]
+          },
+          "url": "https://apify.com",
+          "connect": [
+            "Make an Apify account and check the site for the current plan, free credit and usage terms.",
+            "Create an API token at console.apify.com/settings/integrations (Claude can open the page with the browser tool; you copy the token yourself).",
+            "Save it alone on one line in ~/.config/bagelunit-reels/apify.key (Claude makes the empty file and opens it for you; never paste the token into the chat).",
+            "Set brand.json autopilot.scrape to true (that is your yes), then run /account-audit or /content-calendar competitors --apify; the kit prints the cost first."
+          ],
+          "tips": [],
+          "tied_in": [
+            "/account-audit",
+            "/content-calendar competitors --apify",
+            "docs/dashboard.md"
+          ],
+          "without": "Competitors read from files or transcripts you supply (/reel-analyzer), and Meta's official API for business and creator accounts."
+        }
+      ]
+    },
+    {
+      "id": "reference-skills",
+      "title": "Open-source skills and tools we reference",
+      "question": "Which of these open-source tools do you use? (the kit points to them; it never copies or bundles them)",
+      "tools": [
+        {
+          "id": "ffmpeg-skill",
+          "name": "ffmpeg-skill (kajisho5)",
+          "what_you_get": "41 FFmpeg tools for your OWN footage: cut and join, remove silences, burn word-timed captions, reframe to 9:16, loudness, platform exports and delivery checks, with a probe-first and verify-last method. Local only, no keys.",
+          "example": "/ffmpeg-skill: cut my screen recording to the good parts, remove the pauses, burn captions, export for Reels",
+          "kind": "skill",
+          "detect": {
+            "paths": [
+              "~/.claude/skills/ffmpeg-skill",
+              "~/.agents/skills/ffmpeg-skill",
+              "~/.claude/plugins/ffmpeg-skill"
+            ]
+          },
+          "url": "https://github.com/kajisho5/ffmpeg-skill",
+          "connect": [
+            "Read https://github.com/kajisho5/ffmpeg-skill (SKILL.md and scripts).",
+            "Install it yourself as its README says (for example /plugin install or npx skills add kajisho5/ffmpeg-skill).",
+            "Restart Claude Code so the skill loads.",
+            "Third-party code runs with Claude's permissions: read its SKILL.md and scripts before you install it. You run the install yourself; Claude never installs it silently."
+          ],
+          "tips": [],
+          "tied_in": [
+            "kit format ugc (own-footage UGC path)",
+            "/reel-repurpose",
+            "the edited file then goes through kit qa and the gates like any other final"
+          ],
+          "without": "The kit's own ffmpeg steps (render, export, kit sound, kit qa) and your usual editor; nothing in the kit needs it.",
+          "reference": {
+            "repo": "kajisho5/ffmpeg-skill",
+            "license": "MIT",
+            "stars": 13757,
+            "last_push": "2026-12-02",
+            "observed": "2026-12-03",
+            "note": "Fills the kit's one real gap: editing footage you filmed or recorded (the ugc format). The kit renders reels from code; this edits files you bring."
+          }
+        },
+        {
+          "id": "hyperframes",
+          "name": "HyperFrames (HeyGen)",
+          "what_you_get": "An open-source HTML-to-video framework with a Studio app: a second renderer and a library of motion blocks (titles, charts, captions, transitions) that agents can drive.",
+          "example": "/hyperframes: make a 6 second logo sting or a kinetic title card as an MP4 or alpha clip",
+          "kind": "skill",
+          "detect": {
+            "command": "hyperframes",
+            "paths": [
+              "~/.claude/skills/hyperframes",
+              "~/.agents/skills/hyperframes"
+            ]
+          },
+          "url": "https://github.com/heygen-com/hyperframes",
+          "connect": [
+            "Read https://github.com/heygen-com/hyperframes (README and skills/hyperframes/SKILL.md).",
+            "Install it yourself as its README says.",
+            "Third-party code runs with Claude's permissions: read its SKILL.md and scripts before you install it. You run the install yourself; Claude never installs it silently."
+          ],
+          "tips": [],
+          "tied_in": [
+            "kit format motion-design (built_with and references)",
+            "kit blender-fit (when a 3D hero is not needed, HyperFrames blocks are the flat alternative)"
+          ],
+          "without": "The kit's own styles and shot code for every motion-design job.",
+          "reference": {
+            "repo": "heygen-com/hyperframes",
+            "license": "Apache-2.0",
+            "stars": 94867,
+            "last_push": "2026-12-03",
+            "observed": "2026-12-03",
+            "note": "Closest in spirit to the kit's own engine (deterministic HTML frames). The kit does not depend on it; it is the reference for the motion-design format when you want a ready block or a second renderer."
+          }
+        },
+        {
+          "id": "motion-skills",
+          "name": "motion-skills (iart-ai)",
+          "what_you_get": "56 open-source skills in 19 installable packs: kinetic typography, data-viz, explainers, short-form vertical video, GSAP and Lottie, Three.js shaders, Manim, transparent lower thirds. Pick one pack, not all.",
+          "example": "/kinetic-typography pack: a 10 second title sequence timed to the voice",
+          "kind": "skill",
+          "detect": {
+            "paths": [
+              "~/.claude/skills/motion-skills",
+              "~/.agents/skills/motion-skills"
+            ]
+          },
+          "url": "https://github.com/iart-ai/motion-skills",
+          "connect": [
+            "Read https://github.com/iart-ai/motion-skills and pick ONE pack.",
+            "Install that pack yourself as its README says.",
+            "Third-party code runs with Claude's permissions: read its SKILL.md and scripts before you install it. You run the install yourself; Claude never installs it silently."
+          ],
+          "tips": [],
+          "tied_in": [
+            "kit format motion-design and static-post (references)",
+            "the shot vocabulary in studio/formats.json (kinetic-type, callouts, shape choreography)"
+          ],
+          "without": "The kit's own shot vocabulary, Print and scene styles, and Blender recipes.",
+          "reference": {
+            "repo": "iart-ai/motion-skills",
+            "license": "MIT",
+            "stars": 2560,
+            "last_push": "2026-11-18",
+            "observed": "2026-12-03",
+            "note": "The broadest motion-design skill set found. The repo also promotes the authors' paid agent; the skills themselves are MIT."
+          }
+        },
+        {
+          "id": "motion-graphics-skills",
+          "name": "motion-graphics-skills (charlie947)",
+          "what_you_get": "13 skills for launch-grade motion graphics, with a brand-intake step and a motion brief writer that turns a rough idea into one build prompt.",
+          "example": "/motion-brief-writer: turn \"a launch teaser for the course\" into a build brief",
+          "kind": "skill",
+          "detect": {
+            "paths": [
+              "~/.claude/skills/motion-brief-writer",
+              "~/.agents/skills/motion-brief-writer"
+            ]
+          },
+          "url": "https://github.com/charlie947/motion-graphics-skills",
+          "connect": [
+            "Read https://github.com/charlie947/motion-graphics-skills.",
+            "Install one skill yourself as its README says.",
+            "Third-party code runs with Claude's permissions: read its SKILL.md and scripts before you install it. You run the install yourself; Claude never installs it silently."
+          ],
+          "tips": [],
+          "tied_in": [
+            "kit format motion-design (brief stage)"
+          ],
+          "without": "kit format and the visual plan write the brief.",
+          "reference": {
+            "repo": "charlie947/motion-graphics-skills",
+            "license": "MIT",
+            "stars": 890,
+            "last_push": "2026-10-11",
+            "observed": "2026-12-03",
+            "note": "Optional. Useful for the brief stage of a motion-design or ad reel; the kit already writes its own brief (kit format, kit canva brief)."
+          }
+        },
+        {
+          "id": "claude-shorts",
+          "name": "claude-shorts (AgriciDaniel)",
+          "what_you_get": "Long video in, vertical shorts out: transcribes, scores segments, snaps cuts to the audio, renders animated captions with Remotion, exports per platform. For footage you own.",
+          "example": "/shorts ~/Videos/my-talk.mp4: find the three best 40 second clips",
+          "kind": "skill",
+          "detect": {
+            "paths": [
+              "~/.claude/skills/shorts",
+              "~/.agents/skills/shorts"
+            ]
+          },
+          "url": "https://github.com/AgriciDaniel/claude-shorts",
+          "connect": [
+            "Read https://github.com/AgriciDaniel/claude-shorts (it installs Python and Node dependencies).",
+            "Install it yourself as its README says.",
+            "Third-party code runs with Claude's permissions: read its SKILL.md and scripts before you install it. You run the install yourself; Claude never installs it silently."
+          ],
+          "tips": [],
+          "tied_in": [
+            "/reel-repurpose (long recording into shorts)",
+            "kit format ugc"
+          ],
+          "without": "/reel-repurpose on reels the kit made, or your editor for a long recording.",
+          "reference": {
+            "repo": "AgriciDaniel/claude-shorts",
+            "license": "MIT",
+            "stars": 678,
+            "last_push": "2026-07-11",
+            "observed": "2026-12-03",
+            "note": "Optional and less active (last push July). Fits repurposing a long recording; the kit's own /reel-repurpose covers reels already made."
+          }
+        },
+        {
+          "id": "yt-dlp",
+          "name": "yt-dlp",
+          "what_you_get": "The standard command-line downloader for video and audio from thousands of sites. The kit uses it only to fetch a reel or video you point to, for analysis.",
+          "example": "kit: /reel-sources fetches the reel you named so /reel-analyzer can break it down",
+          "kind": "skill",
+          "detect": {
+            "command": "yt-dlp"
+          },
+          "url": "https://github.com/yt-dlp/yt-dlp",
+          "connect": [
+            "Install it with your package manager (for example brew install yt-dlp) or the installer.",
+            "Use only for videos you have the right to analyse."
+          ],
+          "tips": [],
+          "tied_in": [
+            "/reel-sources (reel_fetch.py)",
+            "/reel-analyzer"
+          ],
+          "without": "Give the analyzer a file or transcript you already have.",
+          "reference": {
+            "repo": "yt-dlp/yt-dlp",
+            "license": "Unlicense",
+            "stars": 212482,
+            "last_push": "2026-12-02",
+            "observed": "2026-12-03",
+            "note": "Already an optional add-on of the installer. Respect each site's terms; the kit reads only what you name, never bulk-downloads."
+          }
+        }
+      ]
+    },
+    {
+      "id": "publishing",
+      "title": "Posting, numbers and DMs",
+      "question": "Which of these accounts or tools do you use for posting and numbers?",
+      "tools": [
+        {
+          "id": "meta",
+          "name": "Instagram, Facebook Page and Threads (Meta)",
+          "what_you_get": "Your own account numbers (views, reach, watch time, skip rate, saves, shares per reel), the comments and DMs waiting for you, and scheduled posting of an approved reel through the kit publisher. Read-only numbers need a free Meta developer app; automatic replies need Meta approval of that app.",
+          "example": "/content-calendar shows each reel next to its real numbers, kit learn reads them, and /reel-posting schedules the approved file",
+          "kind": "key",
+          "detect": {
+            "file": [
+              "~/.config/bagelunit-reels/instagram-*.json"
+            ]
+          },
+          "url": "https://developers.facebook.com",
+          "connect": [
+            "Switch the account to an Instagram professional account (Claude does the clicks in your browser; you log in).",
+            "Create a Meta developer app and add the Instagram product (docs/connect.md steps 1 and 2).",
+            "Claude makes ~/.config/bagelunit-reels/instagram-<slug>.json and opens it; you paste the token yourself, never into the chat."
+          ],
+          "tips": [],
+          "tied_in": [
+            "publisher/ (src/instagram.js, facebook.js, threads.js)",
+            "/content-calendar connect instagram",
+            "kit learn",
+            "docs/connect.md"
+          ],
+          "without": "Type each posted reel's numbers into brand/insights.csv (docs/after-posting.md) and post by hand from the posting card; everything else in the kit works the same."
+        },
+        {
+          "id": "cloudflare",
+          "name": "Cloudflare (the publisher and the online dashboard)",
+          "what_you_get": "A free account that hosts the kit publisher (posts your approved reel at the time you chose, writes back the Posted lines) and puts the dashboard online. Cloudflare asks for a card on some products; the kit says which before you start.",
+          "example": "schedule a reel for Tuesday 9 am and it posts itself, dry run first",
+          "kind": "app",
+          "detect": {
+            "command": "wrangler"
+          },
+          "url": "https://dash.cloudflare.com",
+          "connect": [
+            "Make a free Cloudflare account (you log in; Claude does the clicks).",
+            "Run the publisher setup in docs/connect.md step 6; it starts in dry run and posts nothing until you say so."
+          ],
+          "tips": [],
+          "tied_in": [
+            "publisher/ (worker, schedule.mjs, pull.mjs)",
+            "/reel-posting",
+            "docs/auto-post.md",
+            "docs/dashboard.md"
+          ],
+          "without": "Use the posting card and post by hand; the dashboard stays a local file on your computer."
+        },
+        {
+          "id": "telegram",
+          "name": "Telegram (phone summary)",
+          "what_you_get": "A short daily summary on your phone: what posted, the numbers, what needs you next.",
+          "example": "a morning message with yesterday's reel numbers and the next reel to approve",
+          "kind": "key",
+          "detect": {
+            "file": [
+              "~/.config/bagelunit-reels/telegram-*.json"
+            ]
+          },
+          "url": "https://telegram.org",
+          "connect": [
+            "Create a bot with BotFather in Telegram (you do this in the app).",
+            "Claude makes ~/.config/bagelunit-reels/telegram-<slug>.json and opens it; you paste the token yourself."
+          ],
+          "tips": [],
+          "tied_in": [
+            "/content-calendar (daily refresh)",
+            "docs/dashboard.md"
+          ],
+          "without": "Open brand/dashboard.html on your computer to see the same summary."
+        },
+        {
+          "id": "manychat",
+          "name": "ManyChat (comment keyword to DM)",
+          "what_you_get": "The no-code tool the kit is set up for: someone comments the keyword, gets a public reply, then a DM with the link. The kit writes the keyword, the first comment and the caption line; you tested the automation from a second account first.",
+          "example": "Comment GUIDE on a reel and the guide lands in the DMs",
+          "kind": "app",
+          "detect": {},
+          "url": "https://manychat.com",
+          "connect": [
+            "Connect the brand's Instagram account in ManyChat (you sign in and approve Meta's permission screen).",
+            "Build the keyword flow in ManyChat and test it from a second account (docs/auto-reply.md section B).",
+            "Add the keyword to brand.json cta.tested_keywords only after the test passes."
+          ],
+          "tips": [],
+          "tied_in": [
+            "docs/auto-reply.md",
+            "brand.json cta.dm_tool and cta.tested_keywords",
+            "/caption-and-hashtags"
+          ],
+          "without": "End the reel on a save or follow ask (the kit does this by default until a keyword is tested)."
+        },
+        {
+          "id": "youtube",
+          "name": "YouTube Shorts",
+          "what_you_get": "Schedule the same approved reel to a YouTube channel as a Short through the kit publisher.",
+          "example": "one approved reel posts to Instagram and YouTube Shorts",
+          "kind": "key",
+          "detect": {
+            "file": [
+              "~/.config/bagelunit-reels/youtube-*.json"
+            ]
+          },
+          "url": "https://studio.youtube.com",
+          "connect": [
+            "Follow docs/connect.md (publisher, YouTube) and docs/auto-post.md; platform review rules apply."
+          ],
+          "tips": [],
+          "tied_in": [
+            "publisher/src/youtube.js",
+            "/reel-posting"
+          ],
+          "without": "Upload the exported mp4 by hand; the posting card has the title and description."
+        },
+        {
+          "id": "tiktok",
+          "name": "TikTok",
+          "what_you_get": "Schedule the same approved reel to TikTok through the kit publisher (TikTok's own review of the app applies).",
+          "example": "one approved reel posts to Instagram and TikTok",
+          "kind": "key",
+          "detect": {
+            "file": [
+              "~/.config/bagelunit-reels/tiktok-*.json"
+            ]
+          },
+          "url": "https://developers.tiktok.com",
+          "connect": [
+            "Follow docs/connect.md (publisher, TikTok) and docs/auto-post.md."
+          ],
+          "tips": [],
+          "tied_in": [
+            "publisher/src/tiktok.js",
+            "/reel-posting"
+          ],
+          "without": "Upload the exported mp4 by hand; the posting card has the caption."
+        }
+      ]
+    }
+  ],
+  "tip_order": {
+    "start": [
+      "3d",
+      "generated-video"
+    ],
+    "cover": [
+      "design",
+      "3d"
+    ],
+    "sound": [
+      "music-and-effects"
+    ],
+    "export": [
+      "music-and-effects"
+    ],
+    "render": [
+      "3d"
+    ],
+    "voice": [
+      "voice"
+    ]
+  }
+}

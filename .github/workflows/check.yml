@@ -1,0 +1,401 @@
+name: check
+
+# Runs on macOS, Windows and Linux so the one-repo promise is tested, not assumed.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A newer push to the same pull request cancels the run still going for the older one.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  portable:
+    # A push to main that only merges a pull request is not run again: the pull request's own run already passed on the same files
+    # (macOS and Windows runners cost the most). A direct push to main still runs everything.
+    if: github.event_name == 'pull_request' || !startsWith(github.event.head_commit.message, 'Merge pull request')
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      PYTHONIOENCODING: utf-8   # the tools print symbols such as the stress mark; a Windows console would crash on them
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Version files agree
+        shell: bash
+        run: |
+          v="$(tr -d '[:space:]' < VERSION)"
+          t="$(tr -d '[:space:]' < template/.kit-version)"
+          test "$v" = "$t" || { echo "VERSION ($v) and template/.kit-version ($t) differ"; exit 1; }
+          grep -q "^## $v " CHANGELOG.md || { echo "CHANGELOG.md has no entry for $v"; exit 1; }
+          top="$(grep -m1 '^## ' CHANGELOG.md | awk '{print $2}')"
+          test "$top" = "$v" || { echo "the newest CHANGELOG.md entry is $top but VERSION is $v: one release, one entry, newest first"; exit 1; }
+          test "$(grep -c "^## $v " CHANGELOG.md)" = 1 || { echo "CHANGELOG.md has more than one entry for $v"; exit 1; }
+
+      - name: Safety scan (secrets, private files, personal paths, em dashes)
+        run: node setup/scan-repo.mjs
+
+      - name: Build stamp matches the files (template/.kit-build, so brand folders notice a newer build of the same version)
+        run: node setup/stamp-build.mjs --check
+
+      - name: Installer syntax and help
+        run: |
+          node --check setup/install.mjs
+          node setup/install.mjs --help
+
+      - name: Installer dry run (changes nothing)
+        run: node setup/install.mjs --dry-run --skip-plugins --skip-sound --skip-packages
+
+      - name: Script self-tests
+        shell: bash
+        run: |
+          python studio/tools/budget.py --selftest
+          python studio/tools/scriptlint.py --selftest
+          python studio/tools/facts.py --selftest
+          python template/.claude/skills/ig-human/detect.py --selftest
+          python template/.claude/skills/account-audit/outliers.py --selftest
+          python template/.claude/skills/humanizer/humanize_check.py --selftest
+          python template/.claude/skills/hook-mining/mine_hooks.py --selftest
+          python template/.claude/skills/brand-setup/prefill.py --selftest
+
+      - name: Competitor tracking works (fake Meta, file import, the 3x rule, the dashboard section)
+        run: node setup/test-competitors.mjs
+
+      - name: Watch section and approved-reel previews work (own title, players, preview index, Wi-Fi ranges, online copy off and on)
+        run: node setup/test-watch-previews.mjs
+
+      - name: Best posting times work (not enough data, own hours, audience hours, apply moves only unscheduled rows, autopilot.retime)
+        run: node setup/test-best-times.mjs
+
+      - name: Reel folders by date work (lookup in JS and Python, dashboard, organize, start, tidy)
+        run: node setup/test-reel-folders.mjs
+
+      - name: Release smoke (a new brand in both folder layouts, every reel command finds the reel by its slug, no hand-built reel paths, every engine command known)
+        run: |
+          python -m pip install --quiet numpy
+          node setup/test-release-smoke.mjs
+
+      - name: Logo library works (ships empty, refuses unclean SVGs and unconfirmed downloads, records fidelity and rights, blocks posting until a logo is approved)
+        run: node setup/test-logo-library.mjs
+
+      - name: Hashtag evidence works (own posts against their median, other accounts against their own, 3 posts from 2 accounts to rank, thin tags apart) and the publisher holds to 5 hashtags
+        run: node setup/test-hashtags.mjs
+
+      - name: Caption layout works (caption, up to 5 hashtags, keyword line, one blank line between; every mistake named; fix changes spacing only; keyword candidates)
+        run: node setup/test-caption.mjs
+
+      - name: Hook workbench and plan checks
+        run: node setup/test-hook.mjs
+
+      - name: Shake check works (a steady pan, a cut and a flash pass; a vibrating picture and a hopping panel fail)
+        shell: bash
+        run: |
+          python -m pip install --quiet numpy
+          node setup/test-shake.mjs
+
+      - name: Verify gives one verdict (every check for the style kind, a draft is not failed on spec, build/qa.json untouched, the builder brief per style)
+        shell: bash
+        run: |
+          python -m pip install --quiet numpy
+          node setup/test-verify.mjs
+
+      - name: Format picker works (paid ad, UGC, product promo, explainer; timelines add up; reel files written)
+        run: node setup/test-format.mjs
+
+      - name: Blender hybrid layer works (word-to-frame contract, blender-fit verdicts and apply, refusals, check on synthetic frames, the Print and depth layers; real renders only where Blender is installed)
+        run: node setup/test-blender-hybrid.mjs
+
+      - name: Content format radar works (tiers against the account's own median, thin accounts, format tags, gaps, brief)
+        run: node setup/test-radar.mjs
+
+      - name: Canva import works (brief, size and blank checks, provenance, cover; needs ffmpeg)
+        run: node setup/test-canva.mjs
+
+      - name: Placements (4:5 and 1:1 crops of the 9:16 final, the safe box, refusal of a crop that cuts text, qa and verify rows; needs ffmpeg)
+        run: |
+          python -m pip install --quiet numpy
+          node setup/test-placements.mjs
+
+      - name: Paid-ad tools (kit variants, kit resize, kit localize)
+        run: node setup/test-ads-tools.mjs
+
+      - name: Autopilot (gate auto, present, gaps)
+        run: node setup/test-autopilot.mjs
+
+      - name: Style recommender works (topics to styles, no-face and constant-motion limits, the brand pool, learned nudge, kit start --topic)
+        run: node setup/test-stylepick.mjs
+
+      - name: Connectors layer and feedback loop work (spend ledger GO or ASK, connectors per stage and per reel, kit learn too few vs patterns)
+        run: |
+          node setup/test-spend-connectors.mjs
+          node setup/test-learn.mjs
+
+      - name: Sound plan works (plan sound lines become cues on words, #2 and object cues, unknown names and bad gains fail, the warnings, planned cues replace automatic ones)
+        run: node setup/test-soundplan.mjs
+
+      - name: Plan vs render trace works (beats on their words, late beats, drift is not a hit, grain is still, a cut with no change, the hero zone; skips without ffmpeg)
+        shell: bash
+        run: |
+          python -m pip install --quiet numpy
+          python3 studio/tools/tracecheck.py --selftest
+          node setup/test-trace.mjs
+
+      - name: Visual plan works (init cuts 1.5 to 5 s shots on the words, check rules and plan-check.json, refresh keeps author fields, scaffold stubs load for print, depth and a scenes style)
+        shell: bash
+        run: |
+          python3 studio/tools/plan.py --selftest
+          node setup/test-plan.mjs
+
+      - name: Animatic draws the checked plan (refusals, length, sheet, plan sha, actions on their words, red state, deterministic frames; renders need a browser)
+        run: node setup/test-animatic.mjs
+
+      - name: Voice direction works (markers parsed, per-provider text, clean words and timings, the Gate A fingerprint unchanged, no paid call)
+        run: node setup/test-direction.mjs
+
+      - name: Research sources work (sources.json, every claim mapped, stale volatile claims, promote never edits facts.md, evidence pack)
+        run: |
+          python3 studio/tools/sources.py --selftest
+          node setup/test-sources.mjs
+
+      - name: Gates and audit fixes work (A, B, C in order; Gate C needs kit qa PASS; kit gate hash; brand settings in kit start; per-brand model; real-sound names and final name; talking words in the fact check; end hold in kit qa)
+        shell: bash
+        run: |
+          python -m pip install --quiet numpy
+          node setup/test-gates.mjs
+
+      - name: Blender installer step (found, too old, not installed; never installs, never asks)
+        run: node setup/test-blender-step.mjs
+      - name: Blender 3D library (terrain helper, camera helpers; the headless render is skipped without Blender)
+        run: node setup/test-blender3d.mjs
+      - name: Mix check works (loudness, true peak, clipping, silence gap, ducking on a made-up reel, mix.json written, no-video exit 2; skips without ffmpeg)
+        run: node setup/test-mixcheck.mjs
+      - name: Own clips and overlays in scenes, and kit cover --image (own renders, never licensed, refused outside the brand folder)
+        run: node setup/test-own-media.mjs
+      - name: Suggested tools (catalog, detection, tips, checkup section)
+        run: node setup/test-suggest.mjs
+      - name: Named examples (kit named lists real names and proposes facts rows)
+        run: node setup/test-named.mjs
+      - name: Kit defaults (decor counters, voice speed, handle position, gap check)
+        run: node setup/test-defaults.mjs
+      - name: Free built-in voice works (provider choice, command splitting with no shell, word timing, pieces made once, Gate A still guards a paid voice; fake engines, no network)
+        shell: bash
+        run: node setup/test-localvoice.mjs
+
+      - name: Keyword CTA, A/B winner rule, caption reading speed and cover check (brand keyword into reel.json, scriptlint keyword warning, 95 percent bar, chars per second, safe centre 1010x1350)
+        shell: bash
+        run: |
+          python -m pip install --quiet numpy
+          python template/scripts/abtest.py --selftest
+          python studio/tools/captions.py --selftest
+          python template/scripts/qa/cover_check.py --selftest
+          node setup/test-checks.mjs
+
+      - name: On-screen text, text boxes and print shots work (fact check reads the text a render drew, SKIPPED when missing; qa measures boxes; lint reads the print scene list; the renders themselves need a browser and run where there is one)
+        shell: bash
+        run: |
+          python -m pip install --quiet numpy
+          node setup/test-ontext.mjs
+
+      - name: Licensed assets work (registry add, list, remove; duplicate, traversal and missing-file refusals; sha mismatch; LUT validation; clip and overlay plans; a real ffmpeg composite, LUT grade and ducked music bed; Gate C refusal; ignore, sync and scan rules)
+        shell: bash
+        run: |
+          python -m pip install --quiet numpy
+          node setup/test-licensed.mjs
+
+      - name: Reel loop learns from the numbers (too few reels, waiting, best angle, weak hook or middle, breakout, stalled)
+        run: node setup/test-loop.mjs
+
+      - name: Updates merge local edits (replaced, merged, conflicts, no saved base, dry run, .gitignore, CRLF, binary)
+        run: node setup/test-update-merge.mjs
+
+      - name: /kit-update updates the engine by itself (behind, current, linked, missing, failed installer)
+        run: node setup/test-kit-update-engine.mjs
+
+      - name: Reaction scoring works (own-median ratios, weights, too few reels)
+        run: python3 template/.claude/skills/account-audit/engagement.py --selftest
+
+      - name: Scene styles are intact and a reel starts in each (fingerprints, kit scene, kit start --style)
+        run: node setup/test-scene-styles.mjs
+
+      - name: New brand folder script works (copy, refuse existing, refuse inside the kit)
+        shell: bash
+        run: |
+          node --check setup/new-brand.mjs
+          B="$RUNNER_TEMP/test-reels"
+          node setup/new-brand.mjs "$B" | grep -q "OK: made a new brand folder"
+          diff -r -x .kit-base template "$B"      # .kit-base is the saved copy of the kit files that updates merge against: a new folder has it, the template does not
+          if node setup/new-brand.mjs "$B"; then echo "should refuse an existing folder"; exit 1; fi
+          if node setup/new-brand.mjs ./inside-kit; then echo "should refuse a folder inside the kit"; exit 1; fi
+          test ! -e inside-kit && test ! -e inside-kit-reels
+          test -f .claude/skills/brand-setup/SKILL.md
+          node setup/new-brand.mjs "$RUNNER_TEMP/acme" | grep -q "acme-reels"
+          test -f "$RUNNER_TEMP/acme-reels/CLAUDE.md" && test ! -e "$RUNNER_TEMP/acme"
+
+      - name: Commands reference lists every command and is current
+        run: node setup/make-commands.mjs --check
+
+      - name: Sticker host (image steps, unlimited poses, kit host finds missing poses)
+        shell: bash
+        run: |
+          python -m pip install --quiet pillow numpy
+          python template/.claude/skills/sticker-host/host.py selftest
+          B="$RUNNER_TEMP/hosttest"
+          node setup/new-brand.mjs "$B" | grep -q "hosttest-reels"
+          B="$B-reels"
+          python - "$B" <<'PY'
+          import json, sys, os
+          from PIL import Image
+          b = sys.argv[1]; p = os.path.join(b, 'brand', 'brand.json'); d = json.load(open(p))
+          d['name'] = 'Test'; d['host'] = {'enabled': True, 'type': 'stickers', 'poses_dir': 'brand/host/poses', 'notes': ''}
+          json.dump(d, open(p, 'w'), indent=2)
+          os.makedirs(os.path.join(b, 'brand', 'host', 'poses'))
+          for n in ('idle', 'point', 'my-own-pose'):
+              Image.new('RGBA', (896, 1120), (0, 0, 0, 0)).save(os.path.join(b, 'brand', 'host', 'poses', n + '.png'))
+          PY
+          node studio/tools/kit.mjs start "$B/reels/demo" --style print
+          python - "$B/reels/demo/reel.json" <<'PY'
+          import json, sys
+          p = sys.argv[1]; d = json.load(open(p))
+          d['presenter'] = {'type': 'stickers', 'dir': 'host', 'cues': [['go', 'my-own-pose', 1], ['look', 'magnifier', 1]]}
+          json.dump(d, open(p, 'w'), indent=2)
+          PY
+          set +e; node studio/tools/kit.mjs host "$B/reels/demo" --check > "$RUNNER_TEMP/host.txt"; code=$?; set -e
+          cat "$RUNNER_TEMP/host.txt"
+          test "$code" = 2 && grep -q "MISSING: magnifier" "$RUNNER_TEMP/host.txt" && ! grep -q "MISSING: my-own-pose" "$RUNNER_TEMP/host.txt"
+          if node studio/tools/kit.mjs start "$RUNNER_TEMP/loose/reels/r" --style print; then echo "kit start must refuse outside a brand folder"; exit 1; fi
+
+      - name: Content calendar (dashboard, plan, summary, scheduler status, research and Facebook/Threads refusals; no network)
+        shell: bash
+        run: |
+          B="$RUNNER_TEMP/cal"
+          node setup/new-brand.mjs "$B" | grep -q "cal-reels"
+          B="$B-reels"
+          for f in template/.claude/skills/content-calendar/*.mjs; do node --check "$f"; done
+          # one class name, one job: two top-level rules for the same class once squashed a whole section (1.10.1)
+          node - <<'JS'
+          const s = require('fs').readFileSync('template/.claude/skills/content-calendar/page.mjs', 'utf8');
+          const css = s.slice(s.indexOf('<style>'), s.indexOf('</style>')).replace(/\/\*[\s\S]*?\*\//g, '');
+          const seen = {}; let depth = 0, buf = '', inAt = false;
+          for (const ch of css) {
+            if (ch === '{') { if (depth === 0 && buf.trim().startsWith('@')) inAt = true; else if (depth === 0) for (const sel of buf.split(',')) { const t = sel.trim().split(/[\n}]/).pop().trim(); if (/^\.[\w-]+$/.test(t)) seen[t] = (seen[t] || 0) + 1; } depth++; buf = ''; }
+            else if (ch === '}') { depth = Math.max(0, depth - 1); if (depth === 0) inAt = false; buf = ''; }
+            else buf += ch;
+          }
+          const allowed = ['.mbar', '.dv-any'];   // the same element, styled in two places on purpose
+          const twice = Object.entries(seen).filter(([k, n]) => n > 1 && !allowed.includes(k)).map(([k]) => k);
+          if (twice.length) { console.error('Dashboard CSS styles these classes in more than one top-level rule (rename one, or add it to the allowed list if it is the same element): ' + twice.join(', ')); process.exit(1); }
+          JS
+          node "$B/.claude/skills/content-calendar/calendar.mjs" "$B" >/dev/null && grep -q 'id="setup"' "$B/brand/dashboard.html" && grep -q "/brand-setup" "$B/brand/dashboard.html"
+          if grep -q 'class="agent live"' "$B/brand/dashboard.html"; then echo "a new brand folder should show no agent as having made something today"; exit 1; fi
+          python - "$B" <<'PY'
+          import json, sys, os
+          b = sys.argv[1]; p = os.path.join(b, 'brand', 'brand.json'); d = json.load(open(p))
+          d['name'] = 'Cal'; d['slug'] = 'cal'; d['posting'].update({'timezone': 'America/Toronto', 'days': ['tue', 'thu'], 'time': '18:00'})
+          json.dump(d, open(p, 'w'), indent=2)
+          with open(os.path.join(b, 'brand', 'plan.md'), 'a') as f: f.write('| 2030-01-08 | A planned topic | save | contrarian |  |  |\n')
+          os.makedirs(os.path.join(b, 'reels', 'one'))
+          open(os.path.join(b, 'reels', 'one', 'script.txt'), 'w').write('A hook line\n')
+          PY
+          node "$B/.claude/skills/content-calendar/calendar.mjs" "$B" --today 2030-01-06 | tee "$RUNNER_TEMP/cal.txt"
+          grep -q "1 in progress, 1 ideas" "$RUNNER_TEMP/cal.txt"
+          # several posts a day: each time is a slot; an untimed reel takes the earliest free time, a timed one its own
+          node -e "const fs=require('fs'),f=process.argv[1],d=JSON.parse(fs.readFileSync(f,'utf8'));d.posting.times=['19:00','09:00','13:00'];fs.writeFileSync(f,JSON.stringify(d,null,2))" "$B/brand/brand.json"
+          echo "| 2030-01-10 13:00 | A timed topic | save | story |  |  |  |" >> "$B/brand/plan.md"
+          node "$B/.claude/skills/content-calendar/calendar.mjs" "$B" --today 2030-01-06 >/dev/null
+          grep -q "Tue, Jan 8: A planned topic \[planned, idea\]; 2 open posting slots (13:00, 19:00)" "$B/brand/calendar.md"
+          grep -q "Thu, Jan 10: 13:00 A timed topic \[planned, idea\]; 2 open posting slots (09:00, 19:00)" "$B/brand/calendar.md"
+          grep -q "3 times a day" "$B/brand/dashboard.html"
+          # how often to post: three accounts posting 7, 3 and 5 reels a week; the two doing best for their size post 7 and 5
+          node -e "const fs=require('fs'),d=process.argv[1]+'/brand/research',end=Date.parse('2030-01-06T12:00:00Z');fs.mkdirSync(d,{recursive:true});const acc={};for(const [n,w,v] of [['ava',7,3000],['ben',3,500],['cal2',5,2000]]){const rows=['url,timestamp,views,likes,comments,caption,type'];for(let i=0;i<w*8;i++)rows.push('https://x/'+n+i+','+new Date(end-(i+0.5)*7/w*864e5).toISOString()+','+v+',10,1,c,REELS');fs.writeFileSync(d+'/'+n+'.csv',rows.join('\n')+'\n');acc[n]={followers:1000,media_count:w*8,pulled_at:'2030-01-06T12:00:00Z'}}fs.writeFileSync(d+'/accounts.json',JSON.stringify(acc))" "$B"
+          node "$B/.claude/skills/content-calendar/how-often.mjs" --brand "$B" --today 2030-01-06 --offline --approve 10 | tee "$RUNNER_TEMP/often.txt"
+          grep -q "3 to 7 reels a week, median 5" "$RUNNER_TEMP/often.txt" && grep -q "The 2 doing best for their size (views per follower) post a median of 6" "$RUNNER_TEMP/often.txt" && grep -q "Suggestion: 6 reels a week" "$RUNNER_TEMP/often.txt"
+          node "$B/.claude/skills/content-calendar/how-often.mjs" --brand "$B" --today 2030-01-06 --offline --approve 4 | grep -q "Suggestion: 4 reels a week"
+          node "$B/.claude/skills/content-calendar/calendar.mjs" "$B" --today 2030-01-06 >/dev/null && grep -q "Suggested: 4 a week" "$B/brand/dashboard.html"
+          test -s "$B/brand/dashboard.html" && grep -q "A planned topic" "$B/brand/calendar.md" && grep -q "Hook &amp; Script" "$B/brand/dashboard.html"
+          node "$B/.claude/skills/content-calendar/telegram.mjs" "$B" show | grep -q "Cal"
+          node "$B/.claude/skills/content-calendar/schedule.mjs" "$B" status | grep -q "Off"
+          if node "$B/.claude/skills/content-calendar/instagram.mjs" "$B" --check; then echo "should refuse without a token file"; exit 1; fi
+          grep -q "@font-face" "$B/brand/dashboard.html" && grep -q "Your content team" "$B/brand/dashboard.html"
+          grep -q 'id="dash-data"' "$B/brand/dashboard.html" && grep -q 'data-open="one"' "$B/brand/dashboard.html" && grep -q 'data-view="week"' "$B/brand/dashboard.html"
+          node "$B/.claude/skills/content-calendar/host.mjs" "$B" folder | grep -q "The site is in"
+          test -f "$B/.claude/settings.json" && node -e "JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'))" "$B/.claude/settings.json"
+          rm -f "$B/brand/dashboard.html"; CLAUDE_PROJECT_DIR="$B" node "$B/.claude/skills/content-calendar/sync.mjs"; test -s "$B/brand/dashboard.html"
+          grep -q 'id="f-q"' "$B/brand/dashboard.html" && grep -q 'data-stage-pick="posted"' "$B/brand/dashboard.html"
+          if grep -q 'data-pf-pick="' "$B/brand/dashboard.html"; then echo "the platform switch should show only once Facebook or Threads is connected"; exit 1; fi
+          if grep -q 'id="setup"' "$B/brand/dashboard.html"; then echo "the Get started panel should be gone once days, a plan and a reel exist"; exit 1; fi
+          echo "| 2020-01-07 | An overdue idea | save | contrarian |  |  |  |" >> "$B/brand/plan.md"
+          CLAUDE_PROJECT_DIR="$B" node "$B/.claude/skills/content-calendar/notice.mjs" | grep -q "An overdue idea"
+          HOME="$RUNNER_TEMP/ovhome" USERPROFILE="$RUNNER_TEMP/ovhome" node "$B/.claude/skills/content-calendar/overview.mjs" --scan "$RUNNER_TEMP" | grep -q "All brands"
+          node -e "import('./template/.claude/skills/content-calendar/page.mjs').then(({palette})=>{const p=palette('#F7D02C');if(p.text==='#f7d02c')process.exit(1)})"
+          test -f "$B/.cache/site/index.html" && grep -q "Disallow: /" "$B/.cache/site/robots.txt" && grep -q "noindex" "$B/.cache/site/_headers"
+          H="$RUNNER_TEMP/mhome"; mkdir -p "$H/.config/bagelunit-reels"
+          HOME="$H" USERPROFILE="$H" node "$B/.claude/skills/content-calendar/platforms.mjs" "$B" | grep -q "Neither Facebook nor Threads"
+          echo '{"access_token": "not-a-real-token"}' > "$H/.config/bagelunit-reels/instagram-cal.json"
+          if HOME="$H" USERPROFILE="$H" node "$B/.claude/skills/content-calendar/research.mjs" --brand "$B" competitor someone 2> "$RUNNER_TEMP/research.txt"; then echo "research should refuse on Instagram Login"; exit 1; fi
+          grep -q "Unified" "$RUNNER_TEMP/research.txt"
+          echo '{"pulled_at": "2030-01-05T12:00:00Z", "page": {"id": "1", "name": "Cal", "followers": 12}, "d28": {"views": 300}, "posts": [{"id": "9", "caption": "A hook line", "timestamp": "2030-01-04T12:00:00+0000", "permalink": "https://www.facebook.com/reel/9", "nums": {"plays": 40, "likes": 3}}]}' > "$B/brand/facebook.json"
+          echo '{"pulled_at": "2030-01-05T12:00:00Z", "account": {"username": "cal", "followers": 7}, "d7": {"views": 20}, "posts": []}' > "$B/brand/threads.json"
+          node "$B/.claude/skills/content-calendar/calendar.mjs" "$B" >/dev/null && grep -q 'id="elsewhere"' "$B/brand/dashboard.html" && grep -q "Facebook and Threads" "$B/brand/dashboard.html"
+          for p in all instagram facebook threads; do grep -q "data-pf-pick=\"$p\"" "$B/brand/dashboard.html" && grep -q "data-pf=\"$p\"" "$B/brand/dashboard.html" || { echo "platform switch: $p missing"; exit 1; }; done
+          echo '{"media": [{"id": "1", "caption": "z", "timestamp": "2030-01-04T12:00:00+0000", "permalink": "javascript:alert(1)"}], "comments": [null, {"id": "c", "username": "u", "text": "hi", "permalink": "javascript:x"}], "stories": {"bad": 1}}' > "$B/brand/instagram.json"
+          echo null > "$B/reels/one/reel.json"
+          node "$B/.claude/skills/content-calendar/calendar.mjs" "$B" >/dev/null && grep -q 'data-open="one"' "$B/brand/dashboard.html"
+          if grep -q 'javascript:' "$B/brand/dashboard.html"; then echo "only https links belong on the dashboard"; exit 1; fi
+          if node "$B/.claude/skills/content-calendar/calendar.mjs" "$B" --today 2030-02-30 2>/dev/null; then echo "--today should refuse a date that does not exist"; exit 1; fi
+          rm -f "$B/brand/instagram.json" "$B/reels/one/reel.json"
+
+      - name: Daily refresh on Windows (Task Scheduler, a folder name with spaces and a percent sign)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          node setup/new-brand.mjs "$RUNNER_TEMP/My Brand 100%" | grep -q "reels"
+          B="$RUNNER_TEMP/My Brand 100%-reels"
+          node -e "const f=process.argv[1]+'/brand/brand.json',fs=require('fs'),d=JSON.parse(fs.readFileSync(f,'utf8'));d.name='Win';d.slug='win';fs.writeFileSync(f,JSON.stringify(d,null,2))" "$B"
+          S="$B/.claude/skills/content-calendar/schedule.mjs"
+          node "$S" "$B" install --daily 03:17
+          node "$S" "$B" status | tee "$RUNNER_TEMP/sch.txt"; grep -q "^On" "$RUNNER_TEMP/sch.txt"
+          schtasks //Query //TN BagelUnitReels-win //V //FO LIST | grep -i "refresh-task.cmd"
+          node "$S" "$B" run-now
+          for i in $(seq 1 45); do test -s "$B/.cache/refresh.out.log" && grep -q "." "$B/brand/dashboard.html" 2>/dev/null && break; sleep 2; done
+          cat "$B/.cache/refresh.out.log"
+          test -s "$B/.cache/refresh.out.log"
+          if grep -qiE "not recognized|cannot find|syntax is incorrect|Error:" "$B/.cache/refresh.out.log"; then echo "the scheduled job failed"; exit 1; fi
+          node "$S" "$B" remove
+          node "$S" "$B" status | grep -q "^Off"
+
+      - name: Publisher (each platform's calls, dry run, fingerprints, limits, webhooks, setup and schedule scripts; no network)
+        shell: bash
+        run: |
+          cd template/publisher && npm test
+
+      - name: Update script works (dry run, apply, brand data untouched)
+        shell: bash
+        run: |
+          W="$RUNNER_TEMP/ws"; cp -R template "$W"
+          echo "keep me" > "$W/reels/mine.txt"
+          echo "local edit" >> "$W/CLAUDE.md"
+          node setup/sync-template.mjs "$W" | grep -q "kit version"
+          node setup/sync-template.mjs "$W" --apply
+          cmp template/CLAUDE.md "$W/CLAUDE.md"
+          test "$(cat "$W/reels/mine.txt")" = "keep me"
+          test "$(tr -d '[:space:]' < "$W/.kit-version")" = "$(tr -d '[:space:]' < VERSION)"
+
+      - name: Real install of the engine into a temporary home
+        shell: bash
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+        run: |
+          export HOME="$RUNNER_TEMP/home"; export USERPROFILE="$HOME"; mkdir -p "$HOME"
+          node setup/install.mjs --skip-packages --skip-plugins --skip-sound
+          test -f "$HOME/.claude/skills/bagelunit-reels/KIT.md"

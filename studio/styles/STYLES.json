@@ -1,0 +1,803 @@
+{
+  "version": "1.0.0",
+  "format": "tall",
+  "size": [
+    1080,
+    1920
+  ],
+  "styles": [
+    {
+      "id": "print",
+      "name": "Print",
+      "kind": "shots",
+      "description": "A riso print on warm paper: engraved line shading, one accent ink, paper-white cards with hard shadows, big condensed caption headlines with a marker underline, a sticker host who points at the focus and acts every phrase, blind wipes. For tips, tools, lists, takes and news.",
+      "formats": [
+        "tall"
+      ],
+      "fit": {
+        "domains": {
+          "tech": 3,
+          "business": 3,
+          "tips": 3,
+          "news": 2,
+          "ai": 3
+        },
+        "shapes": [
+          "list",
+          "steps",
+          "take",
+          "news",
+          "compare"
+        ],
+        "energy": "high",
+        "presenter": "optional",
+        "best_for": "the default for tips, tools, lists and takes; fastest to read"
+      }
+    },
+    {
+      "id": "depth",
+      "name": "3D",
+      "kind": "shots",
+      "description": "Lit 3D rooms with warm plaster walls, lamps and depth of field: Bix the boxy host, machines, glowing dashboards, a workbench, taped titles and big caption tiles, with a film finish. For how a gadget, app, car, body or network works.",
+      "formats": [
+        "tall"
+      ],
+      "fit": {
+        "domains": {
+          "how_it_works": 3,
+          "tech": 2,
+          "body": 2,
+          "cars": 3
+        },
+        "shapes": [
+          "how-it-works",
+          "explain"
+        ],
+        "energy": "medium",
+        "presenter": "optional",
+        "best_for": "3D rooms for how a gadget, app, car or body works"
+      }
+    },
+    {
+      "id": "talking",
+      "name": "Talking head",
+      "kind": "shots",
+      "description": "The person's own face take, edited: split window, seam, punch-in, full-canvas graphics, dark cards and per-word captions. Uses no voice credits.",
+      "formats": [
+        "tall"
+      ],
+      "fit": {
+        "domains": {
+          "tips": 1,
+          "business": 1
+        },
+        "shapes": [
+          "talking-head"
+        ],
+        "energy": "medium",
+        "presenter": "required",
+        "best_for": "only when the person films their own face take"
+      }
+    },
+    {
+      "id": "anime",
+      "name": "Anime",
+      "description": "An original cel-shaded anime episode: a recurring cast with big sparkling eyes, hard two-tone shading and lip-sync, cut together with shot / reverse-shot, eye cut-ins, focus and speed lines, impact frames, power-up auras, sakura and painted cumulus skies, slanted title cards and eyecatch wipes. For hype explainers, stories, lessons and anything that deserves a dramatic reveal.",
+      "palette": {
+        "background": "#FDF6FF",
+        "foreground": "#1F1A3A",
+        "accent": "#FF4F8B",
+        "muted": "#6C6A9C"
+      },
+      "fonts": [
+        "\"Segoe UI\", \"Helvetica Neue\", Arial, \"Noto Sans\", system-ui, -apple-system, sans-serif"
+      ],
+      "formats": [
+        "wide",
+        "tall"
+      ],
+      "kind": "scenes",
+      "fit": {
+        "domains": {
+          "fiction": 3,
+          "hype": 3,
+          "lesson": 2,
+          "story": 2
+        },
+        "shapes": [
+          "story",
+          "lesson",
+          "hype"
+        ],
+        "energy": "high",
+        "presenter": "none",
+        "best_for": "hype explainers, stories, lessons with a cast"
+      }
+    },
+    {
+      "id": "bedtime-story",
+      "name": "Bedtime Story",
+      "description": "A painted children's picture-book: soft watercolor washes that bloom and bleed into deckled cream paper, pen-and-wash characters who talk and gesture, book-set serif text inked as it is read, gentle parallax, page turns and drifting fireflies and leaves.",
+      "palette": {
+        "background": "#F4EAD5",
+        "foreground": "#3B2F2A",
+        "accent": "#D9734E",
+        "muted": "#7C8F6A"
+      },
+      "fonts": [
+        "\"Palatino Linotype\", \"Book Antiqua\", Palatino, Georgia, serif",
+        "Georgia, \"Times New Roman\", serif"
+      ],
+      "formats": [
+        "wide",
+        "tall"
+      ],
+      "kind": "scenes",
+      "fit": {
+        "domains": {
+          "kids": 3,
+          "story": 3,
+          "calm": 3
+        },
+        "shapes": [
+          "story"
+        ],
+        "energy": "calm",
+        "presenter": "none",
+        "best_for": "soft picture-book stories for children"
+      }
+    },
+    {
+      "id": "brush-strokes",
+      "name": "Brush Strokes",
+      "description": "Military-history storytelling in painterly digital oils: wide history-book battle paintings in warm parchment and golden light, with atmospheric smoke, canvas grain and brushy textures. Armies of many small soldiers in era presets (redcoats, bluecoats, legionaries, knights, samurai, musketeers and more) march, volley and charge; cannons fire, flags wave, cavalry gallops; generals argue over a candle-lit map table; tactical battle maps sweep manoeuvre arrows across parchment. Signature cream title banners in big dark serif caps, troop-count versus banners and place/date lower-thirds.",
+      "palette": {
+        "background": "#1E150D",
+        "foreground": "#F3E6C8",
+        "accent": "#C8963E",
+        "muted": "#9A845F"
+      },
+      "fonts": [
+        "\"Times New Roman\", Times, Georgia, serif",
+        "Georgia, \"Times New Roman\", Times, serif"
+      ],
+      "formats": [
+        "wide",
+        "tall"
+      ],
+      "kind": "scenes",
+      "fit": {
+        "domains": {
+          "war_history": 3,
+          "history": 2
+        },
+        "shapes": [
+          "story",
+          "timeline"
+        ],
+        "energy": "medium",
+        "presenter": "none",
+        "best_for": "battles and military history in painted oils"
+      }
+    },
+    {
+      "id": "clean-shapes",
+      "name": "Clean Shapes",
+      "description": "Rich, colourful clean-shapes illustration that never stops moving: illustrated worlds, round bird mascots, planets, cells and molecules, liquid shape morphs, elastic pops and zooms from the cosmic to the microscopic. The premium science-explainer look.",
+      "palette": {
+        "background": "#1E1452",
+        "foreground": "#FFFFFF",
+        "accent": "#FFD43B",
+        "muted": "#C9C2EE"
+      },
+      "fonts": [
+        "Inter, \"Noto Sans\", system-ui, sans-serif"
+      ],
+      "formats": [
+        "wide",
+        "tall"
+      ],
+      "kind": "scenes",
+      "fit": {
+        "domains": {
+          "science": 3,
+          "space": 3,
+          "tech": 2,
+          "ai": 2,
+          "how_it_works": 2
+        },
+        "shapes": [
+          "explain",
+          "how-it-works",
+          "loop"
+        ],
+        "energy": "high",
+        "presenter": "none",
+        "best_for": "premium science and abstract-systems explainer, always moving"
+      }
+    },
+    {
+      "id": "comic",
+      "name": "Comic",
+      "description": "A living motion comic: inked panels with slanted gutters revealed in reading order, a camera that glides and crash-zooms between panels, a recurring inked cast who talk in speech balloons, yellow caption boxes, Ben-Day halftone shading and punchy 3D SFX lettering. For adventure-style explainers, history, science stories and anything that deserves a cliffhanger.",
+      "palette": {
+        "background": "#FBF5E6",
+        "foreground": "#15110E",
+        "accent": "#E23B2E",
+        "muted": "#FFD23F"
+      },
+      "fonts": [
+        "Inter, \"Noto Sans\", system-ui, sans-serif"
+      ],
+      "formats": [
+        "wide",
+        "tall"
+      ],
+      "kind": "scenes",
+      "fit": {
+        "domains": {
+          "adventure": 3,
+          "history": 2,
+          "science": 2,
+          "story": 3
+        },
+        "shapes": [
+          "story",
+          "explain"
+        ],
+        "energy": "high",
+        "presenter": "none",
+        "best_for": "adventure-style explainers in inked panels"
+      }
+    },
+    {
+      "id": "deep-zoom",
+      "name": "Deep Zoom",
+      "description": "Cinematic macro-photography look for science explainers: glossy and translucent 3D objects (ice, glass, water, metal) lit in a near-black studio, shallow depth of field, slow weighty camera moves and seamless dives from an everyday object down to crystals, molecules, atoms and quarks. Adult, premium, documentary-grade.",
+      "palette": {
+        "background": "#06080E",
+        "foreground": "#EAF2F8",
+        "accent": "#7FD8FF",
+        "muted": "#8DA2B8"
+      },
+      "fonts": [
+        "Inter, \"Helvetica Neue\", Helvetica, \"Avenir Next\", system-ui, Arial, sans-serif"
+      ],
+      "formats": [
+        "wide",
+        "tall"
+      ],
+      "kind": "scenes",
+      "fit": {
+        "domains": {
+          "science": 3,
+          "space": 2,
+          "matter": 3
+        },
+        "shapes": [
+          "explain",
+          "scale"
+        ],
+        "energy": "calm",
+        "presenter": "none",
+        "best_for": "macro dives from everyday to atoms; slow and premium"
+      }
+    },
+    {
+      "id": "doodle-world",
+      "name": "Doodle World",
+      "description": "Simple, scrappy hand-drawn doodle people with thick uneven outlines and big round eyes, dropped into richly painted, warm, textured worlds - firelit caves, savanna sunrises, snowy tundra, the Nile, Roman forums, medieval villages, far-future cities and a dying sun. Era outfits (cavemen, Egyptians, Romans, peasants, moderns, futurists), animals, deadpan reactions, chunky thumbnail headlines, labelled arrows, thermometers and year counters. The 'what did ancient humans actually do all day?' history-and-deep-time explainer look.",
+      "palette": {
+        "background": "#F3D9A6",
+        "foreground": "#2B1A12",
+        "accent": "#FFD400",
+        "muted": "#8C6B4F"
+      },
+      "fonts": [
+        "\"Luckiest Guy\", \"Bangers\", Impact, \"Arial Black\", \"Segoe UI Black\", \"Franklin Gothic Heavy\", sans-serif",
+        "\"Patrick Hand\", \"Segoe Print\", \"Comic Sans MS\", \"Chalkboard SE\", \"Comic Neue\", \"Noto Sans\", cursive"
+      ],
+      "formats": [
+        "wide",
+        "tall"
+      ],
+      "kind": "scenes",
+      "fit": {
+        "domains": {
+          "history": 2,
+          "prehistory": 3,
+          "evolution": 3,
+          "civilisation": 3,
+          "future": 2,
+          "story": 2
+        },
+        "shapes": [
+          "story",
+          "timeline"
+        ],
+        "energy": "medium",
+        "presenter": "none",
+        "best_for": "doodle people in painted eras, from caves to far futures"
+      }
+    },
+    {
+      "id": "dusty-archive",
+      "name": "Dusty Archive",
+      "description": "The prestige history-documentary look: a dark archive desk under a lamp where a slow pan-and-zoom camera drifts across sepia photographs with corner mounts, typewritten memos with redaction bars and stamps, newspaper front pages, parchment maps with routes inking between places, red-string evidence boards, handwritten letters, ledgers and film strips. Elegant serif lower-thirds, typed date stamps, lamp flicker, dust and film grain. For history, biography, true crime and investigative storytelling.",
+      "palette": {
+        "background": "#15110D",
+        "foreground": "#EDE3D0",
+        "accent": "#C8963E",
+        "muted": "#8C7F6A"
+      },
+      "fonts": [
+        "Georgia, \"Times New Roman\", Times, serif",
+        "\"Courier New\", Courier, monospace"
+      ],
+      "formats": [
+        "wide",
+        "tall"
+      ],
+      "kind": "scenes",
+      "fit": {
+        "domains": {
+          "history": 3,
+          "mystery": 3,
+          "crime": 3,
+          "secrets": 3,
+          "investigation": 3
+        },
+        "shapes": [
+          "story",
+          "investigation",
+          "timeline"
+        ],
+        "energy": "calm",
+        "presenter": "none",
+        "best_for": "documentary look: photos, memos, maps, evidence"
+      }
+    },
+    {
+      "id": "icon-signal",
+      "name": "Icon Signal",
+      "description": "Stark safety-sign pictogram art for survival-rule and creepy-protocol videos: solid black silhouette figures with round heads and no face, flat white backgrounds or pure black rooms, heavy outlines and one alarm colour - signal red (plus warning yellow). Bold condensed headline stamps slam onto the key spoken word (DON'T MOVE, CHECK THE DATE), numbered RULE cards, red arrows and circles, warning triangles, 2:00 AM clock stamps, flickering lights, flashlight cones, hard cuts and an uncanny visitor whose eyes show in the dark.",
+      "palette": {
+        "background": "#FFFFFF",
+        "foreground": "#0A0A0A",
+        "accent": "#E3151B",
+        "muted": "#8C8C8C"
+      },
+      "fonts": [
+        "Impact, Haettenschweiler, \"Arial Narrow Bold\", \"Franklin Gothic Demi Cond\", Oswald, \"Roboto Condensed\", \"Liberation Sans Narrow\", \"Arial Narrow\", \"Arial Black\", \"Noto Sans\", sans-serif"
+      ],
+      "formats": [
+        "wide",
+        "tall"
+      ],
+      "kind": "scenes",
+      "fit": {
+        "domains": {
+          "safety": 3,
+          "survival": 3,
+          "rules": 3,
+          "horror": 2,
+          "protocol": 3
+        },
+        "shapes": [
+          "rules",
+          "list"
+        ],
+        "energy": "high",
+        "presenter": "none",
+        "best_for": "stark survival-rule and protocol videos"
+      }
+    },
+    {
+      "id": "inked-body",
+      "name": "Inked Body",
+      "description": "Black-and-white manga ink illustration for the science of strength: a lean white-spiky-haired athlete and a hulking rival drawn with brush contours and cross-hatching, exercise loops with effort shake and sweat, one red accent on the muscle, tendon or bone being discussed (red striations that pulse on the key word), orange shorts, handwritten labels with curved red arrows, rep counters, before/after transformations, x-ray limb cut-aways, speed lines, impact panels and ink-splash cuts. For fitness, calisthenics and body-science explainers.",
+      "palette": {
+        "background": "#FFFFFF",
+        "foreground": "#0B0B0B",
+        "accent": "#E8232A",
+        "muted": "#8A8A8A"
+      },
+      "fonts": [
+        "Impact, \"Arial Black\", \"Helvetica Neue\", Arial, \"Noto Sans\", sans-serif",
+        "\"Segoe Print\", \"Bradley Hand\", \"Comic Sans MS\", \"Chalkboard SE\", \"Comic Neue\", cursive"
+      ],
+      "formats": [
+        "wide",
+        "tall"
+      ],
+      "kind": "scenes",
+      "fit": {
+        "domains": {
+          "body": 3,
+          "fitness": 3,
+          "muscle": 3,
+          "health": 2,
+          "training": 3
+        },
+        "shapes": [
+          "explain",
+          "tips",
+          "how-it-works"
+        ],
+        "energy": "high",
+        "presenter": "none",
+        "best_for": "manga-ink science of strength and training"
+      }
+    },
+    {
+      "id": "map",
+      "name": "Map",
+      "description": "The geography-discovery look: a hyper-saturated satellite-style relief map of a country or continent seen from above at a slight tilt (ochre deserts, green coasts, hillshaded ridges, glowing rivers, deep-blue ocean) with bold red curved arrows sweeping in, pulsing target rings, glowing highlight zones, pins, dotted routes, numbered markers, stat badges and huge thumbnail-style headlines with heavy black outlines. Slow push-ins and fly-tos between regions, clouds drifting over, a globe spin to the country. For geography, discovery, megaproject and 'insane facts' storytelling.",
+      "palette": {
+        "background": "#0A1E3F",
+        "foreground": "#FFFFFF",
+        "accent": "#FF2A1A",
+        "muted": "#9FB3CC"
+      },
+      "fonts": [
+        "Impact, \"Arial Narrow\", \"Helvetica Neue\", Inter, \"Noto Sans\", Arial, sans-serif",
+        "Inter, \"Noto Sans\", \"Segoe UI\", Arial, sans-serif"
+      ],
+      "formats": [
+        "wide",
+        "tall"
+      ],
+      "kind": "scenes",
+      "fit": {
+        "domains": {
+          "geography": 3,
+          "countries": 3,
+          "politics": 2,
+          "travel": 2,
+          "borders": 3
+        },
+        "shapes": [
+          "explain",
+          "timeline",
+          "compare"
+        ],
+        "energy": "high",
+        "presenter": "none",
+        "best_for": "satellite-relief map storytelling for countries and regions"
+      }
+    },
+    {
+      "id": "marker-board",
+      "name": "Marker Board",
+      "description": "Classic whiteboard explainer - a real-looking hand with a marker draws every doodle, writes every word by hand and colours it in, while the camera travels across a big board.  The classic look for explainers, education, business and storytelling.",
+      "palette": {
+        "background": "#FBFBF8",
+        "foreground": "#1E2026",
+        "accent": "#D63B32",
+        "muted": "#8E949C"
+      },
+      "fonts": [
+        "\"Segoe Print\", \"Comic Sans MS\", \"Noto Sans\", cursive"
+      ],
+      "formats": [
+        "wide",
+        "tall"
+      ],
+      "kind": "scenes",
+      "fit": {
+        "domains": {
+          "business": 3,
+          "education": 3,
+          "tips": 2,
+          "tech": 2,
+          "finance": 2,
+          "lesson": 3
+        },
+        "shapes": [
+          "steps",
+          "explain",
+          "list",
+          "story"
+        ],
+        "energy": "medium",
+        "presenter": "none",
+        "best_for": "whiteboard explainer: a hand draws and writes everything"
+      }
+    },
+    {
+      "id": "mini-chronicle",
+      "name": "Mini Chronicle",
+      "description": "A soft 2D cartoon history channel: round-headed chibi archetypes in generic period uniforms (officer, soldier, sailor, pilot, diplomat, general, civilian, nurse, historian) with invented flags, a stylised Europe map with fronts, arrows and red targets, letters that get no reply, split-screen two-sides framing, chunky thumbnail lettering and date tags. Told from both sides, with sweat drops and anger marks instead of anything graphic.",
+      "palette": {
+        "background": "#F3EAD6",
+        "foreground": "#2B2A33",
+        "accent": "#D7263D",
+        "muted": "#6B6878"
+      },
+      "fonts": [
+        "\"Arial Black\", \"Segoe UI\", Arial, Helvetica, \"Noto Sans\", system-ui, sans-serif"
+      ],
+      "formats": [
+        "wide",
+        "tall"
+      ],
+      "kind": "scenes",
+      "fit": {
+        "domains": {
+          "war_history": 3,
+          "history": 3,
+          "politics": 2
+        },
+        "shapes": [
+          "story",
+          "timeline",
+          "compare"
+        ],
+        "energy": "medium",
+        "presenter": "none",
+        "best_for": "soft cartoon history of wars and two-sided events"
+      }
+    },
+    {
+      "id": "origin-story",
+      "name": "Origin Story",
+      "description": "Hand-inked editorial caricatures of generic business archetypes - the suited founder, the engineer, the inventor, the hoodie techie, the investor - standing over a sweeping aerial empire of factories, campuses, ports and stores that grows as the company grows. Headline plates with the company name and year band, product sketches, growth charts, expansion maps, crisis storms and deal signings. For business-history and company-biography channels.",
+      "palette": {
+        "background": "#D8E4EA",
+        "foreground": "#2B2420",
+        "accent": "#C8503C",
+        "muted": "#7C7268"
+      },
+      "fonts": [
+        "\"Inter\", \"Noto Sans\", \"Arial Narrow\", \"Segoe UI\", Arial, sans-serif",
+        "Georgia, \"Noto Serif\", \"Times New Roman\", serif"
+      ],
+      "formats": [
+        "wide",
+        "tall"
+      ],
+      "kind": "scenes",
+      "fit": {
+        "domains": {
+          "business": 3,
+          "company": 3,
+          "startup": 3,
+          "founder": 3,
+          "tech_company": 3,
+          "brand_history": 3,
+          "company_story": 3
+        },
+        "shapes": [
+          "story",
+          "timeline"
+        ],
+        "energy": "medium",
+        "presenter": "none",
+        "best_for": "how a company or founder grew an empire"
+      }
+    },
+    {
+      "id": "paper-theatre",
+      "name": "Paper Theatre",
+      "description": "Handmade cut-paper stop-motion: split-pin paper puppets that hop and talk, layered craft dioramas, torn edges, tape and pins - animated on threes with hand-placed boil.",
+      "palette": {
+        "background": "#C7A06E",
+        "foreground": "#2A211C",
+        "accent": "#D9472B",
+        "muted": "#F4EBD8"
+      },
+      "fonts": [
+        "\"Arial Black\", \"Archivo Black\", \"Noto Sans\", Inter, sans-serif",
+        "\"Trebuchet MS\", Verdana, \"Noto Sans\", sans-serif",
+        "\"Courier New\", \"Noto Sans Mono\", monospace"
+      ],
+      "formats": [
+        "wide",
+        "tall"
+      ],
+      "kind": "scenes",
+      "fit": {
+        "domains": {
+          "story": 3,
+          "craft": 3,
+          "kids": 2,
+          "folk": 2,
+          "fable": 3
+        },
+        "shapes": [
+          "story"
+        ],
+        "energy": "medium",
+        "presenter": "none",
+        "best_for": "cut-paper stop-motion for fables and gentle stories"
+      }
+    },
+    {
+      "id": "pixel-world",
+      "name": "Pixel World",
+      "description": "Your video becomes an original 16-bit video game - a hero and friends walk through side-scrolling pixel worlds, collect facts as power-ups, battle bosses, talk in RPG dialogue boxes and level up. Hand-made pixel sprites, parallax tilesets, a bitmap font, screen shake and particles.",
+      "palette": {
+        "background": "#140f26",
+        "foreground": "#f4f4e8",
+        "accent": "#f8d040",
+        "muted": "#8b8fa8"
+      },
+      "fonts": [
+        "\"Courier New\", ui-monospace, monospace"
+      ],
+      "formats": [
+        "wide",
+        "tall"
+      ],
+      "kind": "scenes",
+      "fit": {
+        "domains": {
+          "games": 3,
+          "fiction": 2,
+          "fun": 3,
+          "lesson": 2,
+          "facts": 2
+        },
+        "shapes": [
+          "list",
+          "story",
+          "facts"
+        ],
+        "energy": "high",
+        "presenter": "none",
+        "best_for": "facts as a 16-bit video game: power-ups, bosses, levels"
+      }
+    },
+    {
+      "id": "skyline-rush",
+      "name": "Skyline Rush",
+      "description": "A cinematic 3D aerial timelapse of a city growing over centuries - wild coast, fort, village, stone town, grid, factories and rail, early skyscrapers, modern glass skyline at golden hour - with a huge ticking year counter, era lower-thirds, district labels and population. For history-of-a-city, urban growth, infrastructure and 'then vs now' explainers.",
+      "palette": {
+        "background": "#15213A",
+        "foreground": "#FFFFFF",
+        "accent": "#F2A33A",
+        "muted": "#C9D3E6"
+      },
+      "fonts": [
+        "\"Inter\", \"Segoe UI\", \"Helvetica Neue\", Arial, \"Noto Sans\", system-ui, sans-serif"
+      ],
+      "formats": [
+        "wide",
+        "tall"
+      ],
+      "kind": "scenes",
+      "fit": {
+        "domains": {
+          "city": 3,
+          "urban": 3,
+          "infrastructure": 3,
+          "architecture": 3,
+          "history_city": 3,
+          "growth": 2
+        },
+        "shapes": [
+          "timeline",
+          "growth"
+        ],
+        "energy": "high",
+        "presenter": "none",
+        "best_for": "a city growing across centuries with a ticking year counter"
+      }
+    },
+    {
+      "id": "stick-figure-folk",
+      "name": "Stick Figure Folk",
+      "description": "Minimal, witty hand-drawn stick-figure-folk comics - black wobbly pen lines on off-white paper, one accent colour and hand-lettered text. A small recurring cast walks, points, shrugs, panics and talks in sync with the voice next to deadpan doodles, hand-drawn graphs with sarcastic labels, labelled arrows and zooming scale comparisons. The science-and-philosophy webcomic explainer look.",
+      "palette": {
+        "background": "#FBFBF7",
+        "foreground": "#161616",
+        "accent": "#E4572E",
+        "muted": "#8A8A8A"
+      },
+      "fonts": [
+        "\"Segoe Print\", \"Bradley Hand\", \"Comic Sans MS\", \"Chalkboard SE\", \"Comic Neue\", \"Noto Sans\", cursive"
+      ],
+      "formats": [
+        "wide",
+        "tall"
+      ],
+      "kind": "scenes",
+      "fit": {
+        "domains": {
+          "comedy": 3,
+          "opinion": 3,
+          "society": 2,
+          "economics": 2,
+          "tips": 2,
+          "take": 3
+        },
+        "shapes": [
+          "take",
+          "list",
+          "compare",
+          "story"
+        ],
+        "energy": "medium",
+        "presenter": "none",
+        "best_for": "deadpan stick-figure comics, sarcastic graphs, witty takes"
+      }
+    },
+    {
+      "id": "tiny-cube-world",
+      "name": "Tiny Cube World",
+      "description": "A living 2.5D isometric diorama - floating islands, towns that grow, 3D bar charts, conveyor belts and data flowing between servers, with tiny people and cars everywhere. For economics, tech, cities, supply chains and how-things-work explainers.",
+      "palette": {
+        "background": "#E3EEF1",
+        "foreground": "#283050",
+        "accent": "#FF6F59",
+        "muted": "#5B6488"
+      },
+      "fonts": [
+        "\"Nunito\", \"Poppins\", \"Segoe UI Rounded\", Inter, \"Noto Sans\", \"Segoe UI\", system-ui, sans-serif"
+      ],
+      "formats": [
+        "wide",
+        "tall"
+      ],
+      "kind": "scenes",
+      "fit": {
+        "domains": {
+          "economics": 3,
+          "tech": 3,
+          "supply_chain": 3,
+          "cities": 2,
+          "how_it_works": 3,
+          "data": 3,
+          "business": 2,
+          "ai": 2
+        },
+        "shapes": [
+          "how-it-works",
+          "explain",
+          "flow",
+          "steps"
+        ],
+        "energy": "high",
+        "presenter": "none",
+        "best_for": "isometric dioramas: conveyor belts, servers, data flowing, 3D charts"
+      }
+    },
+    {
+      "id": "toon-world",
+      "name": "Toon World",
+      "description": "A recurring cast of rigged 2D cartoon characters who act out your story - talking with lip-sync, waving, pointing, reacting and celebrating in illustrated parallax worlds, with speech bubbles, emotion marks, props and a moving camera. Like a modern animated explainer channel.",
+      "palette": {
+        "background": "#FFE3C2",
+        "foreground": "#2A2140",
+        "accent": "#FF7A59",
+        "muted": "#6E6482"
+      },
+      "fonts": [
+        "\"Baloo 2\", \"Fredoka\", \"Nunito\", \"Trebuchet MS\", \"Segoe UI\", Inter, \"Noto Sans\", system-ui, sans-serif"
+      ],
+      "formats": [
+        "wide",
+        "tall"
+      ],
+      "kind": "scenes",
+      "fit": {
+        "domains": {
+          "story": 3,
+          "lesson": 3,
+          "business": 2,
+          "tips": 2,
+          "social": 2
+        },
+        "shapes": [
+          "story",
+          "lesson",
+          "explain"
+        ],
+        "energy": "high",
+        "presenter": "none",
+        "best_for": "a recurring cast of rigged cartoon characters acting it out"
+      }
+    }
+  ],
+  "_note": "The one registry of every bagelunit style. Every reel in every style is custom shot code. kind 'shots': one page draws the whole reel (print, depth, talking). kind 'scenes': the reel is a scenes.json of scenes, each running one shot file (the other 20). Each style has a \"fit\" block (domains with weights 1 to 3, script shapes, energy, presenter need) that `kit pick` reads to recommend a style; edit it there."
+}
