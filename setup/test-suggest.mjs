@@ -71,6 +71,16 @@ const b1 = newBrand('b1');
   for (const args of [[], ['elevenlabs'], ['--have', 'elevenlabs']]) assert.ok(!all(run(args, { cwd: b1 })).includes(SECRET));
   assert.ok(!fs.readFileSync(path.join(b1, 'brand', 'brand.json'), 'utf8').includes(SECRET));
   ok('key file: empty = not connected, present = connected, contents never printed or saved');
+  // per-brand files: another brand's token on the same computer never makes THIS brand "connected"
+  const cfg = path.join(home, '.config', 'bagelunit-reels');
+  W(path.join(cfg, 'instagram-someone-else.json'), '{"token":"x"}\n');
+  assert.equal(statusOf(json(newBrand('b-mine', { slug: 'mine' })), 'meta'), 'not connected');
+  assert.equal(statusOf(json(newBrand('b-noslug')), 'meta'), 'not connected');
+  W(path.join(cfg, 'instagram-mine.json'), '{"token":"x"}\n');
+  assert.equal(statusOf(json(newBrand('b-mine2', { slug: 'mine' })), 'meta'), 'connected');
+  assert.equal(statusOf(json(newBrand('b-other', { slug: 'other' })), 'meta'), 'not connected');
+  fs.rmSync(path.join(cfg, 'instagram-someone-else.json')); fs.rmSync(path.join(cfg, 'instagram-mine.json'));
+  ok('a per-brand key file counts only for its own brand (instagram-<slug>.json), never for another brand or a brand with no slug');
   // a command on PATH
   const cmd = path.join(bin, WIN ? 'blender.cmd' : 'blender');
   W(cmd, WIN ? '@echo off\r\n' : '#!/bin/sh\n'); if (!WIN) fs.chmodSync(cmd, 0o755);

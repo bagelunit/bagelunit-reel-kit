@@ -88,6 +88,15 @@ export function mcpServers(timeoutMs = 8000) {
   return out;
 }
 
+// the slug of the brand folder this runs in (brand/brand.json "slug"); null when there is none, so no per-brand file can match
+function thisBrandSlug() {
+  try {
+    const dir = findBrandDir(process.cwd());
+    const slug = dir && JSON.parse(fs.readFileSync(path.join(dir, 'brand', 'brand.json'), 'utf8')).slug;
+    return typeof slug === 'string' && /^[A-Za-z0-9._-]+$/.test(slug) ? slug : null;
+  } catch { return null; }
+}
+
 // what shows a tool is here: a list of reasons ([] = nothing found). mcp = the list from mcpServers() (null = unknown)
 export function detectTool(tool, mcp = null) {
   const d = tool.detect || {}, found = [];
@@ -96,9 +105,10 @@ export function detectTool(tool, mcp = null) {
   if (process.env.BAGELUNIT_SUGGEST_IGNORE_PATHS !== '1') for (const p of [].concat(d.paths || [])) { if (fs.existsSync(expand(p))) { found.push('app installed'); break; } }
   for (const f of [].concat(d.file || [])) {
     try {
-      if (String(f).includes('*')) {   // a pattern such as instagram-*.json: any non-empty file of that shape (the contents are never read)
-        const full = expand(f), dir = path.dirname(full), rx = new RegExp('^' + path.basename(full).replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$');
-        if (fs.readdirSync(dir).some((n) => rx.test(n) && fs.statSync(path.join(dir, n)).size > 0)) { found.push('key file saved'); break; }
+      if (String(f).includes('*')) {   // instagram-*.json means instagram-<THIS brand's slug>.json: another brand's file on the same computer never counts
+        const slug = thisBrandSlug();
+        if (!slug) continue;
+        if (fs.statSync(expand(String(f).replace(/\*/g, slug))).size > 0) { found.push('key file saved'); break; }   // size only: the contents are never read
       } else if (fs.statSync(expand(f)).size > 0) { found.push('key file saved'); break; }   // size only: the contents are never read
     } catch { /* absent */ }
   }
