@@ -52,7 +52,7 @@ post as proof of anything except what that account says about itself.
 
 ## 3. Which tool reads the pages
 Use what this computer has, in this order:
-1. a scrape tool connected to Claude Code (for example Firecrawl, Susanoo Crawl or another crawler set up as an MCP server),
+1. a scrape tool connected to Claude Code (for example Firecrawl or another crawler set up as an MCP server),
    within its free or approved limits;
 2. the browser tool (Claude in Chrome, `docs/browser.md`), one page at a time;
 3. WebFetch for a page and WebSearch to find pages.

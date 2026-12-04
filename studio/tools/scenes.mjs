@@ -475,8 +475,8 @@ function standInActive(dir) {
 /* ── sound cues for a scene-style reel ─────────────────────────────────────────────────────────────────────────────── */
 // reel.json "sfx": "scenes" (default: a soft swoosh on every cut, none on frame 0) or "off". A scene can ask for its own:
 // "sfx": "pop" (at its start) or [{"at": 1.2, "name": "pop", "gain": -3}] (seconds into the scene). The names are the
-// sound bank's (the ones tools/sound.py and tools/realsound.py know). Field report from Susanoo Studio, 2026-11-13: a
-// scene-style reel had no cues at all, so the real-sound step had nothing to hang sounds on.
+// sound bank's (the ones tools/sound.py and tools/realsound.py know). A
+// scene-style reel once had no cues at all, so the real-sound step had nothing to hang sounds on.
 export const SFX_NAMES = ['whoosh', 'swoosh', 'pop', 'click', 'tick', 'thud', 'stamp', 'boom', 'riser', 'shimmer', 'type', 'cash'];
 export function sfxCues(items, cfg = {}) {
   const mode = cfg.sfx === false ? 'off' : String(cfg.sfx ?? 'scenes');

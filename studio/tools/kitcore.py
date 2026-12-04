@@ -324,7 +324,7 @@ def brand_of(project):
     return p.parent.parent
 
 
-# ── calm scene styles (Susanoo Studio, owner 2026-11-13) ─────────────────────────────────────────────────────────────────
+# ── calm scene styles ─────────────────────────────────────────────────────────────────
 # Slow by design (long camera moves, no slams). `kit pace` measures them but does not hold them to the busy bar, and
 # the pace check treats them as calm. Add a style here only
 # on the owner's say-so.

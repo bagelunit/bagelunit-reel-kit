@@ -6,8 +6,16 @@ on:
     branches: [main]
   pull_request:
 
+# A newer push to the same pull request cancels the run still going for the older one.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   portable:
+    # A push to main that only merges a pull request is not run again: the pull request's own run already passed on the same files
+    # (macOS and Windows runners cost the most). A direct push to main still runs everything.
+    if: github.event_name == 'pull_request' || !startsWith(github.event.head_commit.message, 'Merge pull request')
     strategy:
       fail-fast: false
       matrix:
