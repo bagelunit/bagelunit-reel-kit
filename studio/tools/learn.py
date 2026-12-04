@@ -14,7 +14,7 @@ because those are the experiments that teach the most.
 
 Outcomes: skip rate (lower is better), watch share (average watch time / length), views against the brand's median, shares and saves
 per 1,000 views. Make-time facts come from each reel's own files when present: reel.json (style), script.txt (the first sentence: its
-length, a number, a question, a time frame), build/measure.json, build/script-score.json, build/plan-check.json, build/trace.json,
+length, a number, a question, a time frame), build/measure.json, build/plan-check.json, build/trace.json,
 build/soundplan.json, build/spend.json, visual-plan.json (shots that are not code).
 """
 import datetime
@@ -40,7 +40,7 @@ OUTCOMES = {  # key: (label, higher_is_better)
 }
 NUMERIC = {
     'first_sentence_words': 'words in the first sentence', 'duration_s': 'length in seconds', 'words_per_s': 'words per second',
-    'cuts_per_min': 'cuts per minute', 'silence_share': 'share of silence', 'retention': 'script retention score',
+    'cuts_per_min': 'cuts per minute', 'silence_share': 'share of silence',
     'beats_per_s': 'plan beats per second', 'changes_per_s': 'plan changes per second', 'trace_on_time': 'share of beats landing on their word',
     'sound_cues_per_s': 'planned sound cues per second', 'shots': 'shots in the plan',
 }
@@ -118,9 +118,6 @@ def facts_of(reel_dir):
         f['duration_s'] = num(words[-1].get('e'))
     if f.get('words_per_s') is None and words and f.get('duration_s'):
         f['words_per_s'] = len(words) / f['duration_s']
-    sc = kitcore.read_json(b / 'script-score.json', {}) or {}
-    r = sc.get('retention')
-    f['retention'] = num(r.get('score')) if isinstance(r, dict) else num(r)
     pc = (kitcore.read_json(b / 'plan-check.json', {}) or {}).get('summary') or {}
     f['beats_per_s'], f['changes_per_s'], f['shots'] = num(pc.get('beats_per_second')), num(pc.get('changes_per_second')), num(pc.get('shots'))
     tr = kitcore.read_json(b / 'trace.json', {}) or {}

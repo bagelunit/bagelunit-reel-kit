@@ -166,7 +166,7 @@ else {
   assert.equal(registryText(), '{"assets":[]}\n', 'nothing was recorded');
   let r = run('node', [KIT, 'licensed', 'check', reel], { cwd: brand });
   assert.equal(r.status, 0, out(r)); assert.match(out(r), /this reel uses no licensed assets/);
-  const skips = ['--skip-order', 't', '--skip-facts', 't', '--skip-qa', 't', '--skip-review', 't'];
+  const skips = ['--skip-order', 't', '--skip-facts', 't', '--skip-qa', 't'];
   W(path.join(reel, 'out', 'r1.mp4'), 'a pretend final video');
   W(path.join(reel, 'approvals.md'), '# Approvals\n');
   r = run(PY, [path.join(tools, 'gate.py'), reel, 'record', '--gate', 'C', ...skips]);

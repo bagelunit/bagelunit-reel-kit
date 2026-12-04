@@ -13,7 +13,7 @@ metadata:
 
 # Thumbnail design: the brief, made in the tool you like, checked here
 
-Inputs: the cover brief (from `/cover-thumbnail-brief`; if there is none, run that first) and the reel folder. Outputs: one image inside the brand folder and `out/cover.jpg`. Next step: `/caption-and-hashtags`, then `/reel-review`.
+Inputs: the cover brief (from `/cover-thumbnail-brief`; if there is none, run that first) and the reel folder. Outputs: one image inside the brand folder and `out/cover.jpg`. Next step: `/caption-and-hashtags`, then `kit present`.
 
 Canva and Adobe Firefly or Express are what we suggest and the kit is tied to; any design tool or a Blender still works too, and none is required (`kit cover --image` takes the picture file). If the owner has the Canva or Adobe connector in Claude, Claude can use it for the design. Otherwise the owner designs by hand and exports. Never ask for a password or key in the chat, and ask before anything paid or public.
 

@@ -42,15 +42,15 @@ Pull single frames around each cut and big moment (`ffmpeg -v error -ss 4.2 -i b
 - a payoff that is gone again in under a second;
 - a hit buried under a transition.
 
-## Round 3 · Run the gates
+## Round 3 · Run the measures
 
 ```
 node "$KIT_DIR/tools/kit.mjs" pace <project>
 node "$KIT_DIR/tools/kit.mjs" effort <project>
 ```
 
-The final render waits until both say PASS.
-- A calm scene style (`CALM_STYLES` in `tools/kitcore.py`, today `deep-zoom`) is slow on purpose: `pace` still prints its numbers but passes with "calm style", and `/reel-review` scores its movement and pace against the calm bar. Frame 0 and the hook keep the full bar.
+Both are information only: they show what is flat or thin and never block the final render.
+- A calm scene style (`CALM_STYLES` in `tools/kitcore.py`, today `deep-zoom`) is slow on purpose: `pace` still prints its numbers with a "calm style" note. Frame 0 and the hook still need to move.
 - `pace` names every flat stretch and the words over it. Open that shot's card and give the stretch something: an event on the word that carries the line, idle motion on props already there, a camera move or a host gesture. Draft again, check again.
 - `effort` rejects reels that are thin or built from stock pieces. More of the same won't fix it; objects invented for this script will.
 

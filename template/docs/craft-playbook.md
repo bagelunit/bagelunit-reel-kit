@@ -82,7 +82,7 @@ This is the single source. Every check, skill and doc quotes these numbers; the 
 | Keep clear of text: left | 60 px |
 | Safe area for text | x 60 to 960, y 250 to 1620 |
 | Text size, a spoken line shown on screen | at least 40 px |
-| Text size, the floor | 30 px: the QA lists anything between 30 and 40 px for a person to judge in `/reel-review` |
+| Text size, the floor | 30 px: the QA lists anything between 30 and 40 px for a person to judge by eye |
 | Cover | the centre 1080 by 1440 band |
 
 Pictures may run into the margins; text may not.
@@ -103,7 +103,7 @@ Pictures may run into the margins; text may not.
 | `kit pace` | reads the rendered draft and lists every stretch where almost nothing changes (about 1.5 s or more), with the words spoken there, against the mode's movement bar |
 | `kit effort` | whether the reel was built for its own script: the amount of its own scene code and its own prop makers per second, against how much leans on the mode's ready-made props |
 | `kit lint` | shot grammar: shot length (1 to 5 s), how long a face stays on screen, the same layout twice in a row, cuts that fall in the middle of a word, three shots of the same length in a row, no movement in the first second, one prop carrying three shots. It needs shot data, print reels use the scene list that `kit render` writes to `build/shots.json` (layout, face and props only where a scene declares them), scene styles print "nothing checked" |
-| `kit qa` | the finished file: size and format, loudness and peak, black or frozen stretches, and whether the first word lines up with the first sound. Text size and safe areas are checked from the pixels by `gate_qa.py` (next rows), and by eye in `/reel-review` |
+| `kit qa` | the finished file: size and format, loudness and peak, black or frozen stretches, and whether the first word lines up with the first sound. Text size and safe areas are checked from the pixels by `gate_qa.py` (next rows) |
 | `kit script` | the script's own checks before Gate A: length, shape, sentence rules and leftover `{{needs cleared fact}}` (run by `/reel-scripter`) |
 | `python3 scripts/qa/gate_qa.py <slug>` | the reel QA on the exact video: the frame-0 hook, text in the bottom 300 px or right 120 px, and text size, read from the pixels. It writes `build/qa-gate.json`, and Gate C is refused until it passes for the file on disk. Only the owner skips it, with `--skip "reason"` |
 | `kit measure` and `kit predict` | facts about the video (cuts, pauses, loudness, still stretches, contact sheets). With a calibrated model, `predict` adds a watch-time and skip-rate estimate; without one it says so and gives no estimate |

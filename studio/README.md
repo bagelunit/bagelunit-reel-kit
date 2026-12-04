@@ -2,7 +2,7 @@
 
 The engine room of the kit. It is installed once as the `bagelunit-reels` skill (`~/.claude/skills/bagelunit-reels`); you do not make reels in this folder.
 
-**What it makes:** finished 1080×1920 reels. It writes the script or uses yours, records the voice, builds and animates every shot, reviews its own frames and exports an mp4. Or it edits a video of you talking.
+**What it makes:** finished 1080×1920 reels. It writes the script or uses yours, records the voice, builds and animates every shot, measures its own frames and exports an mp4. Or it edits a video of you talking.
 
 **Where reels are made:** in a brand folder, which `/brand-setup` creates from the kit's `template/`. Open Claude Code in that folder and type `/bagelunit-reels` with your topic.
 

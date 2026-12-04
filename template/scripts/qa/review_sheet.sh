@@ -3,8 +3,8 @@
 # THIS SPENDS ONE SHORT CLAUDE RUN on the account that is signed in to `claude`. It prints a notice and
 # waits for a yes first; pass --yes to skip the question (only when the owner already said yes to the run).
 #   bash scripts/qa/review_sheet.sh [--yes] reels/<slug>/out/<file>.mp4 [every_seconds=3]
-# Writes <mp4 dir>/review-sheet.jpg and review-notes.md. A second opinion only: /reel-review still writes the
-# verdict line for Gate C. Optional; nothing in the kit calls it on its own.
+# Writes <mp4 dir>/review-sheet.jpg and review-notes.md. A second opinion only, information only: the person's yes
+# at Gate C is the decision. Optional; nothing in the kit calls it on its own.
 YES=0; [ "$1" = "--yes" ] && { YES=1; shift; }
 IN=$1; EVERY=${2:-3}; D=$(dirname "$IN"); [ -f "$IN" ] || { echo "usage: bash review_sheet.sh [--yes] reel.mp4 [every]"; exit 1; }
 DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$IN"); ROWS=$(python3 -c "import math;print(max(1,math.ceil(math.ceil($DUR/$EVERY)/8)))")

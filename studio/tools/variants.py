@@ -327,7 +327,6 @@ def report(slug, reel, ranked, warnings, n_open):
         L += [f"### {r['variant'].upper()}: {r['folder']}", '', '```',
               f'kit script {d}                              # lint again after any edit',
               f'kit facts {d} check --scope script        # then /reel-factcheck and record PASS',
-              f'kit score {d}                              # the retention score for this exact script',
               f'kit gate {d} record --gate A              # your yes; no voice credits are spent before it',
               f'python3 "$KIT_DIR/tools/voice.py" {d}       # SPENDS voice credits: once per variant, after Gate A',
               f'kit plan {d} init --refresh-times           # re-time the copied plan to the new voice (rewrite shot 1 first)',

@@ -24,9 +24,6 @@ connected a publisher and said yes to that reel's time (CLAUDE.md rule 11).
 
 1. The reel passed Gate C: `approvals.md` has a Gate C record, and `kit gate <reel> check` prints MATCH. If it
    prints CHANGED SINCE APPROVAL, stop: the file was edited after approval and needs Gate C again.
-   Its latest review must say "meets the bar" with 80/100 or more too: the scheduler refuses a reel with no review
-   or a lower one. Run /reel-review, fix what it names and rebuild; do not edit the number. Only the owner overrides
-   it, at Gate C, with `--skip-review "reason"`.
 2. `out/caption.txt` exists and `node .claude/skills/caption-and-hashtags/caption.mjs check <slug>` passes
    (the recorded, testable check; the text also passed `/humanizer`); the cover (`out/cover.jpg`) exists.
 3. Read `brand/brand.json` -> `autopilot.post` and `posting.method` to know which route this brand uses.
@@ -44,7 +41,7 @@ Give the owner a **posting card** and nothing else to think about:
   its best reels went out), or say there is no data yet. Instagram's own scheduler (Advanced settings, Schedule this post) can hold it until then.
 - **After posting:** ask (question block) "Posted" or "Scheduled in Instagram for <time>", then add the line
   to `approvals.md` under `## Posting` and, once it is live, the reel's row to `brand/log.md` (date, hook
-  formula, first line, goal, angle, review verdict). Then run `/content-calendar` so the calendar shows it.
+  formula, first line, goal, angle). Then run `/content-calendar` so the calendar shows it.
   Write the `## Posting` line in one of these shapes, so the calendar can read it (time in the brand's timezone):
   - `- 2026-11-09 21:05 Posted by hand on @handle: https://www.instagram.com/reel/...` (ask for the post's link,
     "Copy link" in Instagram; it lets the dashboard match the post to this reel. Without it, leave the link out)

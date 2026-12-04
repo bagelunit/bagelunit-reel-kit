@@ -192,7 +192,7 @@ else {
   const vdraft = path.join(V, 'build', 'draft.mp4');
   mkVideo(vdraft, '540x960', 9, false);
   const verify = (...a) => run(PY, [path.join(STUDIO, 'tools', 'verify.py'), V, ...a]);
-  const ROWS = ['render', 'plan', 'voice', 'pace', 'effort', 'lint', 'scenes', 'trace', 'motion', 'text', 'frozen', 'black', 'qa', 'look'];
+  const ROWS = ['render', 'plan', 'voice', 'pace', 'effort', 'lint', 'scenes', 'trace', 'motion', 'text', 'frozen', 'black', 'qa'];
   const rows = (j) => Object.fromEntries(j.checks.map((c) => [c.name, c]));
   const began = Date.now();
   r = verify('--json');

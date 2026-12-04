@@ -24,10 +24,6 @@ first thing to fix with the command that re-checks it. Exit 1 on any FAIL, 0 oth
   motion, text, frozen, black
              the picture checks of kit qa, run as  qa.py <reel> <video> --only motion,text,frozen,black --no-write  so a draft
              (540x960, the kit's own sound) is never failed on spec, loudness or sync, and build/qa.json is never touched.
-  look       the visual review (tools/look.py, kit look): a recorded review of THIS video (build/look.json, its sha256 matches) with no
-             critical or major finding open and no objective error PASSES; objective warnings or only minor findings WARN; a critical or
-             major finding or an objective error FAILS. No review of this video yet: WARN on a draft ("run kit look prepare, review the
-             sheets, kit look record"), FAIL on a final (1080x1920). Read from the files only: nothing is rendered or measured here.
   qa         on a final (1080x1920): spec, loudness and sync from one full  qa.py --no-write  run (the picture rows come from
              the same run). build/qa.json stays the one kit qa wrote; the row says whether it is for this very file (Gate C
              needs that). SKIPPED on a draft, and on a build/video.mp4 that has no sound yet (kit export adds it).
@@ -427,28 +423,6 @@ class Verify:
                 status = 'WARN' if status == 'PASS' else status
         self.add('qa', status, detail, self.k('qa'), out + err if status == 'FAIL' else None)
 
-    def look(self):
-        if not self.video:
-            self.add('look', 'SKIPPED', 'no video to review', self.k('look', 'prepare'))
-            return
-        import look as looklib
-        st = looklib.review_state(self.p, self.video, self.sha)
-        c = st['counts']
-        if st['state'] != 'current':
-            why = 'no visual review of this video yet: run kit look prepare, review the sheets, kit look record'
-            if st['state'] == 'stale':
-                why += ' (the recorded review is for another video)'
-            self.add('look', 'FAIL' if self.final else 'WARN', why, self.k('look', 'prepare'))
-            return
-        tail = f'{c["critical"]} critical, {c["major"]} major, {c["minor"]} minor open; objective {st["errors"]} error(s), {st["warnings"]} warning(s)'
-        first = st['first_fix']
-        if c['critical'] or c['major'] or st['errors']:
-            self.add('look', 'FAIL', f'{tail}; first: {first}', self.k('look', 'status'))
-        elif c['minor'] or st['warnings']:
-            self.add('look', 'WARN', f'{tail}' + (f'; first: {first}' if first else ''), self.k('look', 'status'))
-        else:
-            self.add('look', 'PASS', f'reviewed, nothing open ({tail})', self.k('look', 'status'))
-
     def placements(self):
         if not self.final or not self.video:
             return
@@ -506,7 +480,6 @@ def main(argv):
     v.scenes(res.get('scenes'))
     v.trace(res.get('trace'))
     v.picture(res.get('qa'))
-    v.look()
     v.placements()
     result, first = v.verdict()
     counts = {s: sum(r['status'] == s for r in v.rows) for s in ('PASS', 'WARN', 'FAIL', 'SKIPPED')}

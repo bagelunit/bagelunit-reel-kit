@@ -19,7 +19,7 @@ Check the plan, credits and commercial-use terms on higgsfield.ai first. The kit
 | A consistent cartoon character | `nano_banana_2` (new illustrated character), `seedream_5_5` (character sheet, edits) | Then animate the character in code or with a start image. |
 | Upscale | the upscale tools | Up to 4K. |
 | A reframed or extended clip | `reframe`, `seedance_2_5` video extension | Cheaper than a new generation. |
-| Read a finished reel | video analysis and the virality predictor | Optional extra signals next to `/reel-review` and `/reel-predict`. They do not replace them. |
+| Read a finished reel | video analysis and the virality predictor | Optional extra signals next to `/reel-predict`. They do not replace it. |
 
 ## Examples of price (one account, Ultra plan, read 2026-12-02)
 

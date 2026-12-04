@@ -55,7 +55,6 @@ jobs:
           python studio/tools/budget.py --selftest
           python studio/tools/scriptlint.py --selftest
           python studio/tools/facts.py --selftest
-          python studio/tools/score.py --selftest
           python template/.claude/skills/ig-human/detect.py --selftest
           python template/.claude/skills/account-audit/outliers.py --selftest
           python template/.claude/skills/humanizer/humanize_check.py --selftest
@@ -88,9 +87,6 @@ jobs:
       - name: Caption layout works (caption, up to 5 hashtags, keyword line, one blank line between; every mistake named; fix changes spacing only; keyword candidates)
         run: node setup/test-caption.mjs
 
-      - name: Score bar works (Gate C refuses a review under 90 out of 100, accepts 90 or more, records the owner's override)
-        run: node setup/test-score-bar.mjs
-
       - name: Hook workbench and plan checks
         run: node setup/test-hook.mjs
 
@@ -100,18 +96,8 @@ jobs:
           python -m pip install --quiet numpy
           node setup/test-verify.mjs
 
-      - name: Cold-read counting works (none is zero, one bullet is one complaint)
-        run: |
-          python -m pip install --quiet numpy
-          node setup/test-coldread-count.mjs
-
       - name: Format picker works (paid ad, UGC, product promo, explainer; timelines add up; reel files written)
         run: node setup/test-format.mjs
-
-      - name: Visual critic and build fix loop (kit look, the verify look row, kit fix build)
-        run: |
-          python -m pip install --quiet numpy
-          node setup/test-look.mjs
 
       - name: Blender hybrid layer works (word-to-frame contract, blender-fit verdicts and apply, refusals, check on synthetic frames, the Print and depth layers; real renders only where Blender is installed)
         run: node setup/test-blender-hybrid.mjs
@@ -135,9 +121,6 @@ jobs:
 
       - name: Style recommender works (topics to styles, no-face and constant-motion limits, the brand pool, learned nudge, kit start --topic)
         run: node setup/test-stylepick.mjs
-
-      - name: Self-fixing script loop works (rounds, best version, next step, converged, restore-best)
-        run: node setup/test-fixloop.mjs
 
       - name: Connectors layer and feedback loop work (spend ledger GO or ASK, connectors per stage and per reel, kit learn too few vs patterns)
         run: |
@@ -171,7 +154,7 @@ jobs:
           python3 studio/tools/sources.py --selftest
           node setup/test-sources.mjs
 
-      - name: Gates and audit fixes work (A, B, C in order; Gate C needs kit qa PASS and a review of this exact file; kit gate hash; brand settings in kit start; per-brand model; real-sound names and final name; talking words in the fact check; end hold in kit qa)
+      - name: Gates and audit fixes work (A, B, C in order; Gate C needs kit qa PASS; kit gate hash; brand settings in kit start; per-brand model; real-sound names and final name; talking words in the fact check; end hold in kit qa)
         shell: bash
         run: |
           python -m pip install --quiet numpy

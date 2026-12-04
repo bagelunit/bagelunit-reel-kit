@@ -20,7 +20,7 @@ These rules from `CLAUDE.md` still apply, whichever way you connect it:
 
 `cta.keywords` is a list of `{ "word", "sends", "first_comment" }`. `word` is the comment keyword. `sends` is what the DM actually delivers (a checklist, a prompt, a link in the DM only). `first_comment` is optional and overrides `cta.first_comment` for that word.
 
-`cta.first_comment` is the template for the Instagram first comment, saved as the reel's `out/first-comment.txt`. `{keyword}` and `{sends}` are filled in. The default is `Comment {keyword} and I'll send {sends}.` No link in that comment (rule 12). `kit score` prints the filled line when the script says Comment WORD. The publisher posts `out/first-comment.txt` after the reel is up. Pin it by hand.
+`cta.first_comment` is the template for the Instagram first comment, saved as the reel's `out/first-comment.txt`. `{keyword}` and `{sends}` are filled in. The default is `Comment {keyword} and I'll send {sends}.` No link in that comment (rule 12). The publisher posts `out/first-comment.txt` after the reel is up. Pin it by hand.
 
 ## Link only for followers (optional)
 

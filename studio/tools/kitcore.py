@@ -326,7 +326,7 @@ def brand_of(project):
 
 # ── calm scene styles (Susanoo Studio, owner 2026-11-13) ─────────────────────────────────────────────────────────────────
 # Slow by design (long camera moves, no slams). `kit pace` measures them but does not hold them to the busy bar, and
-# /reel-review scores "Movement on the words" and "Pace and variety" against the calm bar for them. Add a style here only
+# the pace check treats them as calm. Add a style here only
 # on the owner's say-so.
 CALM_STYLES = {'deep-zoom'}
 
@@ -335,23 +335,9 @@ def is_calm(style):
     return str(style or '') in CALM_STYLES
 
 
-# ── the score bar (owner rule 2026-11-11, bar lowered to 80 by the owner on 2026-12-03): anything scored must reach 80 or more, or it is redone and rechecked ──
-MIN_SCORE = 80
-
-
-def review_score(line):
-    """The score in a /reel-review verdict line, on a 0 to 100 scale, or None. Reads "(92/100; ..." and the older "(4.3/5; ..."
-    (4 out of 5 is 80)."""
-    m = re.search(r'\((\d+(?:\.\d+)?)\s*/\s*(100|5)\b', str(line or ''))
-    if not m:
-        return None
-    n, top = float(m.group(1)), int(m.group(2))
-    return round(n * 100 / top, 1)
-
-
 def spoken_hash(script_path):
     """A fingerprint of the spoken words of script.txt (notes removed, whitespace and case ignored), 12 hex characters, or None.
-    A script review belongs to one text: the Gate A line carries this hash and Gate A refuses a review of other words."""
+    The Gate A line carries this hash, so the voice is only paid for the words that were approved."""
     import hashlib
     try:
         raw = Path(script_path).read_text(encoding='utf-8')
@@ -386,8 +372,8 @@ def newest_out(project):
 
 def gate_a_problem(project):
     """Why voice credits may not be spent yet, or None. In a brand folder (one with brand/brand.json above the reel) the voice
-    is paid for only after Gate A, and for the words that were approved: approvals.md needs a recorded Gate A line, and when a
-    "Script review: ... [script <fingerprint>]" line exists its fingerprint must match script.txt as it is now. Outside a brand
+    is paid for only after Gate A, and for the words that were approved: approvals.md needs a recorded Gate A line, and when
+    that line carries "[script <fingerprint>]" the fingerprint must match script.txt as it is now. Outside a brand
     folder (the engine on its own) nothing is required."""
     p = Path(project).resolve()
     root = next((d for d in p.parents if (d / 'brand' / 'brand.json').is_file()), None)
@@ -399,10 +385,10 @@ def gate_a_problem(project):
         text = ''
     if not re.search(r'Gate A \(script\) approved', text):
         return 'Gate A (the script) is not recorded in approvals.md yet, and no voice credits are spent before it.'
-    lines = re.findall(r'^\s*(?:[-*]\s*)?Script review:.*$', text, re.M)
-    m = re.search(r'\[script ([0-9a-f]{12})\]', lines[-1]) if lines else None
+    gate_lines = re.findall(r'^.*Gate A \(script\) approved.*$', text, re.M)
+    m = re.search(r'\[script ([0-9a-f]{12})\]', gate_lines[-1]) if gate_lines else None
     if m and m.group(1) != spoken_hash(p / 'script.txt'):
-        return 'script.txt changed after Gate A (its review was for other words): run /script-score and record Gate A again.'
+        return 'script.txt changed after Gate A (the approved words are different): record Gate A again (kit gate <reel> auto --gate A).'
     return None
 
 

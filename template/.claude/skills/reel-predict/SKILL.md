@@ -4,7 +4,7 @@ description: >
   Estimate how a finished or draft reel is likely to hold viewers before it is posted, and say in plain
   words where people may drop off. Use ONLY when the user asks to "predict", "estimate retention", "check
   where viewers will drop", "will this hold people", or by name (/reel-predict). It is not a script or hook
-  writer and not the quality review: run it after the draft exists, next to reel-review.
+  writer and not the quality review: run it after the draft exists, next to `kit present`.
 user-invokable: true
 argument-hint: "[reel folder, e.g. reels/<slug>]"
 metadata:
@@ -47,7 +47,7 @@ else is judgement and is labelled that way.
   hear the mix).
 
 ## Where to log it
-Add a block next to the reel review, under the same Gate C heading in `reels/<slug>/approvals.md`:
+Add a block under the Gate C heading in `reels/<slug>/approvals.md`:
 
 ```
 Predict: judgement only (no fitted model). Likeliest drop: 6.1 to 12.0 s static, hold on "..." ; first word at 2.5 s.

@@ -949,7 +949,7 @@ def main():
             lines.append(f'- **{lvl}** ({"sentence " if isinstance(where, int) else ""}{where}): {msg}')
     if not res:
         lines.append('Clean.')
-    lines += ['', 'ERROR must be fixed before the script is shown. Answer each WARN in one line (fix it, or why it is fine). Then run the cold read (/script-coldread).']
+    lines += ['', 'ERROR must be fixed before the script is shown. Answer each WARN in one line (fix it, or why it is fine). Then run the fact check (/reel-factcheck).']
     (reel / 'build').mkdir(exist_ok=True)
     (reel / 'build' / 'script-lint.md').write_text('\n'.join(lines) + '\n')
     if '--json' not in a:

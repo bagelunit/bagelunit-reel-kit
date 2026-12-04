@@ -2,7 +2,8 @@
 // Checks the engine's gates and the fixes from the engine audit (2026-11-17), all in temp folders, no keys, no network:
 //   1. gate order: Gate B needs Gate A, Gate C needs A and B; --skip-order "reason" is recorded
 //   2. Gate C needs kit qa PASS for the very file approved (build/qa.json "sha256"); --skip-qa "reason" is recorded
-//   3. Gate C needs a Review line that ends with [video <12 hex>] of the newest out/*.mp4; gate.py <reel> hash and kit gate <reel> hash
+//   3. Gate C records the newest out/*.mp4 by its fingerprint (no score, no review line: the person's yes); gate.py <reel> hash and kit gate <reel> hash
+//      Gate A carries the fingerprint of the approved words, so a voice is only paid for those words
 //   4. kit start writes the brand folder's handle, theme, accent, voice and host into reel.json (the global config is the fallback)
 //   5. calibrate/predict keep the model per brand (brand/predict-model.json)
 //   6. realsound: every cue name mapped or reported, no build/sfx.json is no cues, the final keeps the name out/<slug>.mp4
@@ -37,6 +38,7 @@ const W = (f, body) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.
 const reel = path.join(tmp, 'loose', 'r');
 W(path.join(reel, 'reel.json'), '{"style":"print","name":"r"}');
 W(path.join(reel, 'out', 'r.mp4'), 'not a real video, version 1');
+W(path.join(reel, 'script.txt'), 'Your paper cut stings, and here is the first reason.\n')
 const approvals = path.join(reel, 'approvals.md');
 W(approvals, '# Approvals\n');
 const gate = (...a) => py([path.join(tools, 'gate.py'), reel, ...a]);
@@ -54,9 +56,9 @@ assert.notEqual(r.status, 0, '--skip-order needs a reason');
 r = rec('B', '--skip-order', 'owner approved the plan before the script', '--skip-plan', 'test: no plan yet');
 assert.equal(r.status, 0, out(r));
 assert.match(text(), /Gate B \(visual plan\) approved \[.*GATE ORDER SKIPPED: owner approved the plan before the script \(missing: Gate A\)/);
-r = rec('A', '--skip-facts', 'test', '--skip-script-review', 'test');
+r = rec('A', '--skip-facts', 'test');
 assert.equal(r.status, 0, out(r));
-assert.match(text(), /Gate A \(script\) approved/);
+assert.match(text(), /Gate A \(script\) approved.*\[script [0-9a-f]{12}\]/);
 r = rec('B');
 assert.notEqual(r.status, 0, 'Gate B without a checked visual plan is refused');
 assert.match(out(r), /there is no visual-plan\.json/);
@@ -80,7 +82,7 @@ W(path.join(reel, 'visual-plan.json'), JSON.stringify({ version: 1, style: 'prin
 r = rec('B');
 assert.equal(r.status, 0, `Gate B with a checked plan and its animatic: ${out(r)}`);
 assert.match(text(), /Visual plan: PASS \(2 shots, animatic [0-9a-f]{12}\) \[plan [0-9a-f]{12}\]/);
-fs.rmSync(path.join(reel, 'visual-plan.json'));     // the Gate C cases below are about qa and the review: the verify rule (a reel with a plan) is tested after them
+fs.rmSync(path.join(reel, 'visual-plan.json'));     // the Gate C cases below are about qa
 fs.rmSync(path.join(reel, 'build', 'plan-check.json'));
 fs.rmSync(path.join(reel, 'build', 'animatic.json'));
 
@@ -95,8 +97,6 @@ const h12 = r.stdout.trim();
 
 // QA: none, FAIL, PASS for another file, PASS for this file (SKIPPED checks are fine)
 const qa = (o) => W(path.join(reel, 'build', 'qa.json'), JSON.stringify({ video: 'r.mp4', file: 'out/r.mp4', ...o }));
-const review = (line) => fs.appendFileSync(approvals, `\n- ${line}\n`);
-review(`Review: meets the bar (92/100; weakest: ending) [video ${h12}]`);
 r = rec('C', '--skip-facts', 'test');
 assert.notEqual(r.status, 0); assert.match(out(r), /kit qa has not been run on it/);
 qa({ result: 'FAIL', sha256: sha(video), checks: [{ check: 'loudness', status: 'FAIL' }] });
@@ -110,62 +110,38 @@ r = rec('C', '--skip-facts', 'test');
 assert.notEqual(r.status, 0); assert.match(out(r), /no fingerprint of the file it checked/);
 qa({ result: 'PASS', sha256: sha(video), checks: [{ check: 'spec', status: 'PASS' }, { check: 'text', status: 'SKIPPED' }] });
 r = rec('C', '--skip-facts', 'test');
-assert.equal(r.status, 0, `QA PASS for this file, review of this file: ${out(r)}`);
+assert.equal(r.status, 0, `QA PASS for this file: ${out(r)}`);
 assert.match(text(), new RegExp(`- File: r\\.mp4 \\| sha256: ${h12}`));
 assert.match(text(), /- QA: PASS \(out\/r\.mp4; skipped: text\)/);
 assert.equal(gate('check').status, 0, 'check after a good record');
 
-// a rebuild: the old review and the old QA no longer count
+// a rebuild: the old QA no longer counts
 W(video, 'not a real video, version 2');
 const h12b = gate('hash').stdout.trim();
 assert.notEqual(h12b, h12);
 r = rec('C', '--skip-facts', 'test');
 assert.notEqual(r.status, 0);
 assert.match(out(r), /kit qa checked an earlier version of out\/r\.mp4/);
-assert.match(out(r), new RegExp(`the latest review was of another file \\(\\[video ${h12}\\]; the newest out/ file is ${h12b}\\)\\. Run /reel-review again on this file`));
-review('Review: meets the bar (94/100; weakest: ending)');                      // no fingerprint at all
 qa({ result: 'PASS', sha256: sha(video), checks: [] });
 r = rec('C', '--skip-facts', 'test');
-assert.notEqual(r.status, 0);
-assert.match(out(r), /has no \[video <hash>\]\. Run \/reel-review again on this file/);
-r = rec('C', '--skip-facts', 'test', '--skip-review', 'owner watched it on the phone');
-assert.equal(r.status, 0, out(r));
-assert.match(text(), /REVIEW BELOW THE BAR: owner watched it on the phone/);
+assert.equal(r.status, 0, 'a rebuilt file with its own qa is recorded, with no review line needed: ' + out(r));
+assert.match(text(), new RegExp(`- File: r\\.mp4 \\| sha256: ${h12b}`));
+assert.doesNotMatch(text(), /Review:|REVIEW BELOW/, 'no review of any kind is written');
 // --skip-qa is the owner's override, written into the record
 W(path.join(reel, 'build', 'qa.json'), JSON.stringify({ result: 'FAIL', checks: [{ check: 'sync', status: 'FAIL' }] }));
-review(`Review: meets the bar (93/100; weakest: ending) [video ${h12b}]`);
 r = rec('C', '--skip-facts', 'test', '--skip-qa');
 assert.notEqual(r.status, 0, '--skip-qa needs a reason');
 r = rec('C', '--skip-facts', 'test', '--skip-qa', 'sync is off by a breath on purpose');
 assert.equal(r.status, 0, out(r));
 assert.match(text(), /QA NOT PASSED: sync is off by a breath on purpose \(kit qa says FAIL \(failed: sync\)\)/);
-// a reel with a visual plan also needs a passing kit verify of THIS file at Gate C
+// kit verify is information, never a gate: a planned reel with a FAIL row or no verify at all is still recorded at Gate C
 W(path.join(reel, 'visual-plan.json'), JSON.stringify({ version: 1, style: 'print', shots: [{ id: '01' }] }));
 W(path.join(reel, 'build', 'qa.json'), JSON.stringify({ result: 'PASS', sha256: sha(video), checks: [] }));
-const verifyFile = path.join(reel, 'build', 'verify.json');
-const withSkips = (...a) => rec('C', '--skip-facts', 'test', ...a);
-r = withSkips();
-assert.notEqual(r.status, 0, 'a planned reel without kit verify is refused at Gate C');
-assert.match(out(r), /there is no build\/verify\.json/);
-W(verifyFile, JSON.stringify({ result: 'PASS', video_sha256: 'f'.repeat(64), checks: [{ name: 'pace', status: 'PASS' }] }));
-r = withSkips();
-assert.notEqual(r.status, 0);
-assert.match(out(r), /kit verify was run on a different file/);
-W(verifyFile, JSON.stringify({ result: 'FAIL', video_sha256: sha(video), checks: [{ name: 'trace', status: 'FAIL' }, { name: 'pace', status: 'PASS' }] }));
-r = withSkips();
-assert.notEqual(r.status, 0);
-assert.match(out(r), /kit verify found a FAIL \(trace\)/);
-r = withSkips('--skip-verify');
-assert.notEqual(r.status, 0, '--skip-verify needs a reason');
-r = withSkips('--skip-verify', 'owner checked it by eye');
-assert.equal(r.status, 0, out(r));
-assert.match(text(), /VERIFY NOT PASSED: owner checked it by eye/);
-W(verifyFile, JSON.stringify({ result: 'WARN', video_sha256: sha(video), checks: [{ name: 'pace', status: 'PASS' }, { name: 'trace', status: 'WARN' }] }));
-r = withSkips();
-assert.equal(r.status, 0, out(r));
-assert.match(text(), /Verify: WARN \(2 checks, [0-9a-f]{12}\)/);
+W(path.join(reel, 'build', 'verify.json'), JSON.stringify({ result: 'FAIL', video_sha256: sha(video), checks: [{ name: 'trace', status: 'FAIL' }] }));
+r = rec('C', '--skip-facts', 'test');
+assert.equal(r.status, 0, 'a failing kit verify does not block Gate C: ' + out(r));
 fs.rmSync(path.join(reel, 'visual-plan.json'));
-console.log('gates: order, qa, review fingerprint, hash, verify: ok');
+console.log('gates: order, qa, hash, no score: ok');
 
 /* ── 4: kit start takes the brand's own settings ─────────────────────────────────────────────────────────────────────── */
 const made = node([path.join(kit, 'setup', 'new-brand.mjs'), path.join(tmp, 'acme')]);

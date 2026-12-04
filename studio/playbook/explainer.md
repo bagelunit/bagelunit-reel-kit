@@ -95,7 +95,6 @@ The reel ends on the brand's ask. A keyword ask ("Comment WORD and I'll send it"
 ## Before you render
 
 1. `kit script reels/<slug>`: no greeting, a first sentence of 13 words or fewer, an open loop in the first 10 s, and no ERROR from the picture rules above (every sentence has something to draw).
-2. `kit score reels/<slug>`: retention 80 or more.
-3. A storyboard where every beat has a spoken word it starts on, the thing that moves on that word, and its idle life.
-4. Stills before the full render (`kit frames reels/<slug> 0.5 1 1.5 2 ... --sheet`, a moment every half second): look for a flat frame.
-5. After the render: `kit qa reels/<slug>` must show `motion PASS`.
+2. A storyboard where every beat has a spoken word it starts on, the thing that moves on that word, and its idle life.
+3. Stills before the full render (`kit frames reels/<slug> 0.5 1 1.5 2 ... --sheet`, a moment every half second): look for a flat frame.
+4. After the render: `kit qa reels/<slug>` must show `motion PASS`.

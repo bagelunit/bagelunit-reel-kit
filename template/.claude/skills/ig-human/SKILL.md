@@ -90,10 +90,9 @@ PASS, and it is the part a script cannot do.
 
 The verdict weights the mean at 60% and the **weakest single check** at 40%,
 because one signal is enough. The panel's own PASS needs an overall of 70+
-with no check below 55. For a script that is the floor, not the goal:
-`brand.json` -> `writing.human_score_min` (default 70). The 80 bar is the
-retention score (`kit score`, `/script-score`). The detector prints the floor
-as the FLOOR line (MET or NOT MET).
+with no check below 55. It is a writing-style check for text, not a gate on
+reels: `brand.json` -> `writing.human_score_min` (default 70) is the floor the
+detector prints as the FLOOR line (MET or NOT MET).
 
 BURSTINESS scores the brand's rhythm: most sentences 6 to 14 words, a few
 3-to-5-word punches, none over 28. A script that is all 6-to-14-word lines

@@ -108,7 +108,7 @@ export function brief(M, A, N) {
   const name = M.name || 'this brand';
   L.push(`# Reel loop: ${name}`, '', `Updated ${M.today || new Date().toISOString().slice(0, 10)}. Status: **${A.status}**${A.trend !== 'not enough' ? `, skip-rate trend: ${A.trend}` : ''}.`, '');
   L.push(`Breakout means ${fmt(Math.max(A.S.viralMinViews, A.S.viralMultiple * (A.medViews || 0)))} views or more (${A.S.viralMultiple}x the median of ${fmt(A.medViews)}, at least ${fmt(A.S.viralMinViews)}) with a skip rate no worse than the median (${pct(A.medSkip)}). A reel is judged ${A.S.minHours} hours after it goes out and from ${fmt(A.S.minViews)} views.`, '');
-  L.push('## Next reel', '', N.text, '', 'It still goes through the fact check, Gates A, B and C, a `/reel-review` of 80 or more, and the owner\'s yes to its time and platforms. Nothing posts by itself.', '');
+  L.push('## Next reel', '', N.text, '', 'It still goes through the fact check, Gates A, B and C, and the owner\'s yes to its time and platforms. Nothing posts by itself.', '');
   L.push('## Judged reels', '');
   if (!A.judged.length) L.push('None yet.', '');
   else {

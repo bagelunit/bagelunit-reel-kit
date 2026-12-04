@@ -63,7 +63,7 @@ A feed placement is a crop of the finished 9:16 picture: every engine renders th
 
 It takes each shot's hero zone (top, middle, lower, full) and says whether it fits the placement's text area, is cut by the crop or its margin, or is cropped away, with the band to build the hero in once the placement is declared. With `build/text_boxes.json` (written by `kit render` on the whole reel) or a scene style's `build/scene_boxes.json` it judges every text on screen for 0.3 s or more the same way, by the shot on screen, with the exact fix ("move it inside y 345..1575"). Nothing is squeezed, so text keeps its size. It writes `resize-report.md`.
 
-- `--declare` adds the placement to `reel.json` `"placements"`. From then on `kit plan`, `kit qa`, `kit look`, `kit trace`, `kit animatic` and `kit scene check` hold every shot to the intersection of the declared text areas (y 345 to 1575 with 4:5, y 500 to 1400 with 1:1).
+- `--declare` adds the placement to `reel.json` `"placements"`. From then on `kit plan`, `kit qa`, `kit trace`, `kit animatic` and `kit scene check` hold every shot to the intersection of the declared text areas (y 345 to 1575 with 4:5, y 500 to 1400 with 1:1).
 - `--render` cuts the placement from the final, the same as `kit export <reel> --placement 4:5`. It refuses while any text would be cut, unless `--force`.
 
 What it does not do: move anything. It is one composition, cropped. A native re-layout (a different composition per placement, the hero higher for 4:5, bigger type for 1:1) is still future work, and the report names the files it would touch. So decide the placements before the build, not after it: a reel built only for 9:16 usually has a headline or a caption the 1:1 crop cuts.

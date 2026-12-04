@@ -41,8 +41,8 @@ by default) and run only the steps whose permission is `true`:
   live DM flow (rule 4). End on a save or follow ask and say why.
 
 These still apply to every reel, whatever is on: ask the style first (Print, 3D, Talking head), run
-`budget.py` before Gate A, the Script review and `/reel-factcheck` before Gate A, `/reel-factcheck`,
-`/reel-review` and the reel QA (`scripts/qa/gate_qa.py`) before Gate C, `/reel-review` on every draft, and Gates A, B and C from CLAUDE.md rules 10 and 13. Only cleared facts from
+`budget.py` before Gate A, `/reel-factcheck` before Gate A, `/reel-factcheck`
+and the reel QA (`scripts/qa/gate_qa.py`) before Gate C, and Gates A, B and C from CLAUDE.md rules 10 and 13. Only cleared facts from
 `brand/facts.md` (rule 1). Weekly batches follow CLAUDE.md section 3c (up to `brand.json` -> `batch.max_reels` reels, default 3; goals may repeat; angles may not in a batch of up to five, and in a bigger one no two reels next to each other share one).
 
 ## The pipeline (what runs, in order)
@@ -52,9 +52,9 @@ These still apply to every reel, whatever is on: ask the style first (Print, 3D,
 1. MEMORY       brand memory ........ read brand/voice.md + brand/log.md (your voice + past winners)
 2. FIND+STUDY   teardown ............ study a proven reel (Apify only if scrape is on; otherwise a file or transcript you supply)
 3. HOOK         viral-hook-writer ... 10 scroll-stopping hooks for the first 1-3s, ranked
-4. SCRIPT       reel-scripter ....... the staged script flow (its stages cover /script-plan, hooks, cold read, fact check, human score, Script review), then budget.py, Gate A
+4. SCRIPT       reel-scripter ....... the staged script flow (its stages cover /script-plan, hooks, lint, fact check), then budget.py, Gate A
 5. BUILD+RENDER /bagelunit-reels ...... Gate B, then the REAL rendered mp4 (Runway/Seedance only if paid_renders is on)
-6. CAPTION      caption-and-hashtags  caption, up to 5 hashtags chosen from what worked, then a keyword line, then /reel-review, `python3 scripts/qa/gate_qa.py <slug>` and Gate C
+6. CAPTION      caption-and-hashtags  caption, up to 5 hashtags chosen from what worked, then a keyword line, then `python3 scripts/qa/gate_qa.py <slug>` and Gate C (the person watches the reel and decides)
 7. POST         prepare and pause ... prepares the post and pauses; a person posts (autopilot.post true still needs the owner's OK for that reel)
 8. LEADS        comment-responder ... draft the keyword rule (live only if dm_replies is on and the keyword is tested)
 9. COMPOUND     brand memory ........ note what worked in brand/log.md after the owner confirms
@@ -111,11 +111,11 @@ PIPELINE
    I supply) → hook, beats, pacing, visuals.
 3) viral-hook-writer: 10 hooks, ranked; I'll pick one (or you pick the strongest).
 4) reel-scripter: an ORIGINAL script in MY voice on that structure (never a copy), through its staged flow
-   including the Script review line (80 or more). Run budget.py, then take it to Gate A.
+   (one draft, lint, fact check). Run budget.py, then take it to Gate A.
 5) /bagelunit-reels: Gate B (visual plan), then a local render → a real mp4. Show me the beat table + the
    rendered reel. No Runway or Seedance unless paid_renders is on and I OK the cost.
 6) caption-and-hashtags: caption, up to 5 hashtags and a keyword line (caption only, never comments), with my CTA keyword only if it is
-   tested. Run /reel-factcheck (final), /reel-review and `python3 scripts/qa/gate_qa.py <slug>`, then Gate C.
+   tested. Run /reel-factcheck (final) and `python3 scripts/qa/gate_qa.py <slug>`, then Gate C once I have watched it and said yes.
 7) POST: prepare the post and pause. If post is off, stop at the mp4 and caption and I post it myself.
    If post is on, you still wait for my OK for this reel.
 8) LEADS: with comment-responder, draft the keyword rule (reply + DM). Live only if dm_replies is on and

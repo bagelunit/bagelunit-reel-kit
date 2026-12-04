@@ -14,7 +14,7 @@ metadata:
 
 # Generated shots: make it anywhere, record it, label it, never let it carry the story
 
-Inputs: what the shot should show (or a file the owner already made). Outputs: an entry in `brand/licensed/assets.json`, the file in the brand folder, a scene in the reel that uses it by id, and a label on screen. Next step: `kit scene check <reel>`, then the gates and `/reel-review`.
+Inputs: what the shot should show (or a file the owner already made). Outputs: an entry in `brand/licensed/assets.json`, the file in the brand folder, a scene in the reel that uses it by id, and a label on screen. Next step: `kit scene check <reel>`, then the gates.
 
 Any generator works; Higgsfield is what we use and suggest, and nothing here needs it. A provider's connector, if the owner has one, can make the shot for them (`docs/higgsfield.md` says which Higgsfield model suits which job). **Money:** quote every paid job first and show the quote. The owner's ceiling for the reel is `brand.json` > `tools.higgsfield.budget_per_reel` (credits). A job that fits under what is left of it goes ahead once its quote is shown; with no ceiling set, a job over it, a bigger job than the one quoted, or a re-run of a rejected shot, ask for a yes to that exact job first. Never top up credits, change a plan or turn on auto-refill, and never ask for a password or key in the chat.
 
@@ -44,9 +44,9 @@ Any generator works; Higgsfield is what we use and suggest, and nothing here nee
 
    Always put the model and the credits the job cost in `--notes` (`credits: 35`): the reel's spend is the sum of those notes. Use `--type generated-image` for a still. This is the way to record a generated file; the engine's `kit licensed add` is the command that knows these types and fields. If the command refuses a type or flag, say so and update the kit with `/kit-update` rather than working around it.
 5. **Use it by id** in `scenes.json`: a clip `{"clip": {"asset": "<id>", "start": 0, "duration": 4, "mute": true}, "narration": "..."}`, or an overlay `{"overlay": {"asset": "<id>", "blend": "normal", "opacity": 1}}` on a scene of your own. Put the label text in that scene's on-screen text so it shows while the shot is up.
-6. **Check:** `kit scene check <reel>`, `kit licensed check <reel>`, then the gates as normal (`/reel-review`, Gate C). A hand-edited generated file is a new file: record it again.
+6. **Check:** `kit scene check <reel>`, `kit licensed check <reel>`, then the gates as normal (Gate C). A hand-edited generated file is a new file: record it again.
 
 ## Honesty
 Say plainly what is generated. If you are unsure whether a shot could be taken as real footage, label it or cut it.
 
-**Next:** `/reel-review`, then Gate C.
+**Next:** `kit present`, then Gate C.

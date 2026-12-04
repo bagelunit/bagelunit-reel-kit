@@ -355,7 +355,7 @@ def render(results, overall, verdict, label=None, out=sys.stdout):
     print(f"  {'HUMAN SCORE':<13} {bar(overall)} {overall:5.1f}   {verdict}", file=out)
     need = brand_bar()
     print(f"  {'FLOOR':<13} {need:5.0f} needed   {'MET' if overall >= need else 'NOT MET: rewrite the weakest check'}", file=out)
-    print(f"  {'':<13} floor only. The 80 bar is the retention score (kit score / /script-score).", file=out)
+    print(f"  {'':<13} a writing-style check for post copy, not a grade on a reel.", file=out)
     if verdict != "PASS":
         weakest = min(CHECKS, key=lambda c: results[c][0])
         print(f"\n  Weakest signal: {weakest}. Fix that first.", file=out)

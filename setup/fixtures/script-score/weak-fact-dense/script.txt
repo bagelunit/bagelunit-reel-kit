@@ -1,5 +1,0 @@
-In 2024, 73 percent of 1,200 US retailers using Shopify, Square and Stripe reported chargeback rates between 0.6 and 0.9 percent according to a Visa and Mastercard dispute report published in March.
-The average dispute cost was $191, including $25 in fees, 3.2 hours of staff time and a 14 percent repeat rate within 90 days of the first dispute.
-Under Regulation E and the Fair Credit Billing Act, merchants have 20 to 45 days to respond depending on the network, the card type and the reason code on the claim.
-Representment success rates average 32 percent but rise to 45 percent with compelling evidence under the newer CE 3.0 rules.
-Save this.
