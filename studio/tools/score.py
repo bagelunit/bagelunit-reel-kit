@@ -71,6 +71,7 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 import facts as factlib  # noqa: E402
+import kitcore  # noqa: E402
 import scriptlint  # noqa: E402
 
 BAR = 80          # the owner's bar (2026-12-03: lowered from 90); kitcore.MIN_SCORE says the same
@@ -1105,6 +1106,8 @@ def read_plan(p):
 
 def score_path(target, seconds=45, facts_explicit=None, plan_file=None, brief_file=None, coldread_file=None, judgment_file=None, write=True):
     path = Path(target)
+    if path.is_dir() and seconds == 45:
+        seconds = kitcore.reel_seconds(path)   # a reel folder says how long it is (reel.json "seconds"); the default 45 only applies without it
     if path.is_dir():
         raw, src = extract_script(path, '')
         plan = read_plan(plan_file or path / 'script-plan.json')
@@ -1234,6 +1237,36 @@ def selftest():
     print('weak retention', b['retention']['score'], 'human', None if not b['human'] else b['human']['score'], 'fails', b['fails'])
 
 
+def record_review(target, report):
+    """kit score <reel> --record: write the "Script review:" line Gate A reads, from this score's OWN result and nothing typed by hand.
+    Only when the whole score is a PASS (the bar, the human floor, no lint error, a current fact check) and the judgment was applied
+    from a fresh blind judge (status "applied"); the line carries the fingerprint of the words as they are now and claims at most
+    the points kit score gives. Anything else: nothing is written and it says why. Returns the exit code."""
+    path = Path(target)
+    if not path.is_dir():
+        print('score --record: give a reel folder')
+        return 2
+    j = report.get('judgment') or {}
+    cold = report.get('coldread') or {}
+    why = []
+    if report.get('result') != 'PASS':
+        why.append('the score is not a PASS (' + ', '.join(report.get('fails') or ['see the report']) + ')')
+    if j.get('status') != 'applied':
+        why.append(f"the blind judgment is not applied (status {j.get('status')}): a fresh judge has to write build/script-judgment.json")
+    if not cold.get('ok'):
+        why.append('the cold read is not valid for these words')
+    if why:
+        print('score --record: nothing written, because ' + '; '.join(why))
+        return 1
+    r = report['retention']
+    line = f"- Script review: meets the bar ({r['line_max']}/100; weakest: {r['weakest']}) [script {report.get('script')}] (written by kit score from its own result)"
+    f = path / 'approvals.md'
+    text = f.read_text(encoding='utf-8') if f.is_file() else '# Approvals\n\n'
+    f.write_text(text.rstrip('\n') + '\n' + line + '\n', encoding='utf-8')
+    print('score --record: wrote ' + line)
+    return 0
+
+
 def main():
     if '--selftest' in sys.argv:
         selftest()
@@ -1255,6 +1288,8 @@ def main():
         print(json.dumps(report, indent=2))
     else:
         print(render(report, label))
+    if '--record' in args:
+        sys.exit(record_review(target, report))
     sys.exit(0 if report['result'] == 'PASS' else 1)
 
 

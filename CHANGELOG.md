@@ -36,6 +36,8 @@ Newest first. The reel engine has its own, older log in `studio/CHANGELOG.md`. T
 
 - **The autopilot accepts a best round that was not the last one tried.** After `kit fix <reel> restore-best` puts the best words back, `kit gate <reel> auto --gate A` checks the text on disk against the best round and uses its score. It used to compare the best round with the last ledger entry, which `restore-best` never changes, so a reel could be stuck at Gate A for good.
 
+- **`kit score <reel> --record` writes the "Script review" line.** Gate A needs that line, and nothing in the kit wrote it, so Claude typed it into `approvals.md`, which is the kind of edit a safety check should block. The kit now writes it from its own result, only when the whole score passes and a fresh judge's judgment was applied. `kit score` and `kit script` also judge a reel against its own `"seconds"` in `reel.json` instead of always 45.
+
 ### Folded in from the development builds
 
 #### Development build 1.5.0

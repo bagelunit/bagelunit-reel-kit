@@ -23,6 +23,9 @@ brand/jargon.md (one term per line under "## Terms", optional "term | plain swap
 import json, re, statistics, sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import kitcore  # noqa: E402
+
 NUM = {'one': 1, 'two': 2, 'three': 3, 'four': 4, 'five': 5, 'six': 6, 'seven': 7, 'eight': 8, 'nine': 9, 'ten': 10}
 NUMRE = '|'.join(NUM) + r'|\d{1,2}'
 ITEM_NOUNS = ('things|ways|tips|rules|mistakes|traps|steps|prompts|reasons|signs|updates|tools|questions|risks|checks|habits|lessons|'
@@ -889,7 +892,7 @@ def main():
     plan_only = not f.exists() and (reel / 'script-plan.json').exists()   # /script-plan checks the outline before any draft exists
     if not f.exists() and not plan_only:
         sys.exit(f'scriptlint: no script.txt in {reel}')
-    seconds = float(a[a.index('--seconds') + 1]) if '--seconds' in a else 45
+    seconds = float(a[a.index('--seconds') + 1]) if '--seconds' in a else kitcore.reel_seconds(reel)   # the reel's own length, not always 45
     root = find_root(reel)
     pace, pace_src = pace_for(root)
     extra = []

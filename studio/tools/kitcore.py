@@ -104,6 +104,13 @@ def reel_settings(project):
     return read_json(Path(project) / 'reel.json', {}) or {}
 
 
+def reel_seconds(project, default=45.0):
+    """How long this reel is meant to run: reel.json "seconds" when it is a number from 5 to 180, else the default (45). The script lint and
+    the script score judge pace and length against it, so a 15 s reel is not judged as a 45 s one."""
+    v = reel_settings(project).get('seconds')
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and 5 <= v <= 180 else float(default)
+
+
 # the brand's own voice choices (brand/brand.json "voice"): which provider, the built-in voice's settings, a user-supplied command
 BRAND_VOICE_KEYS = ('provider', 'command', 'local_engine', 'local_voice', 'local_rate', 'local_model', 'chunk_chars', 'timings',
                     'speed', 'gap', 'voice_id', 'voice_name', 'model')   # speed, gap, voice_id, voice_name, model: the brand's tempo and voice, found ignored on the first one-line run

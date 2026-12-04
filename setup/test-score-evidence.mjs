@@ -207,6 +207,30 @@ assert.equal(r.status, 0, out(r));
 assert.match(fs.readFileSync(approvals, 'utf8'), /Gate A \(script\) approved .*\[Script score verified: [\d.]+ \(hook /);
 ok(`Gate A accepts a line of ${Math.floor(verified)} when kit score gives ${verified}, and records the verified points`);
 
+// kit score --record writes the line itself, from its own result: refused without a fresh judge's applied judgment, written with one
+{
+  const rec = () => spawnSync(PY, [path.join(TOOLS, 'score.py'), bills, '--record', '--no-write'], { encoding: 'utf8' });
+  fs.rmSync(approvals, { force: true });
+  const judgePath = path.join(bills, 'build', 'script-judgment.json');
+  const keep = fs.readFileSync(judgePath);
+  fs.rmSync(judgePath);
+  let q = rec();
+  assert.notEqual(q.status, 0, 'no judgment: nothing is recorded');
+  assert.ok(!fs.existsSync(approvals) || !/Script review:/.test(fs.readFileSync(approvals, 'utf8')), 'nothing was written without a judgment');
+  fs.writeFileSync(judgePath, keep);
+  q = rec();
+  const written = fs.existsSync(approvals) ? fs.readFileSync(approvals, 'utf8') : '';
+  if (q.status === 0) {
+    assert.match(written, new RegExp(`- Script review: meets the bar \\(${Math.floor(verified)}/100; weakest: [^)]+\\) \\[script ${base.script}\\] \\(written by kit score`));
+    r = gateA();
+    assert.equal(r.status, 0, 'Gate A accepts the line kit score wrote: ' + out(r));
+    ok('kit score --record writes the Script review line from its own result (none without a judge), and Gate A accepts it');
+  } else {
+    assert.ok(!/Script review:/.test(written), 'a refused record writes nothing');
+    ok('kit score --record refuses and writes nothing when the whole score is not a PASS: ' + q.stdout.trim().slice(0, 120));
+  }
+}
+
 line(Math.min(100, Math.floor(verified) + 4));
 r = gateA();
 assert.notEqual(r.status, 0, 'a line that claims more than the re-score is refused');
