@@ -34,6 +34,8 @@ Newest first. The reel engine has its own, older log in `studio/CHANGELOG.md`. T
 - **Fiction reels.** Set `"fiction": true` in a reel's `reel.json` and an invented character name no longer needs a cleared fact. Studies, claim phrases and every spoken number are still checked.
 - **A brand only sees its own connection files.** `instagram-<slug>.json` and the other per-brand files count only for the brand whose slug they carry, never for another brand on the same computer.
 
+- **The autopilot accepts a best round that was not the last one tried.** After `kit fix <reel> restore-best` puts the best words back, `kit gate <reel> auto --gate A` checks the text on disk against the best round and uses its score. It used to compare the best round with the last ledger entry, which `restore-best` never changes, so a reel could be stuck at Gate A for good.
+
 ### Folded in from the development builds
 
 #### Development build 1.5.0

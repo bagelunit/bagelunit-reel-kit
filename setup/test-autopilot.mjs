@@ -139,6 +139,26 @@ function ledger(r, n, lastScore, { verdict } = {}) {
   check(/SCRIPT REVIEW BELOW THE BAR: autopilot: loop converged at 85 against 90/.test(text(r2)) && /\[AUTOPILOT\]/.test(text(r2)),
     'the record carries "autopilot: loop converged at 85 against 90" and [AUTOPILOT]');
 
+  // the best round is not the last one tried (a later rewrite scored lower): refused until restore-best puts the best words back,
+  // then recorded with the BEST round's score. restore-best never touches the ledger, so the gate checks the text on disk.
+  const r6 = reelIn(b2, 'r6', { review: 85 });
+  {
+    const mk = (n, retention) => ({ n, hash: `b${String(n).padStart(11, '0')}`, retention, bar: 90, result: 'FAIL', fails: ['clear'], lint_errors: 0, cold_ok: true, judged: true });
+    const rounds = [mk(1, 80), mk(2, 85), mk(3, 70), mk(4, 70), mk(5, 70), mk(6, 70)];
+    W(path.join(r6, 'build', 'fix-rounds.json'), { rounds });
+    const snap = (h, txt) => { fs.mkdirSync(path.join(r6, 'build', 'fix-rounds', h), { recursive: true }); fs.writeFileSync(path.join(r6, 'build', 'fix-rounds', h, 'script.txt'), txt); };
+    const best = fs.readFileSync(path.join(r6, 'script.txt'), 'utf8');
+    snap(rounds[1].hash, best); snap(rounds[5].hash, best + 'A worse rewrite.\n');
+    fs.writeFileSync(path.join(r6, 'script.txt'), best + 'A worse rewrite.\n');
+    W(path.join(r6, 'approvals.md'), `# Approvals\n\n- Script review: not ready (85/100; weakest: ending) [script ${spoken(r6)}]\n`);
+    res = gateAuto(r6, { SCORE: '85' }, '--gate', 'A');
+    check(res.status === 1 && /best round is not the current text/.test(out(res)), 'the worse last rewrite is on disk: refused, and it says to restore the best');
+    fs.writeFileSync(path.join(r6, 'script.txt'), best);   // what kit fix restore-best does
+    W(path.join(r6, 'approvals.md'), `# Approvals\n\n- Script review: not ready (85/100; weakest: ending) [script ${spoken(r6)}]\n`);
+    res = gateAuto(r6, { SCORE: '85' }, '--gate', 'A');
+    check(res.status === 0 && /loop converged at 85 against 90/.test(text(r6)), 'after restore-best the best round is accepted even though it is not the last ledger entry: ' + out(res).slice(-200));
+  }
+
   // the script changed after the loop: no override
   const b3 = brandFolder('ov-stale', { gates: true, overrides: true, max_rounds: 6 });
   const r3 = reelIn(b3, 'r', { review: 85 });
