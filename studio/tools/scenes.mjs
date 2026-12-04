@@ -424,11 +424,14 @@ async function renderOne(browser, item, vo) {
       const t = i / FPS;
       const r = await cdp.send('Runtime.evaluate', { expression: `window.__scene.seek(${t})` });
       if (r.exceptionDetails) throw new Error(`scene ${scene.n}: seek(${t}) failed: ${r.exceptionDetails.text}`);
+      // Take the picture FIRST. Reading the page afterwards (S.inspect, the text probe) can disturb what the engine has drawn, and it
+      // used to run before the screenshot on every third frame, so every third frame of a scene video came out a little different:
+      // a label blinking, the shading shifting, a picture that seemed to vibrate. The probes below only read; the next seek() redraws.
+      const shot = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 90, fromSurface: true, optimizeForSpeed: true });
       const sampleText = probed && (i % every === 0 || i === frames - 1);
       let told = null;
       if (i % 15 === 0 || i === frames - 1 || sampleText) { told = await view.inspect(t); if (i % 15 === 0 || i === frames - 1) samples.push({ t, boxes: told }); }
       if (sampleText) text.add(t, { ...(await ontext.collect(view.page)), inspect: Array.isArray(told) ? told.filter((b) => b && TEXT_KINDS.has(b.kind)) : [] });
-      const shot = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 90, fromSurface: true, optimizeForSpeed: true });
       if (!ff.stdin.write(Buffer.from(shot.data, 'base64'))) await new Promise((res) => ff.stdin.once('drain', res));
     }
   } finally { ff.stdin.end(); }

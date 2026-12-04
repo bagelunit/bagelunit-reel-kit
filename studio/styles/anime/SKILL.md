@@ -52,7 +52,7 @@ A good scene is 2 to 4 cuts made with `S.cuts`, each with a job:
 | hook, key statement | protagonist `medium` facing front, slow push, title card on the key word |
 | question and answer, misconception and truth | shot / reverse-shot: asker in one cut, answerer in the next (whip or zoom), a bubble with the spoken line |
 | twist, shocking fact | crash zoom (`enter: "zoom"`), `S.impact` on the word, white focus lines, `S.bigWord` |
-| one impressive number | speed-line backdrop, `shot.aura`, `S.stat` counting on the word, `cam.shake` |
+| one impressive number | speed-line backdrop, `shot.aura`, `S.stat` counting on the word, a slow `cam.push` |
 | steps, habits, a process | chibi hops on each step word, `S.stepCard` or `S.boardText` rows on their words |
 | explanation | Ren at the clean board, `glint` on the first word, chalk rows written as he says them |
 | history, "back then" | `S.memory` over the past cuts, `S.stripes` wipe back to the present |

@@ -53,7 +53,7 @@ S.banner("Into the line", { at: tFire - 0.4 });
 | `S.camera.focus(item, at, dur, { fill, zoom, anchor })` | Frame anything with a `.rect` (armies, guns, maps, tables, portraits, generals). `fill` 0..1 of the screen, `anchor` `[fx, fy]` inside the rect. |
 | `S.camera.panZoom(at, dur, { from: {fx, fy, zoom}, to: {fx, fy, zoom}, cut })` | Drift across the painting in world fractions. |
 | `S.camera.track(t => ({ x, y, zoom }), at, blend)` | Follow something that moves (a column, a rider): a pure function of t. |
-| `S.camera.wide(at, dur)`, `.shake(at, amp, dur)`, `.drift(0..2)`, `.creep(perSecond)`, `.at(t)` | Back to the full world; a jolt (guns already shake it); change the idle sway or push; read `{x, y, z}` at t. |
+| `S.camera.wide(at, dur)`, `.shake(at, amp, dur)`, `.drift(0..2)`, `.creep(perSecond)`, `.at(t)` | Back to the full world; `shake` is accepted and ignored (the kit never makes a shaking picture); change the idle sway or push; read `{x, y, z}` at t. |
 | `S.layer(name)` | `{ g, svg, defs, k, el }` of a layer, to draw your own SVG with `S.draw.*`. |
 | `S.landscape(opts)`, `S.interior({ kind: "tent" or "hall", flicker })`, `S.desk()` | Repaint the land; replace it with a candle-lit war-room; or a dark wood desk for a map. Interiors and the desk turn off sky drift and cloud shadows and add breathing candle light (`S.flicker`). |
 | `S.zones()`, `S.field({ near, far, back, k })`, `S.groundY(fy)`, `S.sizeAt(y, k)`, `S.persp(y)` | Layout: portrait bands; near/far/back ground lines `{ y, size, fy }` (defaults near 0.52, far 0.22, back 0.08 on a portrait reel; `f.line(fy)` for any other); a ground line; a perspective-matched soldier height (k = height at the reference line, default 0.066 of the frame height on a portrait reel). |
@@ -67,7 +67,7 @@ S.banner("Into the line", { at: tFire - 0.4 });
 | Call | Returns / notes |
 |---|---|
 | `S.army({ faction, x, y, size, count, ranks, facing, pose, cavalry, flags, officer, drummer, spacing, rankGap, formation, files, idle, kneel, layer, seed })` | A formation (up to 220 men). `x` = centre, `y` = front-rank ground line, `size` = one soldier's height. A line: `ranks` (1..10). A column: `formation: "column"` (or `files`): `files` men abreast and as many ranks as the count needs, receding up the field. Poses `stand march aim charge`. Standing men breathe and shift their weight (`idle: 0` stops it). Methods (chainable): `.march(at, dur, dx, dy)`, `.charge(at, dur, dist, dy)` (dist along `facing`), `.volley(at)` (muskets flash and smoke, bows loose arrows), `.setPose(pose, from, to)`, `.hold(at, dur)`. Read: `.at(t)` offset, `.front(t)`, `.bbox(t)`, `.x .y .w .h .rect .size .facing .flags`. |
-| `S.cannon({ x, y, size, facing, faction, crew, shake, layer })` | Field gun with crew; `.fire(at)`: recoil, flash, smoke, a camera jolt. |
+| `S.cannon({ x, y, size, facing, faction, crew, shake, layer })` | Field gun with crew; `.fire(at)`: recoil, flash, smoke (no camera shake; `shake` is accepted and ignored). |
 | `S.flag({ x, y, h, w, faction or flag: {field, pattern, c1, c2}, facing, speed, amp, parent, layer })` | A colour waving on a pole (armies carry their own). |
 | `S.figure({ faction, x, y, size, facing, pose, horse, rider, colour, saddle, layer })` | One soldier or horse; `pose` may be a function of t; `.walk(at, dur, dx, dy)`. |
 | `S.general({ faction, x, y, size, facing, seed, hat, name })` | Half-length commander (same `name` = same face). `.speak(from, to)` (head and hand move on each spoken word), `.point(from, to)`, `.nod(at)`. |

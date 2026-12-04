@@ -13,7 +13,7 @@
  * - The empire is a seeded layout of rows of buildings (far rows small near the horizon, near rows large),
  *   drawn as ink-outlined watercolour boxes with hatching. Buildings are ranked; `growth` decides how many
  *   exist at the start and S.grow(from, to) pops the rest in rank order.
- * - One frame function (V.onFrame) sets everything from t only: camera (chained moves, rise, shake, a small
+ * - One frame function (V.onFrame) sets everything from t only: camera (chained moves, rise, a small
  *   handheld drift), layer matrices, the actor rigs (pose blend, lip sync visemes from V.words, blinks,
  *   gestures), marks, world props, and the HUD components (entry slides and wipes, count-ups, draw-ons).
  *   Nothing depends on the previous frame, so seeking works in both directions.
@@ -537,7 +537,7 @@
     return this.to({ actor: fig, zoom: zoom == null ? 1.35 : zoom, dx: o.dx, dy: o.dy, focusY: o.focusY }, at, dur == null ? 0.9 : dur);
   };
   CP.drift = function (k) { this.s.drift = k === false ? 0 : clamp(num(k, 1), 0, 3); this.s._ct = null; return this; };
-  CP.shake = function (at, amp, dur) { this.s.shakes.push({ at: tc0(at), amp: num(amp, 12), dur: Math.max(0.05, num(dur, 0.45)) }); return this; };
+  CP.shake = function (at, amp, dur) { this.s.shakes.push({ at: tc0(at), amp: 0, dur: Math.max(0.05, num(dur, 0.45)) }); return this; };
   function camTarget(s, tg, tEnd) {
     tg = tg && tg.__fig ? { actor: tg } : obj(tg);
     if (tg.actor && tg.actor.__fig) {
@@ -576,13 +576,7 @@
     v.x += 1.6 * Math.sin(t * 0.53 + 0.4) + 0.7 * Math.sin(t * 1.27);
     v.y += 1.1 * Math.sin(t * 0.77 + 1.3);
     var sx = 0, sy = 0;
-    s.shakes.forEach(function (q, j) {
-      if (t < q.at || t > q.at + q.dur) return;
-      var k = Math.pow(1 - (t - q.at) / q.dur, 1.6) * u(q.amp);
-      sx += k * Math.sin((t - q.at) * 71 + j * 1.7);
-      sy += k * 0.8 * Math.cos((t - q.at) * 59 + j * 2.3);
-      moving = true;
-    });
+    // camera shake is intentionally not supported (the kit never makes a shaking picture): s.shakes stays empty
     v.sx = sx; v.sy = sy; v.moving = moving;
     s._ct = t; s._cv = v;
     return v;
@@ -1592,9 +1586,9 @@
     });
     var tt = t * 2 * PI, osc = PD.osc;
     if (osc === "wave") pv.fe += 22 * Math.sin(tt * 1.7) * wk;
-    else if (osc === "bounce") { pv.hop += 7 * Math.abs(Math.sin(tt * 1.2)) * wk; pv.fa += 7 * Math.sin(tt * 2.4) * wk; pv.ba -= 7 * Math.sin(tt * 2.4 + 1) * wk; }
+    else if (osc === "bounce") { pv.hop += 7 * Math.abs(Math.sin(tt * 1.2)) * wk; pv.fa += 7 * Math.sin(tt * 1.8) * wk; pv.ba -= 7 * Math.sin(tt * 1.8 + 1) * wk; }
     else if (osc === "pump") { var pu_ = Math.sin(tt * 1.8); pv.fa += 10 * pu_ * wk; pv.fe -= 12 * pu_ * wk; pv.hop += 2.5 * Math.abs(pu_) * wk; }
-    else if (osc === "tinker") { pv.fe += 10 * Math.sin(tt * 2.6) * wk; }
+    else if (osc === "tinker") { pv.fe += 10 * Math.sin(tt * 1.8) * wk; }
     else if (osc === "nod") pv.nod += 9 * Math.sin(tt * 1.6) * wk * clamp(1 - (since - 1.8) / 0.4, 0, 1);
     else if (osc === "shake") pv.tilt += 6 * Math.sin(tt * 2.2) * wk * clamp(1 - (since - 1.8) / 0.4, 0, 1);
     var m = mouthAt(a, t);
@@ -1866,7 +1860,7 @@
       else { px = r.hw[0] + side * R0 * 0.95; py = r.hw[1] - R0 * 1.42 + Math.sin(lt * 5) * 4 * a.us; }
       var pk = popK(t, mk.at, 0.3), fade = clamp((mk.at + mk.dur - t) / 0.25, 0, 1);
       setA(g, "transform", "translate(" + f1(px) + " " + f1(py) + ")");
-      setA(inner, "transform", "scale(" + f2(sc * pk) + ")" + (k === "anger" ? " rotate(" + f1(Math.sin(lt * 18) * 6) + ")" : ""));
+      setA(inner, "transform", "scale(" + f2(sc * pk) + ")" + "");
       setA(g, "opacity", f2(fade));
     });
   }
@@ -2726,7 +2720,7 @@
     return out.join(" ");
   }
 
-  // Contract: signatures draw on, then a red seal stamps with a shake.
+  // Contract: signatures draw on, then a red seal stamps.
   function contract(o) {
     var s = ensure();
     o = obj(o);

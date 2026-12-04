@@ -79,7 +79,7 @@ All methods chain; `at` is the start time in seconds.
   range; `S.liven(actor, from, to, gestures?)` adds idle hops and gesture swaps for a long listen.
 - `.face(dir, at)`, `.look(x, y, at)`, `.lookAt(target | "left" | "right" | "up" | "down", at)`.
 - `.moveTo(x, y, at, dur = 0.5, ease)`, `.walkTo(x, y, at, dur)` (legs swing), `.slideIn(side, at, dur)`,
-  `.hop(at, height = 40, dur)`, `.shake(at, dur, amp)`, `.show(at)`, `.hide(at)`.
+  `.hop(at, height = 40, dur)`, `.show(at)`, `.hide(at)`. (`.shake(at, dur, amp)` is accepted and ignored: the kit never makes a shaking picture.)
 - `.beats([{ word, after?, at?, expression?, gesture?, look?, face?, hop?, prop? }])`: acting on words; each beat
   searches after the previous one (or after `after`). `prop: null` drops the prop.
 - Extras: `.box(t)`, `.headAt(t)`, `.mouthAt(t)`, `.feetAt(t)`; `.noInspect = true` keeps a background extra out of
@@ -88,7 +88,7 @@ All methods chain; `at` is the start time in seconds.
 ## Camera (`shot.cam`, chainable)
 
 `set({ x, y, zoom })`, `to({ x, y, zoom }, at, dur = 0.8, ease)`, `cut(target, at)`, `push(zoom, at, dur = 2)`,
-`focus(actor, at, dur, zoom = 1.4)`, `shake(at, amp, dur)`, `drift` (see above). `x, y` are world units
+`focus(actor, at, dur, zoom = 1.4)`, `drift` (see above). `x, y` are world units
 (`Ww / 2, 500` is the centre). A push over the whole shot (`cam.push(1.1, from, to - from)`) is the cheapest way to
 make a talking shot feel directed.
 
@@ -134,9 +134,11 @@ make a talking shot feel directed.
   with `S.LOCATIONS[name](half, opts)`; `half.dimTo(k, at, dur)` darkens the side that is listening.
   `S.jaggedD(o)` is the divider path.
 
-Film-level (whole frame, across cuts): `S.flash(at, color, dur)`, `S.shakeFrame(at, amp, dur)`, `S.boom(at,
+Film-level (whole frame, across cuts): `S.flash(at, color, dur)`, `S.boom(at,
 { x, y, r, text, until })` (cartoon burst, kept inside the safe area), `S.stamp(text, at, { x, y, color, rotate,
-size, width, until, shake })` (rubber stamp, kept inside the safe area), `S.vignette(from, to, amount)`.
+size, width, until })` (rubber stamp, kept inside the safe area), `S.vignette(from, to, amount)`.
+
+Shaking is intentionally not supported: `cam.shake`, `actor.shake` and `S.shakeFrame` (and the `shake` options of `S.thumb` and `S.stamp`) are accepted and ignored, so old scene files still run. The kit never makes a shaking picture.
 
 ## Lettering (HTML overlays, auto-fitted, `*word*` turns gold)
 
@@ -144,8 +146,7 @@ All lettering is placed in screen fractions (`x`, `y` of the box centre) and cla
 (x 60 to 960, y 250 to 1600 on 1080x1920). It stays on screen across cuts until `until`: give a shot's lettering
 `until: <the next cut>`.
 
-- `S.thumb(text, at, { x, y, width, size: "xl"|"lg"|"md"|"sm", color, rotate, until, kicker, maxLines, shake,
-  shakeAmp, upper })`: the chunky thumbnail headline (default y 0.22 in a tall frame).
+- `S.thumb(text, at, { x, y, width, size: "xl"|"lg"|"md"|"sm", color, rotate, until, kicker, maxLines, upper })`: the chunky thumbnail headline (default y 0.22 in a tall frame).
 - `S.dateTag(text, at, { x, y, size: "lg"|"md"|"sm", color, rotate, until, reserve })`; thumbs and captions step
   around date tags unless `reserve: false`. An empty text draws nothing.
 - `S.tag(text, at, { x, y, size, color, dark, rotate, until })`, `S.nameplate(actor, text, at, { color, size,

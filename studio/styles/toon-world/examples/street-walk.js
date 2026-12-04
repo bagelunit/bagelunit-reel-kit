@@ -30,6 +30,5 @@ todo.pointsAt([tLitter, tHello, tPage]);
 kai.face("front", tFriday).pose("celebrate", tFive - 0.1).expression("excited", tFive).hop(tFive, 18);
 S.sticker("*5* pages", tFive - 0.05, { size: "xl", y: 0.2, sub: "by Friday", icon: "book" });
 sc.cam.focus(kai, tFriday, 0.6, 1.25);
-sc.cam.shake(tFive, 10, 0.35);
 S.confetti(tFive);
 S.captions();

@@ -22,7 +22,7 @@ first thing to fix with the command that re-checks it. Exit 1 on any FAIL, 0 oth
   trace      kit trace (tools/tracecheck.py) when the reel has a plan: do the beats land on their words in this video. SKIPPED when
              tracecheck.py is not installed. With --no-write it does not write build/trace.json either.
   motion, text, frozen, black
-             the picture checks of kit qa, run as  qa.py <reel> <video> --only motion,text,frozen,black --no-write  so a draft
+             the picture checks of kit qa, run as  qa.py <reel> <video> --only motion,shake,text,frozen,black --no-write  so a draft
              (540x960, the kit's own sound) is never failed on spec, loudness or sync, and build/qa.json is never touched.
   qa         on a final (1080x1920): spec, loudness and sync from one full  qa.py --no-write  run (the picture rows come from
              the same run). build/qa.json stays the one kit qa wrote; the row says whether it is for this very file (Gate C
@@ -53,7 +53,7 @@ import kitcore            # noqa: E402
 
 TOOL = 'verify'
 PY = sys.executable or 'python3'
-PICTURE = ('motion', 'text', 'frozen', 'black')
+PICTURE = ('motion', 'shake', 'text', 'frozen', 'black')
 FILE_CHECKS = ('spec', 'loudness', 'sync')
 SOURCE_NAMES = ('script.txt', 'visual-plan.json', 'reel.json', 'build/words.json', 'audio/vo.mp3', 'timeline.js', 'cuts.js',
                 'scenes.js', 'scenes.json', 'index.html')

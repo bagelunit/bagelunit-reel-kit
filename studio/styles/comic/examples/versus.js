@@ -1,7 +1,7 @@
 // Example: a versus page. Two tall panels face off, then the camera pulls back for the fight.
 // Techniques: page weights for a tall top row, reading small panels at camera zoom (each fills the screen),
 // villain vs hero staging with facing, icons inked into a panel, speed and focus lines, then a page-size
-// SFX outside any panel (x, y in page px) with a flash and a shake.
+// SFX outside any panel (x, y in page px) with a flash.
 const tOld = S.at("old"), tAcid = S.at("acid", tOld), tLith = S.at("lithium", tAcid), tReady = S.at("ready", tLith);
 const tRound = S.at("round", tReady), tFight = S.at("fight", tRound);
 
@@ -36,4 +36,3 @@ S.caption("Round one...", { panel: BELL, pos: "tl", at: tRound - 0.1, tone: "dar
 S.focusLines(BELL, { at: tFight - 0.1, cx: 0.6, cy: 0.5, clear: 0.25 });
 S.sfx("FIGHT!", { x: pg.area.x + pg.area.w * 0.6, y: BELL.bbox.y + BELL.bbox.h * 0.55, at: tFight, size: 170, palette: "fire", burst: true, rotate: -6 });
 S.camera.flash(tFight + 0.15, 0.7);
-S.camera.shake(tFight + 0.2, 18, 0.6);

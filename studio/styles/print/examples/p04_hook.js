@@ -250,7 +250,7 @@
       });
     }
   }
-  const jitter = t => Math.sin(t * 31) * 6;
+  const jitter = t => 0;   // no jitter: the kit never makes a shaking picture
 
   // ═════ "your coding skills" card + chips that fall out ═════
   const SKILL = ['debugging', 'SQL', 'async', 'git', 'CSS', 'data model'];
@@ -315,11 +315,11 @@
         text(K, SKILL[i], g.x + g.w / 2, g.y + g.h - 16, { font: F.mono, weight: 700, size: Math.min(21, (g.w - 16) / (SKILL[i].length * 0.62)), color: '#DDD9D0' });
         continue;
       }
-      // loose chips wobble before they go (and freeze when the plug lands)
+      // loose chips tilt slowly before they go (and freeze when the plug lands)
       let r = 0, dy = 0;
-      if (i === 3 && t >= LOOSE5) { const u = fz(t) - LOOSE5; r = Math.sin(u * 38) * 7 * clamp(u / 0.15); dy = -Math.abs(Math.sin(u * 19)) * 6; }
+      if (i === 3 && t >= LOOSE5) { const u = fz(t) - LOOSE5; r = Math.sin(u * 7) * 5 * clamp(u / 0.3); dy = -6 * clamp(u / 0.3); }
       if (i === 0 && t >= LOOSE0) {
-        const u = fz(t) - LOOSE0; r = Math.sin(u * 34) * 9 * clamp(u / 0.2); dy = -Math.abs(Math.sin(u * 17)) * 10 * clamp(u / 0.2);
+        const u = fz(t) - LOOSE0; r = Math.sin(u * 7) * 7 * clamp(u / 0.3); dy = -10 * clamp(u / 0.3);
         if (t >= tStop) { const k = E.outBack(clamp((t - tStop) / 0.18)); r *= 1 - k; dy *= 1 - k; }
       }
       if (i === 0 && frozen(t) && t < tStop) { K.save(); K.setLineDash([8, 6]); strokeRR(K, g.x - 5, g.y - 5, g.w + 10, g.h + 10, 16, C.red, 3); K.restore(); }

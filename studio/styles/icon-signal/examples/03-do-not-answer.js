@@ -16,7 +16,7 @@ const you = S.figure("you", { x: bed.x + bed.w * 0.5, y: bed.y + bed.h * 0.55, p
 // Top band: the clock ticks 1:59 to 2:00 between "fifty" and "ring", then turns red.
 S.countdown("1:59 AM", "2:00 AM", tFifty, Math.max(0.6, tRing - tFifty), { pos: "top-left", until: tScreen - 0.1 });
 
-// "ring": the phone on the floor by the bed rings and shakes; you sit up.
+// "ring": the phone on the floor by the bed rings; you sit up.
 S.action("phone-rings", tRing, { dur: 3 });
 you.pose("sit-bed", tRing + 0.3).pose("look", tRing + 0.6);
 

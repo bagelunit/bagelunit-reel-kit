@@ -10,10 +10,10 @@
   const CLK = { x: 800, y: 960, r: 100 };
   cue(T_CLOCKS + 0.03, 'impact', -3); kick(T_CLOCKS + 0.04, 0.7, 0.8); cue(T_HAVE, 'pop', -5); cue(T_X, 'tick', -4); cue(T_PURPOSE, 'stamp'); kick(T_PURPOSE + 0.03, 1, 1);
 
-  // the clock's path: hung → shudder on "no" → yanked up and out on "clocks", tumbling under gravity
+  // the clock's path: hung → slow sway on "no" → yanked up and out on "clocks", tumbling under gravity
   function hkClock(T, K, t) {
     let dx = 0, dy = 0, rot = Math.sin(t * 2.1) * 2;
-    if (t >= T_NO && t < T_CLOCKS) { dx = noise1(t * 60) * 7; rot = noise1(t * 50 + 3) * 6; }
+    if (t >= T_NO && t < T_CLOCKS) { rot = Math.sin((t - T_NO) * 5) * 3; }
     if (t >= T_CLOCKS) { const g = gravityFall(t, T_CLOCKS, 380, -900, 420, 5600); dx = g.dx; dy = g.dy; rot = g.r; }
     if (dy > 1400) return;
     X([T, K], CLK.x + dx, CLK.y + dy, 1, rot, () => {

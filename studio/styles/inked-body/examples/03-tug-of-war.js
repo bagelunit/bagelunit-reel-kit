@@ -35,9 +35,9 @@ const ay = fl.y - 40;
 st.forceArrow(fr.x - 40, ay, fl.x + 40, ay, { at: tHolds, label: "grip" });
 
 // "lets go": Brick loses his footing, an impact frame, then the verdict marks over each head (screen px).
-brick.pose("tug-lose", tLets, 0.22).moveTo(fr.x - 30 * fr.scale, fr.y, tLets, 0.45).expression("shock", tLets).shake(tLets, 0.5, 6);
+brick.pose("tug-lose", tLets, 0.22).moveTo(fr.x - 30 * fr.scale, fr.y, tLets, 0.45).expression("shock", tLets);
 rook.pose("tug-b", tLets, 0.25).expression("smirk", tLets + 0.3).pulse(tLets, 1.2);
-st.impact(tLets, { x: (fl.x + fr.x) / 2, y: fl.y - 250 * fl.scale, shake: 12, size: 0.14, life: 0.28 });
+st.impact(tLets, { x: (fl.x + fr.x) / 2, y: fl.y - 250 * fl.scale, size: 0.14, life: 0.28 });
 const markY = (fl.top + B.stage.y0) / 2 * S.K;
 S.mark("check", tLets + 0.35, { x: fl.x * S.K, y: markY, size: S.u(150) });
 S.mark("cross", tLets + 0.5, { x: fr.x * S.K, y: markY, size: S.u(150) });

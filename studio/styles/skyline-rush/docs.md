@@ -81,7 +81,7 @@ crops it.
 - `W.camera.set({...})` base values; `W.camera.focus(x, y, z, dist, at, dur)`; `W.fitTo(points, margin, yaw,
   pitch)` -> `{tx, ty, tz, dist}` for your own `camera.to`. `S.city.applyCamera(W, "orbit|dolly|flyover|reverse|
   static")` presets.
-- `W.shakeFn = t => [dx, dy, dz]` offsets the look-at point (a quake, a launch).
+- `W.shakeFn` is accepted and ignored: the kit never makes a shaking picture (a quake darkens and sinks the buildings instead).
 
 ## Pointing at things (canvas)
 - `W.label(x, y, z, text, {at, until, color, size, big, sub, lift, dot, pFrom, follow, prio})` - a callout with a

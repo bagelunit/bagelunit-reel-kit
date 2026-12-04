@@ -56,7 +56,7 @@ false, clouds: false })` turns the others off.
 | `S.camera.focus(rectOrItem, at, dur, { fill, zoom, area, screen, min, max })` | Frame a rect or an item (`item.rect`, e.g. a zone or a route) inside `area` (a screen rect, default the safe area). |
 | `S.camera.wide(at, dur, { fill })` | Back to the whole region (`fill` above 1 pulls further out). `S.camera.to(x, y, zoom, at, dur)` free move. |
 | `S.camera.track(t => ({ x, y, zoom }), at, blend, until)` | Follow something moving (e.g. `route.head(t)`), blending in over `blend` s, holding still after `until`. |
-| `S.camera.shake(at, amp, dur)`, `S.camera.drift(0..2)`, `S.camera.state(t)`, `S.camera.project(x, y, t)` | Impact shake; drift amount (default 1); camera `{ x, y, zoom, moving }` at t; screen point of a world point at t. |
+| `S.camera.shake(at, amp, dur)`, `S.camera.drift(0..2)`, `S.camera.state(t)`, `S.camera.project(x, y, t)` | `shake` is accepted and ignored (the kit never makes a shaking picture); drift amount (default 1); camera `{ x, y, zoom, moving }` at t; screen point of a world point at t. |
 
 ## Overlays on the map (world positions, readable at any zoom)
 

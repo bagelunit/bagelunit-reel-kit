@@ -25,4 +25,3 @@ const list = S.checklist([
 
 // The last rule matters most: ring its icon (iconRect is a screen rect) and pulse the figure.
 S.ring(list.rows[2].iconRect, tHall + 0.3, { pad: 10 });
-you.tremble(tHall + 0.2, 0.8, 0.6);

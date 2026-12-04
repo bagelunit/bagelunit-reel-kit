@@ -100,8 +100,8 @@ All methods are chainable; `at` is the start time in seconds.
 - `.face(dir, at)` turn the head (3/4 view). `.look(x, y, at)` (-1..1) and `.lookAt(target | "left" |
   "right" | "up" | "down", at)`.
 - `.moveTo(x, y, at, dur = 0.35, ease = "smear")` (null keeps an axis), `.slideIn("left" | "right" |
-  "bottom", at, dur)`, `.hop(at, height = 40, dur = 0.32)`, `.shake(at, dur, amp)`, `.show(at)`,
-  `.hide(at)`.
+  "bottom", at, dur)`, `.hop(at, height = 40, dur = 0.32)`, `.show(at)`,
+  `.hide(at)`. (`.shake(at, dur, amp)` is accepted and ignored: the kit never makes a shaking picture.)
 - `.glint(at)` glasses flash (ren). `.wind(amount, at)` hair and headband flutter.
 - `.beats([{ word | at, expression?, gesture?, look?, face?, hop? }])` acting beats on words.
 - `.box(t)` world box of the head (busts) or the whole body (chibi, mascot); `.pos(t)` `{ x, y }`.
@@ -109,8 +109,7 @@ All methods are chainable; `at` is the start time in seconds.
 ## Camera (`shot.cam`, chainable)
 
 `set({ x, y, zoom })`, `to({ x, y, zoom }, at, dur = 0.8, ease)`, `cut(target, at)`, `push(zoom, at, dur =
-2)`, `focus(actor, at, dur = 0.25, zoom = 1.4)`, `shake(at, amp = 12, dur = 0.4)`, `rumble(from, to, amp =
-4)`, `idle(k)` (0 locks the frame). Backgrounds parallax automatically. After a push or focus the frame is
+2)`, `focus(actor, at, dur = 0.25, zoom = 1.4)`, `idle(k)` (0 locks the frame). Backgrounds parallax automatically. After a push or focus the frame is
 bigger than the safe-zone framing `frame()` chose: keep pushes gentle (1.05..1.15) on faces near an edge.
 
 ## Anime grammar
@@ -129,9 +128,10 @@ Shot effects (screen space unless noted):
 
 Film level (whole frame, across cuts):
 
-- `S.impact(at, { shake, x, y, flash, invert })` impact frame: inverted negative, burst lines, flash, shake.
-- `S.flash(at, color, dur)`, `S.shakeFrame(at, amp, dur)`, `S.memory(from, to)` (sepia memory filter,
+- `S.impact(at, { x, y, flash, invert })` impact frame: inverted negative, burst lines, flash. (No shake: `shake` is accepted and ignored.)
+- `S.flash(at, color, dur)`, `S.memory(from, to)` (sepia memory filter,
   vignette and flicker over every cut in the range).
+- Shaking is intentionally not supported: `cam.shake`, `cam.rumble`, `actor.shake` and `S.shakeFrame` are accepted and ignored, so old scene files still run. The kit never makes a shaking picture.
 - `S.stripes(at, dur = 0.6)` diagonal stripe wipe; returns the time the screen is fully covered, so start
   the next shot there (`{ location, at: covered }` in `S.cuts`).
 - `S.cutIn(name, from, to, { expression, y, h, bg })` letterboxed eyes-only close-up strip; returns the

@@ -25,11 +25,11 @@ const nova = S.character("nova", { panel: B, shot: "close", x: 0.5, pose: "expla
 S.balloon("A *tiny* cell, smaller than your thumb...", { speaker: nova, at: tTiny - 0.05, end: tChanged });
 nova.expr("grin", tThumb);
 
-// Panel C: the payoff, an SFX on the word with a burst and a camera shake
+// Panel C: the payoff, an SFX on the word with a burst
 S.read(C, tChanged, { style: "pop", lead: 0.3 });
 const pip = S.character("pip", { panel: C, shot: "full", x: 0.5, pose: "shock", expression: "shock" });
 pip.pose("cheer", tChanged + 0.35).expr("grin", tChanged + 0.35);
-S.sfx("KA-BOOM!", { panel: C, y: 0.3, at: tChanged, burst: true, palette: "pow", cameraShake: true });
+S.sfx("KA-BOOM!", { panel: C, y: 0.3, at: tChanged, burst: true, palette: "pow" });
 
 // Panel D: the hero over the planet
 S.read(D, tWorld, { lead: 0.35 });

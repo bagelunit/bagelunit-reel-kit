@@ -180,19 +180,19 @@ else {
   check(JSON.stringify(rowsOf(r.stdout)) === JSON.stringify(['black', 'motion']) && !fs.existsSync(qj),
     'qa --only alone never writes build/qa.json either (a partial QA must not look like the file\'s QA to Gate C)');
   r = py('qa.py', Q, '--no-write', draft);
-  check(JSON.stringify(rowsOf(r.stdout)) === JSON.stringify(['spec', 'loudness', 'black', 'frozen', 'motion', 'text', 'sync']) && !fs.existsSync(qj)
+  check(JSON.stringify(rowsOf(r.stdout)) === JSON.stringify(['spec', 'loudness', 'black', 'frozen', 'motion', 'shake', 'text', 'sync']) && !fs.existsSync(qj)
     && r.status === 1 && /build\/qa\.json not written/.test(r.stdout), 'qa --no-write before the video path: every check on that video (a draft fails spec), nothing written');
   r = py('qa.py', Q, draft, '--only', 'motion,colour');
   check(r.status !== 0 && /no check called colour/.test(out(r)) && !fs.existsSync(qj), 'qa --only with an unknown check is refused');
   r = py('qa.py', Q, draft);
-  check(fs.existsSync(qj) && readJSON(qj).checks.length === 7 && readJSON(qj).sha256 === sha(draft), 'the default qa run still checks everything and writes build/qa.json');
+  check(fs.existsSync(qj) && readJSON(qj).checks.length === 8 && readJSON(qj).sha256 === sha(draft), 'the default qa run still checks everything and writes build/qa.json');
 
   // -- 3. verify on made-up renders ------------------------------------------------------------------------------------------
   const V = makeReel('verify-print', 'print');
   const vdraft = path.join(V, 'build', 'draft.mp4');
   mkVideo(vdraft, '540x960', 9, false);
   const verify = (...a) => run(PY, [path.join(STUDIO, 'tools', 'verify.py'), V, ...a]);
-  const ROWS = ['render', 'plan', 'voice', 'pace', 'effort', 'lint', 'scenes', 'trace', 'motion', 'text', 'frozen', 'black', 'qa'];
+  const ROWS = ['render', 'plan', 'voice', 'pace', 'effort', 'lint', 'scenes', 'trace', 'motion', 'shake', 'text', 'frozen', 'black', 'qa'];
   const rows = (j) => Object.fromEntries(j.checks.map((c) => [c.name, c]));
   const began = Date.now();
   r = verify('--json');

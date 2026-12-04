@@ -15,7 +15,7 @@
  *   rivers. At S.flush() the camera plan is sampled and extra sharp tiles are painted where the camera
  *   zooms in, and everything the camera will see is covered.
  * - Frame time: ONE V.onFrame handler. Camera state(t) is a pure fold over camera segments (fly, push,
- *   focus, track, shake, drift). The world div gets one CSS matrix3d (zoom + pan + a keystone tilt
+ *   focus, track, drift; shake is accepted and ignored). The world div gets one CSS matrix3d (zoom + pan + a keystone tilt
  *   homography). Overlays live in a screen-space SVG: every frame each overlay projects its world
  *   points through the same homography and sets its attributes, so text never scales (seek-stable)
  *   and arrows, rings and labels keep a readable size at any zoom. HUD items (headline, kicker, banner,
@@ -1283,13 +1283,7 @@
         s.y += (A * (Math.cos(t * 0.15 + 0.7 * C.ph) * 34 + Math.sin(t * 0.37 + 1.1) * 7)) / s.z;
         s.z *= Math.exp(A * 0.009 * t);
       }
-      for (i = 0; i < C.segs.length; i++) {
-        var h = C.segs[i];
-        if (h.type !== "shake" || t < h.at || t > h.at + h.dur) continue;
-        var d = 1 - (t - h.at) / h.dur;
-        s.x += (h.amp * d * Math.sin((t - h.at) * 71)) / s.z;
-        s.y += (h.amp * d * Math.cos((t - h.at) * 57)) / s.z;
-      }
+      // shake segments are accepted and ignored: the kit never makes a shaking picture
       return s;
     };
     C.to = function (x, y, zoom, at, dur, o) {
@@ -1325,7 +1319,7 @@
       if (typeof fn !== "function") return null;
       return add({ type: "track", fn: function (t) { var q = obj(fn(t)); return { x: num(q.x, CX), y: num(q.y, CY), zoom: q.zoom != null ? num(q.zoom, 1) : null }; }, at: tc(at), dur: 0.01, blend: Math.max(0.01, num(blend, 0.8)), until: until == null ? null : num(until, D) });
     };
-    C.shake = function (at, amp, dur) { return add({ type: "shake", at: tc(at), amp: num(amp, 16), dur: Math.max(0.05, num(dur, 0.45)) }); };
+    C.shake = function (at, amp, dur) { return C; }; // accepted and ignored: the kit never makes a shaking picture
     C.drift = function (a) { C.driftAmt = clamp(num(a, 1), 0, 2); return C; };
     return C;
   }

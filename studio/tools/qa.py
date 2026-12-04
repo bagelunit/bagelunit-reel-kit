@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Final QA: does the finished file meet the spec a platform and a viewer expect? Uses only ffmpeg and ffprobe (plus numpy).
 
-  python3 tools/qa.py <project> [video.mp4] [--only motion,text,frozen,black] [--no-write] [--placement 4:5|1:1]
+  python3 tools/qa.py <project> [video.mp4] [--only motion,shake,text,frozen,black] [--no-write] [--placement 4:5|1:1]
                                                 (default video: newest out/*.mp4, else build/video.mp4, else build/draft.mp4)
 
 One line per check, each PASS, WARN, FAIL or SKIPPED; then  QA: PASS  or  QA: FAIL  (exit code 1 on FAIL). WARN does not fail.
 The same facts are written to build/qa.json so a reviewer can read them, with the file checked ("video", "file") and its
 SHA-256 ("sha256"): Gate C (tools/gate.py) accepts a QA only for the very file it approves.
-  --only a,b   run just these checks (any of spec, loudness, black, frozen, motion, text, sync), in the usual order. A partial run
+  --only a,b   run just these checks (any of spec, loudness, black, frozen, motion, shake, text, sync), in the usual order. A partial run
                never writes build/qa.json: a file whose spec, loudness or sync was not checked must not look like a full PASS to Gate
-               C. kit verify uses --only motion,text,frozen,black on a draft (540x960, no final sound), which spec, loudness and sync
+               C. kit verify uses --only motion,shake,text,frozen,black on a draft (540x960, no final sound), which spec, loudness and sync
                would fail by design.
   --no-write   print the checks but leave build/qa.json as it is (kit verify on the final, so the QA Gate C reads stays the one
                kit qa wrote).
@@ -28,6 +28,8 @@ SHA-256 ("sha256"): Gate C (tools/gate.py) accepts a QA only for the very file i
   motion     no still moments (local addition): the picture is compared every 0.1 s, and any 0.3 s stretch (3 samples in a row) whose average
              pixel change is under 0.5 of 255, or in which no block of an 18x32 grid changes by 2 or more (film grain alone does not count as motion), is listed. WARN by default; FAIL when the reel (reel.json "motion": "constant") or its brand
              (brand/brand.json qa.motion: "constant") asks for constant motion, as the no-face explainer does. The end hold is not counted.
+  shake      the picture never shakes or vibrates (tools/shakecheck.py): pixels that flip back and forth frame after frame (a camera or
+             screen shake, a trembling character, a hopping label) FAIL. A move must go one way (an eased push or pan), never back and forth.
   text       text size and safe zone, from build/text_boxes.json: [{"t0": s, "t1": s, "x": px, "y": px, "w": px, "h": px,
              "label": "...", "kind": "..."}] on the 1080x1920 canvas, either as a list or as {"source", "seconds", "boxes": [...]}.
              `kit render` writes it for print, depth and talking reels (tools/ontext.mjs): the page is read every 0.1 s, a box is
@@ -172,7 +174,7 @@ def fmt_spans(items):
     return ', '.join(f'{a:.2f}-{b:.2f}s' for a, b in items[:10]) + (' ...' if len(items) > 10 else '')
 
 
-CHECKS = ('spec', 'loudness', 'black', 'frozen', 'motion', 'text', 'sync')
+CHECKS = ('spec', 'loudness', 'black', 'frozen', 'motion', 'shake', 'text', 'sync')
 
 
 def main():
@@ -321,6 +323,18 @@ def main():
             f'{len(still)} still moment(s) of 0.3s or more: {fmt_spans(still)} ({rule})' if still
             else 'something moves in every 0.3 s' + (' (constant motion required)' if strict else ''),
             stretches=[[round(a, 2), round(b, 2)] for a, b in still], strict=strict, floor=MOTION_FLOOR)
+
+    # shake: a picture that shakes or vibrates (never wanted)
+    if want('shake'):
+        try:
+            import shakecheck
+            sk = shakecheck.detect(video, hold_from)
+        except Exception:
+            sk = None
+        if sk is None:
+            add('shake', 'SKIPPED', 'could not measure shaking (numpy or the video is missing)', stretches=[])
+        else:
+            add('shake', sk['result'], shakecheck.describe(sk), stretches=sk['stretches'], seconds_flagged=sk['seconds_flagged'])
 
     # text size and safe zone
     raw_boxes = read_json(project / 'build' / 'text_boxes.json', None)

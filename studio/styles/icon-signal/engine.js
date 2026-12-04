@@ -289,9 +289,7 @@
     var x = 0, y = 0;
     st.shakes.forEach(function (s, i) {
       if (t < s.at || t > s.at + s.dur) return;
-      var p = (t - s.at) / s.dur, a = s.amp * (1 - p) * (1 - p);
-      x += a * Math.sin(t * 61 + i * 1.7) * 0.9 + a * Math.sin(t * 23 + i) * 0.4;
-      y += a * Math.cos(t * 53 + i * 2.3) * 0.8;
+            // intentionally no offset: screen shake is not supported (the kit never makes a shaking picture)
     });
     return [x, y];
   }
@@ -301,7 +299,7 @@
     var w = 1.5 * t + 0.6;
     return [-st.drift * Math.cos(w), -st.drift * 0.9 * Math.sin(w)];
   }
-  function shakeFx(at, dur, amp) { var s = ensure(); s.shakes.push({ at: num(at, s.cursor), dur: num(dur, 0.35), amp: num(amp, u(14)) }); }
+  function shakeFx(at, dur, amp) { var s = ensure(); s.shakes.push({ at: num(at, s.cursor), dur: num(dur, 0.35), amp: 0 }); } // intentionally no motion: the kit never makes a shaking picture
   function setMode(mode, at) { var s = ensure(); s.modes.push({ at: num(at, s.cursor), mode: mode === "dark" ? "dark" : "light" }); s.modes.sort(function (a, b) { return a.at - b.at; }); }
   function modeAt(t) { var m = st.mode; st.modes.forEach(function (k) { if (t >= k.at) m = k.mode; }); return m; }
   function flicker(at, dur, density) { var s = ensure(); s.flickers.push({ at: num(at, s.cursor), dur: num(dur, 1.1), d: clamp(num(density, 0.45), 0.05, 0.95) }); }
@@ -622,7 +620,7 @@
     showEl(it.g, on);
     if (!on) return;
     var v = posOf(it, t), sc = (it.size / 100) * v.s * (it.pop ? popScale(t, it.popAt) : 1), rot = v.rot;
-    if (it.wob) it.wob.forEach(function (w) { if (t >= w[0] && t < w[0] + w[1]) { var p = (t - w[0]) / w[1]; rot += w[2] * (1 - p) * Math.sin((t - w[0]) * 70); } });
+    if (it.wob) it.wob.forEach(function (w) { if (t >= w[0] && t < w[0] + w[1]) { /* no rattle: shaking is not supported */ } });
     setA(it.g, "transform", "translate(" + f2(v.x) + " " + f2(v.y) + ") rotate(" + f2(rot) + ") scale(" + (it.flip ? -sc : sc).toFixed(4) + " " + sc.toFixed(4) + ")");
     setA(it.g, "opacity", v.op >= 0.999 ? 1 : v.op.toFixed(3));
     var def = it.def, P_ = it.parts;
@@ -656,7 +654,7 @@
       if (P_.glow) showEl(P_.glow.el, lit);
       if (P_.flame) {
         showEl(P_.flame.el, lit);
-        var fk = 1 + 0.08 * Math.sin(t * 17) + 0.05 * Math.sin(t * 31);
+        var fk = 1 + 0.06 * Math.sin(t * 6) + 0.03 * Math.sin(t * 9);
         setA(P_.flame.el, "transform", "translate(" + P_.flame.ox + " " + P_.flame.oy + ") scale(" + f2(1 / fk) + " " + f2(fk) + ") translate(" + -P_.flame.ox + " " + -P_.flame.oy + ")");
       }
       if (P_.glass) setA(P_.glass.el, "class", lit ? "pf-y" : "pf-i");
@@ -954,10 +952,10 @@
     });
     // built-in motion for some poses
     var since = t;
-    if (name === "knock") { var kn = Math.sin(t * 2 * PI * 3.2); pv.e += 22 * Math.max(0, kn); }
+    if (name === "knock") { var kn = Math.sin(t * 2 * PI * 1.8); pv.e += 22 * Math.max(0, kn); }
     if (name === "wave") pv.e += 22 * Math.sin(t * 2 * PI * 1.6);
     if (name === "sleep") pv.nod += 2 * Math.sin(t * 1.6);
-    f.talks.forEach(function (q) { if (t >= q[0] && t <= q[1]) pv.nod += 4 * Math.abs(Math.sin(t * 9)); });
+    f.talks.forEach(function (q) { if (t >= q[0] && t <= q[1]) pv.nod += 4 * Math.abs(Math.sin(t * 6)); });
     // Idle life: a slow breath and weight shift, so a figure that has landed is never a still cut-out. The visitor
     // sways more and slower (uncanny); f.idle(false) turns it off for one figure.
     if (st && st.idle && f.idleOn !== false && (!SEATED[name] || name === "sit" || name === "sit-bed")) {
@@ -991,7 +989,7 @@
     showEl(f.g, on);
     if (!on) return;
     var k = skelAt(f, t), p = f.tr.val(t), sc = f.h / 100, el = f.el, cd = f.cd;
-    var tr = tremAt(f, t), jx = tr ? tr * 0.9 * Math.sin(t * 57) : 0;
+    var tr = tremAt(f, t), jx = 0; /* no tremble: the kit never makes a shaking picture */
     var popK = f.at > 0.05 ? popScale(t, f.at) : 1;
     setA(f.g, "transform", "translate(" + f2(p.x + jx * sc) + " " + f2(p.y) + ") scale(" + (sc * popK).toFixed(4) + ")");
     var A1 = k.A1, A2 = k.A2, L1 = k.L1, L2 = k.L2;
@@ -1162,7 +1160,7 @@
     var tr = 0;
     f.trem.forEach(function (q) { if (t >= q[0] && t < q[0] + q[1]) tr = Math.max(tr, q[2]); });
     if (name === "growl") tr = Math.max(tr, 0.7);
-    var jx = tr ? tr * 1.4 * Math.sin(t * 61) : 0;
+    var jx = 0; /* no tremble */
     var popK = f.at > 0.05 ? popScale(t, f.at) : 1;
     setA(f.g, "transform", "translate(" + f2(p.x + jx * sc) + " " + f2(p.y) + ") scale(" + (sc * fc * popK).toFixed(4) + " " + (sc * popK).toFixed(4) + ")");
     var eOn = f.eyesTr.val(t) > 0.5;
@@ -2218,7 +2216,7 @@
       extra.vib = function (t) {
         if (t < ringAt || t > ringAt + ringDur) return [0, 0, 0];
         var q = (t - ringAt) % 0.9;
-        return q < 0.55 ? [u(5) * Math.sin(t * 90), 0, 1.6 * Math.sin(t * 70)] : [0, 0, 0];
+        return [0, 0, 0]; // no phone vibration
       };
       extra.upd = function (t) {
         var ringing = t >= ringAt && t <= ringAt + ringDur;
@@ -2251,7 +2249,7 @@
           if (on) { var p = clamp((t - b.at) / 0.16, 0, 1); setS(b.el, "transform", "scale(" + (0.6 + 0.4 * V.ease.outBack(p)).toFixed(3) + ")"); }
         });
       };
-      extra.vib = function (t) { var v = [0, 0, 0]; bubbles.forEach(function (b) { if (t >= b.at && t < b.at + 0.3) v = [u(4) * Math.sin(t * 90), 0, 0]; }); return v; };
+      extra.vib = function (t) { var v = [0, 0, 0]; bubbles.forEach(function (b) { /* no vibration */ }); return v; }; // no vibration
     }
     var it = overlayItem(el, "phone", from, at, o.until, extra);
     it.ringAt = ringAt;

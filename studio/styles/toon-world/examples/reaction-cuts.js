@@ -22,7 +22,7 @@ kai2.expression("worried", tLitre + 0.4).pose("facepalm", tLitre + 0.5);   // no
 // world units: the board spans y 180..400, Kai's hair starts near 405, the safe top is about 130 at zoom 1
 const B = S.board({ kind: "whiteboard", at: cut1 + 0.05, y: 290, h: 220, legs: false });
 B.big("1 litre", tAlmost, "every night");
-b.cam.push(1.08, cut1, cut2 - cut1).shake(tLitre, 12, 0.4);
+b.cam.push(1.08, cut1, cut2 - cut1);
 
 // shot 3: the fix, back in the living room; the whip reads as a turn of the head
 const c = S.shot("living-room", cut2, 1e9, { enter: "whip-right" });

@@ -28,13 +28,13 @@ When you write a shot card, find the kind of spoken line, then choose from its r
 | A number | huge figure counting up in a ticket stub | digits as chunky blocks that rise from the floor | figure punched in beside the shoulder, face stays |
 | Before / after | one card torn along a seam, old on the left | same object, camera swings from the worn side to the clean side | split frame, same pose, light and framing change |
 | A list of three | three tabs slide in one per stressed word | three plinths, camera steps along them | three fingers up, a word lands per finger |
-| A warning | stamp slams, the card shakes, red edge | object tilts toward the lens, a shadow slides across it | lean in, music drops out, one word of text |
+| A warning | stamp slams and settles, red edge | object tilts toward the lens, a shadow slides across it | lean in, music drops out, one word of text |
 | A step | a path marker hops to the next stop | camera pushes through a doorway to the next room | hands do the step, captions number it |
 | A comparison | two scales, the heavier side sinks | two objects side by side, one is lit and one is not | cut between two spots in the room, one per side |
 | A quote | the words typed into a speech bubble, author tag below | quote engraved on a slab, light rakes across | the person pauses, quote appears over a tight crop |
 | A price | label tag swings in, digits flip like a shop sign | coin or bill stack at true height, label on the side | hold up a card, price on it |
 | A definition | word on a dictionary strip, the meaning draws under it | word as a standing sign, the meaning unfolds from behind it | a pointing hand to an underlined caption |
-| A mistake | a tick box gets crossed, the page crumples | one block pulled from a tower, the tower wobbles | head shake and a hard cut to the fix |
+| A mistake | a tick box gets crossed, the page crumples | one block pulled from a tower, the tower leans and settles | head shake and a hard cut to the fix |
 | A result | the through-line device lands on its final state | camera pulls back to show the full build | a smile held a beat longer, device shown beside |
 | An ask | one clean card with the action word and a hand pointing at it | the object turns to face the lens, the button glows | direct look, text on the lower third, no motion behind |
 
@@ -66,7 +66,7 @@ Rule of thumb: if two rows would get the same picture, the line is not specific 
 ## G. Colour with intent
 
 - Give each colour a job and keep it: the accent marks what matters (the through-line, the key word), the ink carries text, the ground holds everything else. If the accent is on more than one thing per shot, nothing is marked.
-- A warning colour (red or amber) appears for warnings only. If the brand accent is already red, mark warnings with shape (stamp, shake) instead.
+- A warning colour (red or amber) appears for warnings only. If the brand accent is already red, mark warnings with shape (stamp, hazard stripes) instead.
 - Two grounds per reel, light and dark, swapped on big beats, so numbers and reveals pop. Text keeps at least 4.5:1 contrast on its ground.
 - Photos and library images get the brand's tone: tint them or sit them on a brand-coloured card rather than leaving a stray palette in frame.
 

@@ -196,7 +196,7 @@
   {
     "id": "headline-title",
     "name": "Headline title",
-    "description": "Thumbnail-style title card over a slowly pushing map: red kicker, giant headline landing word by word on the narration, white flash and shake on the last word, a red banner sub line. Use to open a video or a chapter.",
+    "description": "Thumbnail-style title card over a slowly pushing map: red kicker, giant headline landing word by word on the narration, white flash on the last word, a red banner sub line. Use to open a video or a chapter.",
     "propsSchema": {
       "type": "object",
       "properties": {

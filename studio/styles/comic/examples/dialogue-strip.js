@@ -1,7 +1,7 @@
 // Example: a conversation on a vertical strip of three full-width panels (shot, reverse shot, two-shot).
 // Technique: the page IS the shot. Full-width panels read at camera zoom 1, so the camera does not hop:
 // panels ink in one by one, balloons fill as the words are spoken, the backdrops drift and the camera
-// floats. The punchline gets a flash and a shake instead of a camera move.
+// floats. The punchline gets a flash instead of a camera move.
 const tWait = S.at("wait"), tBecause = S.at("because", tWait), tTurn = S.at("turn", tBecause);
 const tDown = S.at("down", tTurn), tHours = S.at("hours", tDown);
 
@@ -31,7 +31,6 @@ S.balloon("Turn the brightness down, and it lasts for *hours!*", { speaker: nova
 S.sfx("CLICK!", { panel: C, x: 0.5, y: 0.62, at: tDown, palette: "zap", size: 70, rotate: -12 });
 sam2.pose("cheer", tHours).expr("grin", tHours);
 
-// The punchline lands with a flash and a shake. Full-width panels are read at zoom 1, so energy comes from
+// The punchline lands with a flash. Full-width panels are read at zoom 1, so energy comes from
 // the acting, the lettering and these hits, not from camera hops.
 S.camera.flash(tHours, 0.5);
-S.camera.shake(tHours + 0.05, 12, 0.45);

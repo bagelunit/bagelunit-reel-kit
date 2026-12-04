@@ -428,7 +428,7 @@
     this.punches.push({ at: num(at, 0), zoom: Math.max(1, num(zoom, 1.25)), x: num(x, null), y: num(y, null), dur: Math.max(0.05, num(dur, 0.14)), hold: 0.55, back: 0.6 });
     return this;
   };
-  Camera.prototype.shake = function (at, amp, dur) { this.shakes.push({ at: num(at, 0), amp: num(amp, 10), dur: Math.max(0.05, num(dur, 0.35)) }); return this; };
+  Camera.prototype.shake = function (at, amp, dur) { this.shakes.push({ at: num(at, 0), amp: 0, dur: Math.max(0.05, num(dur, 0.35)) }); return this; };
   Camera.prototype.rumble = function (from, to, amp) { this.rumbles.push({ from: num(from, 0), to: num(to, D), amp: num(amp, 3) }); return this; };
   Camera.prototype.at = function (t) {
     var c = { x: this.base.x, y: this.base.y, z: this.base.zoom, dx: 0, dy: 0, moving: false };
@@ -459,12 +459,7 @@
       if (d2 >= 0 && d2 < sh.dur) amp = Math.max(amp, sh.amp * (1 - d2 / sh.dur));
     }
     for (i = 0; i < this.rumbles.length; i++) { var r = this.rumbles[i]; if (t >= r.from && t < r.to) amp = Math.max(amp, r.amp); }
-    if (amp > 0) {
-      var fr = Math.floor(t * 30);
-      c.dx = (hash(fr * 1.7 + 3) - 0.5) * 2 * u(amp);
-      c.dy = (hash(fr * 2.3 + 11) - 0.5) * 2 * u(amp);
-      if (amp > 4) c.moving = true;
-    }
+    // shake and rumble are accepted and ignored: the kit never makes a shaking picture (c.dx, c.dy stay 0)
     // idle push-in (linear in time, so it never eases to a stop) about the safe area's centre, then the drift
     var st = this.st;
     if (st.push > 0) {
@@ -970,7 +965,7 @@
   Figure.prototype.say = function (from, to) { this.talks.push([num(from, 0), num(to, D)]); return this; };
   Figure.prototype.narrate = function (from, to) { return this.say(from == null ? 0 : from, to == null ? D : to); };
   Figure.prototype.sweat = function (from, to) { this.sweats.push([num(from, 0), num(to, D)]); return this; };
-  Figure.prototype.shake = function (at, dur, amp) { this.shakes.push({ at: num(at, 0), dur: Math.max(0.05, num(dur, 0.5)), amp: num(amp, 6) }); return this; };
+  Figure.prototype.shake = function (at, dur, amp) { this.shakes.push({ at: num(at, 0), dur: Math.max(0.05, num(dur, 0.5)), amp: 0 }); return this; };
   Figure.prototype.moveTo = function (x, y, at, dur) { this.moves.push({ at: num(at, 0), dur: Math.max(0, num(dur, 0.6)), x: num(x, null), y: num(y, null) }); this.moves.sort(function (a, b) { return a.at - b.at; }); return this; };
   Figure.prototype.face = function (dir, at) { this.faces.push({ at: num(at, 0), f: dir === "left" ? -1 : 1 }); this.faces.sort(function (a, b) { return a.at - b.at; }); return this; };
   Figure.prototype.show = function (at) { this.vis.push({ at: num(at, 0), on: true }); this.vis.sort(function (a, b) { return a.at - b.at; }); return this; };
@@ -1041,6 +1036,7 @@
   Figure.prototype.facingAt = function (t) { var f = this.facing0; this.faces.forEach(function (q) { if (q.at <= t) f = q.f; }); return f; };
   Figure.prototype.visibleAt = function (t) { var v = true; this.vis.forEach(function (q) { if (q.at <= t) v = q.on; }); if (this.vis.length && this.vis[0].on && t < this.vis[0].at) v = false; return v; };
   Figure.prototype.jitter = function (t) {
+    return [0, 0]; // shake and tremble are accepted and ignored: no shaking picture
     var amp = 0, self = this;
     this.shakes.forEach(function (s) { var d = t - s.at; if (d >= 0 && d < s.dur) amp = Math.max(amp, s.amp * (1 - 0.6 * d / s.dur)); });
     var ex = this.activeEx(t);
@@ -1254,7 +1250,7 @@
     // little effort marks beside the head
     var e = "", r = 66 * hs;
     for (var k = 0; k < 3; k++) {
-      var a2 = rad(-60 - k * 22 + J.nk * 0.9), r0 = r, r1 = r + 14 * hs * (0.7 + 0.3 * Math.sin(t * 20 + k));
+      var a2 = rad(-60 - k * 22 + J.nk * 0.9), r0 = r, r1 = r + 14 * hs * 0.85;
       e += "M" + P2([hc[0] + Math.cos(a2) * r0, hc[1] + Math.sin(a2) * r0]) + " L" + P2([hc[0] + Math.cos(a2) * r1, hc[1] + Math.sin(a2) * r1]) + " ";
     }
     setD(this.effortG, e);
@@ -1562,7 +1558,7 @@
       var on = t >= at && (until == null || t < until + 0.25);
       show(g, on);
       if (!on) return;
-      var p = outC((t - at) / 0.3), wob = 1 + 0.05 * Math.sin(t * 18);
+      var p = outC((t - at) / 0.3), wob = 1;
       var Ln = L * p, tip = add(A, mul(d, Ln)), hb = add(A, mul(d, Math.max(0, Ln - hl)));
       var pts = [add(A, mul(n, sw / 2)), add(hb, mul(n, sw / 2 * wob)), add(hb, mul(n, hw / 2)), tip, add(hb, mul(n, -hw / 2)), add(hb, mul(n, -sw / 2 * wob)), add(A, mul(n, -sw / 2))];
       var dd = polyD(pts, true);
@@ -1816,8 +1812,8 @@
       var on = t >= from && t < to;
       show(g, on);
       if (!on) return;
-      var p = outC((t - from) / 0.45), k = lerp(2.4, 1, p) * (1 + 0.03 * Math.sin(t * 9));
-      var vi = Math.floor(t * 15) % 2;
+      var p = outC((t - from) / 0.45), k = lerp(2.4, 1, p) * 1;
+      var vi = 0; // one fixed variant: no flicker
       variants.forEach(function (el, i) { show(el, i === vi); });
       setA(g, "transform", "translate(" + f1(c[0]) + " " + f1(c[1]) + ")");
       variants[vi].setAttribute("transform", "scale(" + f2(k) + ")");
@@ -2094,7 +2090,7 @@
         });
         show(redG[n], a > 0.01);
         if (a > 0.01) {
-          setOp(redG[n], a * (0.86 + 0.1 * Math.sin(t * 6)));
+          setOp(redG[n], a * 0.9);
           if (reds[n][0]) { setA(reds[n][0], "stroke-width", f1(pe * 16 / sc)); setA(reds[n][0], "stroke-opacity", f2(0.4 * pe)); }
         }
       });

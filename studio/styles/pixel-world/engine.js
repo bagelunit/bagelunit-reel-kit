@@ -1384,15 +1384,8 @@
     }
     return R(x);
   };
-  GP.shakeAt = function (t) {
-    var dx = 0, dy = 0;
-    this.shakes.forEach(function (s, i) {
-      if (t < s.at || t > s.at + s.dur) return;
-      var a = s.power * (1 - (t - s.at) / s.dur);
-      dx += Math.sin(t * 93 + i * 1.7) * a; dy += Math.cos(t * 71 + i * 2.3) * a;
-    });
-    return [R(dx), R(dy)];
-  };
+  // Screen shake is intentionally not supported: the kit never makes a shaking picture. Always no offset.
+  GP.shakeAt = function (t) { return [0, 0]; };
   GP.scoreAt = function (t) {
     var s = this.score0;
     this.scoreEv.forEach(function (e) { if (t >= e.at) s += e.v * prog(t, e.at, 0.35); });
@@ -1782,7 +1775,7 @@
     });
     return g;
   };
-  GP.shake = function (at, power, dur) { this.shakes.push({ at: num(at, 0), power: num(power, 2), dur: Math.max(0.05, num(dur, 0.3)) }); return this; };
+  GP.shake = function (at, power, dur) { this.shakes.push({ at: num(at, 0), power: 0, dur: Math.max(0.05, num(dur, 0.3)) }); return this; };
   GP.flash = function (at, color, dur) { this.flashes.push({ at: num(at, 0), color: col(color, PAL.white), dur: Math.max(0.04, num(dur, 0.15)) }); return this; };
   GP.score = function (at, value) { this.scoreEv.push({ at: num(at, 0), v: num(value, 0) }); return this; };
   GP.loseHeart = function (at) { this.heartEv.push({ at: num(at, 0), v: -1 }); return this; };

@@ -32,5 +32,4 @@ S.sticker("Lasts *all day*", tFix + 0.3, { size: "xl", y: 0.25, maxWidth: 880, s
 const cam = sc.cam;
 cam.frame([leo, priya], 0, 0.01, { pad: 60 });
 cam.to({ zoom: 1.0, y: 500 }, tThree - 0.3, 0.6);             // pull back to show the board, and stay wide: it never leaves
-cam.shake(tFix, 7, 0.3);
 S.captions();

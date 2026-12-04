@@ -58,7 +58,7 @@ Characters are checked against the safe zone like text.
 | revenue or share price | `S.chart` (it falls in red when the last value is lower) |
 | new cities or countries | `S.map` with pins on words |
 | rivals, lawsuits | two figures, `S.versus`, `nameTag`s |
-| crash, recall, layoffs | `storm` sky, `cam.shake`, falling chart, `sweat` (`examples/03`) |
+| crash, recall, layoffs | `storm` sky, a slow `cam.push`, falling chart, `sweat` (`examples/03`) |
 | merger, acquisition, funding | `S.contract` signed and sealed on words, `handshake` |
 | ending, legacy | `sunset`, full growth, a last stat, `cam.rise` wide |
 
@@ -76,7 +76,7 @@ Characters are checked against the safe zone like text.
 ## Camera and motion
 
 The default is a slow `rise` over the empire (start low and tight on the figure, climb and widen). Add one accent:
-`focus` on a face for a line (the portrait default keeps the face in the lower band), `shake` on a crash or a seal,
+`focus` on a face for a line (the portrait default keeps the face in the lower band), `push` in on a crash or a seal,
 `to` back wide for a reveal. The ambient drift keeps every frame alive, so a scene never stands still; keep it on.
 
 ## Review before rendering

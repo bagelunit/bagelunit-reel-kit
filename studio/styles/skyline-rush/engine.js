@@ -1540,7 +1540,7 @@
     var W = this, f = W.ensureCam(), c = {};
     CAMP.forEach(function (k) { c[k] = W.cam[k].val(t); });
     var cam = { yaw: W.presetYaw + c.yaw + W.driftAt(t), pitch: c.pitch, fov: c.fov, tx: c.tx, ty: c.ty, tz: c.tz };
-    if (W.shakeFn) { var s = W.shakeFn(t); cam.tx += s[0]; cam.ty += s[1]; cam.tz += s[2] || 0; }
+    // W.shakeFn is accepted and ignored: the kit never makes a shaking picture
     return makeProj(cam, f.dist * c.dist * W.pushAt(t), W.vp);
   };
   World.prototype.moving = function (t) { var W = this; return CAMP.some(function (k) { return W.cam[k].moving(t); }); };
@@ -2352,7 +2352,7 @@
     if (s[2] < P.near) return;
     var R = (0.22 * P.F) / s[2];
     for (var k = 0; k < 3; k++) {
-      var fl = 0.6 + 0.4 * Math.sin(t * 11 + k * 2.1 + l.r[0] * 20);
+      var fl = 0.6 + 0.4 * Math.sin(t * 6 + k * 2.1 + l.r[0] * 20);
       ctx.beginPath();
       ctx.moveTo(s[0] - R * (0.5 - k * 0.3), s[1]);
       ctx.lineTo(s[0] + R * (0.2 * k - 0.2), s[1] - R * (1.3 + 0.6 * fl));
@@ -2713,7 +2713,9 @@
       for (var ri = 0; ri < resv.length; ri++) {
         var rv = resv[ri];
         if (!overlapArea(b, rv)) continue;
-        b = clampBox({ x: b.x, y: s[1] > rv.y + rv.h ? rv.y + rv.h + 10 : rv.y - b.h - 10, w: b.w, h: b.h }, R);
+        // settle on ONE side of the overlay the first time it is needed and keep it, so the label never flips between two spots
+        if (L._side == null) L._side = s[1] > rv.y + rv.h ? 1 : -1;
+        b = clampBox({ x: b.x, y: L._side > 0 ? rv.y + rv.h + 10 : rv.y - b.h - 10, w: b.w, h: b.h }, R);
       }
       var dy = (1 - outCubic(a)) * 14;
       b = { x: b.x, y: b.y + dy, w: b.w, h: b.h };
@@ -3499,7 +3501,7 @@
       }
       ctx.strokeStyle = css([230, 236, 240], 0.45 * k); ctx.lineWidth = 1.5; ctx.stroke();
     };
-    if (kind === "quake") W.shakeFn = function (t) { var a = prog(t, tHit, 0.05) * (1 - prog(t, tHit, 1.7)); return [Math.sin(t * 41) * 0.22 * a, Math.cos(t * 37) * 0.18 * a, 0]; };
+    // a quake does not shake the picture (W.shakeFn is ignored); the buildings sink and rise instead
     W.fxFn = function (W2, ctx, t) {
       var k = kEv(t), P = W2.P;
       if (k <= 0.01) return;

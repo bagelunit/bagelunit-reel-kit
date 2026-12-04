@@ -669,13 +669,6 @@
     var dz = 1 + s.driftAmt * smooth(t / Math.max(1, D - 1));
     c = clampCam({ x: c.x, y: c.y, z: c.z * dz });
     var sx = 0, sy = 0, sr = 0;
-    s.shakes.forEach(function (k) {
-      if (t < k.at || t > k.at + k.dur) return;
-      var q = (t - k.at) / k.dur, env = Math.pow(1 - q, 2) * k.amp, tt = (t - k.at) * 60;
-      sx += env * (Math.sin(tt * 1.13 + 1) * 0.6 + Math.sin(tt * 2.71) * 0.4);
-      sy += env * (Math.sin(tt * 1.37 + 2) * 0.6 + Math.sin(tt * 2.29 + 0.5) * 0.4);
-      sr += env * 0.04 * Math.sin(tt * 1.9);
-    });
     // handheld float: the motion-comic camera is never locked off, so a held panel still breathes.
     // Screen px, a pure function of t; it does not count as "moving" for the layout checks.
     // A circle walked at a steady speed (about 11 px/s), so the float never stops at a turning point
@@ -710,7 +703,7 @@
     },
     page: function (at, dur) { camKey({ x: W / 2, y: H / 2, z: 1 }, at, dur == null ? 0.9 : dur, "inOut"); },
     to: function (cx, cy, zoom, at, dur, ez) { camKey(clampCam({ x: num(cx, W / 2), y: num(cy, H / 2), z: Math.max(1, num(zoom, 1)) }), at, dur == null ? 0.8 : dur, ez); },
-    shake: function (at, amp, dur) { need().shakes.push({ at: Math.max(0, num(at, 0)), amp: num(amp, u(14)), dur: num(dur, 0.45) }); },
+    shake: function (at, amp, dur) { need(); }, // accepted and ignored: the kit never makes a shaking picture
     flash: function (at, strength) { need().flashes.push({ at: Math.max(0, num(at, 0)), k: clamp(num(strength, 0.85), 0, 1) }); },
     drift: function (amount) { need().driftAmt = clamp(num(amount, 0.012), 0, 0.2); },
     float: function (amount) { need().floatAmt = clamp(num(amount, 1), 0, 4); },
@@ -1060,7 +1053,7 @@
       var on = t >= at;
       g.style.display = on ? "" : "none";
       if (!on) return;
-      var k = lerp(1.6, 1, EASE.outCubic(prog(t, at, at + 0.3))), j = 1 + 0.012 * Math.sin(t * 23);
+      var k = lerp(1.6, 1, EASE.outCubic(prog(t, at, at + 0.3))), j = 1;
       g.setAttribute("transform", "translate(" + P2(cx, cy) + ") scale(" + f2(k * j * 1000) / 1000 + ") translate(" + P2(-cx, -cy) + ")");
     });
     return g;
@@ -1946,7 +1939,7 @@
     });
     return { el: g, w: ls.w, h: size * 1.15, size: size, letters: letters, x: x, y: y };
   }
-  // Animated SFX: letters pop in staggered, then jitter.
+  // Animated SFX: letters pop in staggered, then hold still.
   function sfx(text, o) {
     var s = need();
     o = obj(o);
@@ -1995,7 +1988,7 @@
         wrap.style.display = on ? "" : "none";
         if (!on) return;
         var q = prog(t, la, la + 0.22), sc = lerp(2.3, 1, EASE.outBack(q)), r = (1 - q) * (k % 2 ? 14 : -14);
-        var j = q >= 1 ? jit * u(1.6) : 0, jx = j * Math.sin(t * 37 + ph), jy = j * Math.cos(t * 41 + ph);
+        var jx = 0, jy = 0; // no jitter: the kit never makes a shaking picture
         if (hold != null && t > at + hold) sc *= 1 - prog(t, at + hold, at + hold + 0.18);
         wrap.setAttribute("transform", "translate(" + P2(lx + jx, ly + jy) + ") rotate(" + f2(r) + ") scale(" + f2(sc * 1000) / 1000 + ")");
         inner.setAttribute("opacity", f2(prog(t, la, la + 0.06)));

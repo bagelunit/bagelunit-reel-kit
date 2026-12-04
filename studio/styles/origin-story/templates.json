@@ -163,7 +163,7 @@
   {
     "id": "crisis-moment",
     "name": "Crisis Moment",
-    "description": "Storm clouds, rain and lightning over the empire; the archetype holds their head, the camera shakes on the key word; a red falling chart or a red stat lands. Use for recalls, bankruptcies, crashes, scandals, layoffs.",
+    "description": "Storm clouds, rain and lightning over the empire; the archetype holds their head, the camera pushes in on the key word; a red falling chart or a red stat lands. Use for recalls, bankruptcies, crashes, scandals, layoffs.",
     "propsSchema": {
       "type": "object",
       "properties": {
@@ -173,7 +173,7 @@
         "archetype": { "type": "string", "enum": ["founder", "engineer", "inventor", "retailer", "techie", "investor", "executive"] },
         "empire": { "type": "string", "enum": ["tech", "factory", "auto", "retail", "shipping", "finance", "energy", "food", "garage", "city"] },
         "headline": { "type": "string", "description": "Bold red caps headline (2-6 words)." },
-        "keyword": { "type": "string", "description": "Narration word for the headline + camera shake." },
+        "keyword": { "type": "string", "description": "Narration word for the headline + camera push." },
         "title": { "type": "string", "description": "Chart title (default SHARE PRICE)." },
         "points": { "type": "array", "description": "Optional 3-6 falling data points.", "items": { "type": "object", "properties": { "label": { "type": "string" }, "value": { "type": "number" }, "note": { "type": "string" }, "word": { "type": "string" } }, "required": ["label", "value"], "additionalProperties": false } },
         "prefix": { "type": "string" },
@@ -241,7 +241,7 @@
   {
     "id": "deal-handshake",
     "name": "Deal Handshake",
-    "description": "Two archetypes meet and shake hands on the key word with a camera thump; a contract sheet appears and two signatures draw on, then a red seal stamps with a shake; name tags and a deal amount. Use for mergers, acquisitions, funding rounds, partnerships.",
+    "description": "Two archetypes meet and shake hands on the key word with a camera push; a contract sheet appears and two signatures draw on, then a red seal stamps; name tags and a deal amount. Use for mergers, acquisitions, funding rounds, partnerships.",
     "propsSchema": {
       "type": "object",
       "properties": {

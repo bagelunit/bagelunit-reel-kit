@@ -112,7 +112,7 @@ What `k` gives you:
 - Motion: `k.ease.{in,out,both,soft,back}`, `k.settle(u, f, z)` (a landing with overshoot), `k.jolt(u)` (a punch that
   rings out), `k.grow(u)` (scale-in, never 0), `k.hopAt(u, h)`, `k.spring`, `k.bump`, `k.lerp`, `k.clamp`,
   `k.wander(t, ch)`, `k.noise01(n)`, `k.TAU`.
-- `k.sound(t, name, db)`, `k.punch(t, amount)` (the camera leans in), `k.shake(t, amount)`.
+- `k.sound(t, name, db)`, `k.punch(t, amount)` (the camera leans in). `k.shake(t, amount)` still exists so old shots run, but it does nothing: the kit never makes a shaking picture.
 - `k.label(key, point, text, o)` (callouts, below), `k.face(mesh)` (turns a mesh to the lens on this frame).
 - `k.at('word', nth)`, `k.words`, `k.lines`, `k.length`, `k.reel`, `k.swatch` (the theme: `accent`, `support`, `ink`,
   `paper`, `good`, `bad`, `warn`; anything that should follow the brand takes its colour from here).
@@ -288,7 +288,7 @@ lit. The flow and the proof checks: `playbook/blender-hybrid.md`.
 - Every beat lands on a word: `shot.at('word')`. Never type seconds.
 - Something changes every 0.5 to 1 s: a card, a counter tick, a hop, a bar, a packet, a typed line.
 - Landings use `k.settle` (overshoot), punches `k.jolt`, appearances `k.grow`. Never linear moves.
-- One `k.punch` on the shot's biggest word. A `k.shake` only for a slam.
+- One `k.punch` on the shot's biggest word. No shake (it is not supported).
 - Nothing is still: the camera always glides, sets have ambient life (steam, neon, belts, the turntable, panel hover),
   and every element keeps an idle life after it lands. Never use a `still: true` pose for a whole shot.
 

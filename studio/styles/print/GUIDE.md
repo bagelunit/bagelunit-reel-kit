@@ -458,7 +458,7 @@ overshoot (`dt = t - start`; `pop(dt, 2.6, 0.42)` is the snappy default, `2.0, 0
 
 **Camera:** a slow push on the hero, `cam: t => ({ z: 1 + 0.03 * win(t, a, b, 0.8, 0.3) })` · `driftCam(t, S0, S1, { lean })`, a
 camera that never locks (push, sway and a lean toward each new focus) and is at rest on both cuts: the default for a no-face scene · `kick(t, amp = 1, shake = 1, dur = 0.8)`,
-a short zoom bump with shake, for big beats only. Kicks stay inside their scene: if the scene ends before `dur` runs out, the engine
+one short eased zoom bump, for big beats only (the `shake` argument is accepted and ignored: the kit never makes a shaking or vibrating picture). Kicks stay inside their scene: if the scene ends before `dur` runs out, the engine
 compresses the kick and eases it so the camera reaches identity exactly on the last frame. That means a kick fired 0.1 s from a cut
 still lands, and still resolves before the cut. Any `cam()` you write needs to reach identity by the cut as well.
 
@@ -603,8 +603,7 @@ and ink on K, and returns anchor points in scene space you can hand to `act({ fo
 | `morphRect(a, b, p, lift)` | one rect morphing into another along an arc (carry-over transitions) |
 | `wrapText(str, font, maxW)` · `spinner(K, x, y, r, t)` · `typingDots(K, x, y, t)` · `liveDot(K, x, y, r, t)` | small live bits |
 
-They combine with the basics from lib, ui and fx: `spring(dt, f, z)`, `pop(dt, f, z)`, `ring(dt, f, k)` (wobble for shakes and
-squash), `win(t, t0, t1)`, `noise1`, `rng(seed)`, `burst`, `shock`, `puff`, `impact`, `glow`, `confetti`, `speedLines`, `flow`.
+They combine with the basics from lib, ui and fx: `spring(dt, f, z)`, `pop(dt, f, z)`, `ring(dt, f, k)` (a slow decaying wobble for squash and settle, never a shake), `win(t, t0, t1)`, `noise1`, `rng(seed)`, `burst`, `shock`, `puff`, `impact`, `glow`, `confetti`, `speedLines`, `flow`.
 
 **The build-up stage:** `const ST = buildStage([...elements], { sfx: true, focus: [[t0, t1, target], ...] })` gives you
 `ST.draw(T, K, t)`, `ST.focus(t)`, `ST.at(id, t)`, `ST.newest(t)` and `ST.focusOn(target, t0, t1)`.
@@ -768,7 +767,7 @@ SC.broke = { cam: t => stageCam(t, ST, { release: S1 - 0.3 }), draw: (T, K, t) =
 
 // 12 · THE SHAPE OF EVERY PROP YOU WRITE: an entrance, reactions to words, an idle life
 function myCoin(T, K, t, e) {
-  const hit = ring(t - T_HIT, 5, 9) * 10;                                   // shakes on its word
+  const hit = ring(t - T_HIT, 2, 9) * 10;                                   // one slow settle on its word
   const fill = springTo(t, [[0, 0.1], [T_UP, 0.6], [T_MAX, 0.97]], 2.0, 0.3);   // a level that overshoots
   const swing = pendulum(t - e.el.t, 12, 1.3, 2) + Math.sin(t * 2.1) * 1.2;      // swings in, then sways
   X([T, K], hit, 0, 1, swing, () => { /* draw it with uiCard / fillRR / line / text, using fill */ });

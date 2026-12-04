@@ -235,7 +235,7 @@
         // lock (left) + the empty decision slot (right); the lock springs open and falls when your token fills the slot
         const cy = y + HDR + (h - HDR) / 2;
         const op = E.outBack(clamp((t - UNLOCK) / 0.1)), fall = Math.max(0, t - UNLOCK - 0.1);
-        const jig = t < DRAG1 ? Math.sin(t * 60) * 4 * win(t, DRAG1 - 0.14, DRAG1, 0.04, 0.02) : 0;
+        const jig = t < DRAG1 ? 0 : 0;
         vdA([K], 1 - clamp(fall / 0.22), () => vdLock(K, LOCK_DX + jig - 90 * fall, cy + 8 - 260 * fall + 0.5 * 4200 * fall * fall, 0.92 * (1 + 0.1 * ring(t - UNLOCK, 4, 9)), op, fall * -160));
         vdA([K], 1 - clamp((t - DRAG1 + 0.06) / 0.08), () => {
           K.save(); K.setLineDash([12, 10]); strokeRR(K, SLOT_DX - SLOT_W / 2, cy - 40, SLOT_W, 80, 40, 'rgba(255,255,255,0.4)', 3); K.restore();

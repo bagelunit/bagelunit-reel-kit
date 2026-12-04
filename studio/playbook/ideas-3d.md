@@ -20,7 +20,7 @@ The 3D companion of `playbook/ideas.md`. Read it before the concept card of any 
 
 **Camera:** wide (where are we) → close (how it works) → wide (how big it is), repeated inside each explanation. A camera key every 0.7 to 1.4 s, 2 to 5 framings per beat, and the camera never parks (it drifts on holds). Location jumps hide inside a burst, an iris or a whip.
 
-**Light:** every beat sets a mood (an empty bright hall for "alone", dusk lamps for the payoff, a dark veil for abstract layers). Keep plain whites just under the bloom threshold so only meaningful emitters glow. Impacts get anticipation, a slam, a flex, a shake and a flash. Depth of field and contact shadows sell scale on small props.
+**Light:** every beat sets a mood (an empty bright hall for "alone", dusk lamps for the payoff, a dark veil for abstract layers). Keep plain whites just under the bloom threshold so only meaningful emitters glow. Impacts get anticipation, a slam, a flex and a flash (never a shake: the kit makes no shaking or vibrating picture). Depth of field and contact shadows sell scale on small props.
 
 ---
 

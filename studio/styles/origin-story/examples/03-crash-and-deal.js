@@ -1,7 +1,7 @@
-// Turn shot: the crash hits (storm sky, a falling chart, a camera shake), then a rival walks in and the deal is
+// Turn shot: the crash hits (storm sky, a falling chart), then a rival walks in and the deal is
 // signed and sealed on its words.
 // Techniques: two figures at a smaller scale, one entering mid-scene, S.chart with falling points on words,
-// a card that hands over to the next card (until), S.contract signatures and seal on words, cam.shake + focus.
+// a card that hands over to the next card (until), S.contract signatures and seal on words, cam.focus.
 const tCrash = V.at("crash"), tHalf = V.at("half"), tBanks = V.at("banks"), tRival = V.at("rival"), tBought = V.at("bought");
 const sc = S.scene({ empire: "auto", sky: "storm", growth: 0.8 });
 const [xL, xR] = sc.slots(2);                                     // two evenly spaced stage marks
@@ -12,7 +12,6 @@ rival.enter("right", tRival - 0.4, 1.0);                          // hidden unti
 S.narrate(rival, tRival);
 
 S.headline("The *crash*", tCrash - 0.05, { size: "xl", color: "#C8503C", until: tHalf - 0.6 });
-S.camera().shake(tCrash, 18, 0.6);
 S.chart({ title: "Yearly sales", falling: true, at: tHalf - 0.5, until: tRival - 0.3, points: [
   { label: "1979", value: 9.4 }, { label: "1980", value: 7.1, word: "half" }, { label: "1981", value: 4.6, note: "banks call", word: "banks" },
 ], prefix: "$", suffix: "B" });

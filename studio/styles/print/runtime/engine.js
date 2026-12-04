@@ -18,7 +18,7 @@ const ONLY = QS.get('only');
 function cue(t, name, gain = 0) {
   if (isFinite(t)) SFX_CUES.push({ t: +Math.max(0, t).toFixed(3), name, gain });
 }
-// a camera punch at t: a zoom bump plus a shake. It never outlives its scene: near a cut it is shortened and eased out, so the
+// a camera punch at t: one eased zoom bump (no shake: the kit never makes a shaking picture; the shake argument is accepted and ignored). It never outlives its scene: near a cut it is shortened and eased out, so the
 // camera is back at rest on the scene's last frame
 function kick(t, amp = 1, shake = 1, dur = 0.8) {
   if (isFinite(t)) KICKS.push({ t, amp, shake, dur });
@@ -114,10 +114,7 @@ function camera(t, sc) {
     const age = t - k.t, life = kickLife(k);
     if (age >= life) return;
     const fade = E.inOutCubic(clamp((life - age) / Math.min(0.2, life)));   // reaches exactly 0 when its life ends
-    const shake = k.shake * 16 * Math.exp(-age * 11) * fade;
     view.z *= 1 + k.amp * 0.05 * Math.exp(-age * 9) * fade;
-    view.x += noise1(age * 38 + k.t * 13) * shake;
-    view.y += noise1(age * 38 + 50 + k.t * 7) * shake;
   });
   return view;
 }

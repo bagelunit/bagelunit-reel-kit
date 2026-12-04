@@ -66,7 +66,7 @@ S.arrowTo(room.objs.bed, tWith + 0.4, { ringIfBlocked: true });
 - `S.bands()` (the three bands above), `S.layout()` (the whole `sc`), `S.safe()` (the safe box).
 - `S.setMode("dark" | "light", at)`: hard flip of the whole scene's art.
 - `S.flicker(at, dur = 1.1, density = 0.45)`, `S.lightsOut(at, until?)`, `S.blackout(at, dur, until?)` (fade to
-  black), `S.flashFrame(at, dur = 0.09, "red" | "white" | "black")`, `S.shake(at, dur = 0.35, amp)`.
+  black), `S.flashFrame(at, dur = 0.09, "red" | "white" | "black")`, `S.shake(at, dur, amp)` (accepted for old scenes, intentionally does nothing: the kit never makes a shaking picture).
 - Camera keyframes chain: `S.cameraTo({ cx, cy, z }, at, dur, ease)` (`cx, cy` = the world point at the frame centre,
   `z` zoom), `S.cameraCut({...}, at)` (hard cut), `S.frameRect(target, at, dur)` (fit an object, a figure or a world
   rect into the safe area). While the camera is zoomed in (z > 1.02) or moving, the kit's safe-area check does not
@@ -89,7 +89,7 @@ S.arrowTo(room.objs.bed, tWith + 0.4, { ringIfBlocked: true });
   cradle, cake. `S.objectKey(word)` and `S.pickObject(text)` map words to objects; `S.objectWidth(name)` is the box
   width for a height of 100. An unknown name falls back to a near match, never an error.
 - Object methods (all chain): `.to({ x, y, s, rot }, at, dur, ease)`, `.fade(op, at, dur)`, `.show(at)`, `.hide(at)`,
-  `.pop(at)`, `.box(t)` (world box), `.center(t)`, `.shakeAt(at, dur, deg)`; door / wardrobe `.open(at, deg, dur)`,
+  `.pop(at)`, `.box(t)` (world box), `.center(t)`, `.shakeAt(at, dur, deg)` (accepted, does nothing: no rattling); door / wardrobe `.open(at, deg, dur)`,
   `.close(at, dur)`; window `.curtains(1 | 0, at, dur)`; clock `.setTime("2:00", at, dur)`; lamp, lamppost, bulb,
   flashlight, candle `.light(on, at)`; car, bus `.roll(at, dur, turns)`; tv `.staticOn(at, until)`;
   `.part(name, { rot, dx, dy, op }, at, dur)` for any named part.
@@ -114,7 +114,7 @@ People (all chain):
   (`look`, `phone`, `scared`...) keep the legs of a seated or lying figure.
 - `.walkTo(x, at, dur?)`, `.runTo(x, at, dur?)` (walk cycle, faces the way it goes), `.to({ x, y }, at, dur)`,
   `.face("left" | "right" | "front", at)`, `.aim(deg, at, dur)` (near arm to a screen angle: 0 right, 90 down),
-  `.tremble(at, dur, amt)`, `.eyes(on, at)`, `.lieDown(at, side)`, `.sleep(at)`, `.talk(t0, t1)`,
+  `.tremble(at, dur, amt)` (accepted, does nothing), `.eyes(on, at)`, `.lieDown(at, side)`, `.sleep(at)`, `.talk(t0, t1)`,
   `.hold("flashlight" | "phone" | ..., { size }) -> obj`, `.show(at)`, `.hide(at)`, `.idle(false)`.
 - Read back: `.box(t)`, `.head(t) -> { x, y, r, top }`, `.hand(t)`, `.shoulder(t)`, `.center(t)`, `.skel(t)`,
   `.seated(t)`.
@@ -129,7 +129,7 @@ People (all chain):
   is the key word in the red block. `opts`: `pos` (`top upper center lower bottom left right`), `x`, `y` (0..1 of the
   frame), `size` (`xl lg md sm xs`; portrait default `lg`), `color` (`mixed` default, `red`, `ink` (key word red on
   black), `yellow`), `maxWidth` (0..1), `maxHeight` (px), `lines`, `minSize` (px, default 60: long text takes more
-  lines, up to 5, before it shrinks below this), `until`, `kicker`, `rot`, `shake` (default on for lg and xl),
+  lines, up to 5, before it shrinks below this), `until`, `kicker`, `rot`, `shake` (accepted, ignored),
   `avoid: false`. A stamp placed by `pos` steps off any overlay already on screen (the clock, a card) instead of
   covering it. Empty text draws nothing.
 - `S.caption(text, at, { pos = "bottom", x, y, size, color, maxWidth, until, free })`: a boxed line, wipes in. In
@@ -144,7 +144,7 @@ People (all chain):
 - `S.label(text, target, at, { size, x, y, px, py, from, maxWidth, lines, noLine, until })`: a tag with a leader line
   to a target. Without `x`/`y` it sits beside the target; give `x`, `y` (0..1) to park it in the top band.
 - `S.phoneUI({ kind: "call" | "message", from, time, label, avatar, at, ringAt, ringDur, messages: [{ text, me, at }],
-  x, y, h, until })`. A call screen vibrates while ringing; `item.acceptRect` is the answer button (a screen rect).
+  x, y, h, until })`. A call screen does not vibrate (the kit never makes a shaking picture); `item.acceptRect` is the answer button (a screen rect).
 - `S.checklist([{ text, icon, at, checkAt, done }], { title, x, y, width, h, at, lines, until }) -> { rows, title,
   box() }`: numbered rows that wipe in on their `at` and tick on `checkAt` (`done: false` draws a red X). Rows wrap to
   two lines when one line would be too small. Each row has `iconRect` (a screen rect).
@@ -163,7 +163,7 @@ rect marked `screen: true` (`acceptRect`, `iconRect` and `textRect` already are)
   the figure's hand that darkens everything else. Angles are screen degrees (0 right, 90 down, 180 left).
   `cone.aim(deg, at, dur)`, `cone.sweep(a0, a1, at, dur)`. Keep the holder in `layer: "front"`.
 - `S.stinger(at, { pos: "face" | "full", stamp, key, hold, until })`: hard cut to black and the visitor's eyes, red
-  flash, shake. At most twice a video.
+  flash. At most twice a video.
 
 ## Internal scenes
 

@@ -3,7 +3,7 @@
 This style is a **black-and-white manga ink illustration about the body and strength**: brush contours, hatching and
 cross-hatching, pure paper-white (or ink-black) pages, and exactly **one accent: red** for the muscle, tendon or bone
 being talked about (red striations that pulse on the key word) plus orange shorts. Someone is always *doing*
-something - a push-up loop, a dead hang, a tug of war - with effort shake, sweat drops, speed lines and manga impact
+something - a push-up loop, a dead hang, a tug of war - with sweat drops, speed lines and manga impact
 frames. Text is either **handwritten notes with a curved red arrow** ("Not muscle", "(at home)") or **thumbnail
 lettering** (white with a thick black outline, one red word). Never a slide deck.
 
@@ -48,7 +48,7 @@ flex, lunge, idle. Use the one the narration names.
 | one impressive number | `S.bigStat` in the stage with the figure small in the foot band |
 | right vs wrong technique | the same figure twice (stacked in portrait): `squat` and `squat-bad`, a cross and a check |
 | a routine, sets x reps | `S.setsBadge` / `S.tag` rows landing on their words beside a looping figure |
-| the hardest rep, the breakthrough | `.shake` + `.sweat` + `focusLines` + `cam.punch` on the word |
+| the hardest rep, the breakthrough | `.sweat` + `focusLines` + `cam.punch` on the word |
 | before / after | `build: "soft"` then `build: "lean"` with a `stage.splash` wipe between them |
 
 Vary them; never the same build more than twice in a row.
