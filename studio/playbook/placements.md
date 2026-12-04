@@ -43,7 +43,7 @@ Once a reel declares feed placements, every tool that knows the safe area uses t
 - `kit plan check` and the builder briefs map the zones into the safe box (with 1:1: top 500 to 796, middle 796 to 1157, lower 1157 to 1400) and say so in the hard rules.
 - `kit animatic` draws the crop edges and the safe box, and the hero boxes inside it.
 - `kit scene check` (the template styles) checks every scene against the safe box.
-- `kit qa`, `kit verify` and `kit look` check every text box against it.
+- `kit qa` and `kit verify` check every text box against it.
 - `kit trace` checks each shot's action against the mapped zones.
 
 ## How to build shots that survive every crop

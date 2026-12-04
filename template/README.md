@@ -47,7 +47,7 @@ Two kit guides live in the kit's own folder, not in this copy: [the sticker host
 | `auto-post.md` | how to post approved reels on a schedule for this brand (optional) |
 | `connect.md` | how to connect everything, step by step: Instagram, your Facebook Page, Threads, the publisher and keyword replies (optional) |
 | `dashboard.md` | your content dashboard, a Telegram summary, where to view it and a daily refresh (optional) |
-| `hook-and-review-playbook.md` | the triple hook, the first-frame hook checklist, the reel review and QA before Gate C, and the review after posting |
+| `hook-and-review-playbook.md` | the triple hook, the first-frame hook checklist, watching the reel and the QA before Gate C, and the review after posting |
 | `craft-playbook.md` | what goes on screen: one world, a through-line, a picture for each kind of line; the one table of safe zones and text size |
 | `style-ideas.md` | ideas for future scene styles (the built ones are listed by `kit styles`) |
 
@@ -72,7 +72,6 @@ Two kit guides live in the kit's own folder, not in this copy: [the sticker host
 | `/reel-builder` | turns an idea into a shoot plan without rendering |
 | `/humanizer` | makes text sound like you, not like AI (it rewrites what the `/ig-human` detector flags) |
 | `/reel-factcheck` | re-reads every source, before the script is approved and again on the final |
-| `/reel-review` | checks a draft or final and gives one verdict line |
 | `/reel-predict` | measures a reel, and estimates how it will hold viewers once 8 posted reels have numbers |
 | `/caption-and-hashtags` | caption, up to 5 hashtags picked from what worked, and a line of search keywords |
 | `/cover-thumbnail-brief` | the cover text and look |

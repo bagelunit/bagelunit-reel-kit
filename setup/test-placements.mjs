@@ -56,12 +56,12 @@ print(json.dumps({'one': k.safe_box({}), 'two': k.safe_box(ids=['9:16','4:5']), 
 
 /* ── default-safe: no "placements" key means the very same numbers everywhere ──────────────────────────────────────── */
 {
-  const d = pyEval(`import kitcore as k, qa, look, tracecheck, plan
-print(json.dumps({'qa': qa.SAFE == k.safe_margins({}), 'qa2': qa.SAFE == k.safe_margins({'placements': ['9:16']}), 'look': look.SAFE == k.safe_margins({}),
+  const d = pyEval(`import kitcore as k, qa, tracecheck, plan
+print(json.dumps({'qa': qa.SAFE == k.safe_margins({}), 'qa2': qa.SAFE == k.safe_margins({'placements': ['9:16']}),
  'trace': {z: list(b) for z, b in tracecheck.ZONES.items()} == {z: list(b) for z, b in k.zone_bands({}).items()},
  'plan': plan.zone_band_text({}) is plan.ZONE_BAND and plan.zone_band_text({'placements': ['9:16']}) is plan.ZONE_BAND,
  'multi': [k.multi_placement({}), k.multi_placement({'placements': ['9:16']}), k.multi_placement({'placements': ['4:5']})]}))`);
-  check(d && d.qa && d.qa2 && d.look, 'default: qa and look keep SAFE top 250, bottom 300, left 60, right 120 with no placements or only 9:16');
+  check(d && d.qa && d.qa2, 'default: qa keeps SAFE top 250, bottom 300, left 60, right 120 with no placements or only 9:16');
   check(d && d.trace && d.plan, 'default: trace zones and the plan brief\'s zone text are the old ones');
   check(d && same(d.multi, [false, false, true]), 'default: only a feed placement makes a reel multi-placement');
   const AN = await import(pathToFileURL(path.join(TOOLS, 'animatic.mjs')).href);

@@ -60,4 +60,4 @@ This part is arithmetic on the brand's own file, done by Claude reading the CSV 
 **Honesty:** No invented figures, no industry benchmarks presented as my data. 'Not enough signal' is a valid
 answer.
 
-**Next:** `/reel-review` to check a specific reel against what the numbers say, and `/comment-mining` to see what your audience says about the reels that did well or badly.
+**Next:** `/reel-predict` to measure a specific reel against what the numbers say, and `/comment-mining` to see what your audience says about the reels that did well or badly.

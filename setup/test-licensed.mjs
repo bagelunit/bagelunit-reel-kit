@@ -291,7 +291,7 @@ else {
 /* ── 6. Gate C ───────────────────────────────────────────────────────────────────────────────────────────────────── */
 {
   const gate = (...a) => run(PY, [path.join(tools, 'gate.py'), reel, ...a]);
-  const skips = ['--skip-order', 't', '--skip-facts', 't', '--skip-qa', 't', '--skip-review', 't'];
+  const skips = ['--skip-order', 't', '--skip-facts', 't', '--skip-qa', 't'];
   setReel({ look: { lut: 'warm' }, music: [{ asset: 'clear-skies' }] });
   fs.rmSync(path.join(reel, 'scenes.json'), { force: true });   // earlier groups leave a plan behind; this group is about look and music only
   W(path.join(reel, 'out', 'r1.mp4'), 'a pretend final video');
@@ -328,7 +328,7 @@ else {
 /* ── 6b. generated assets: recorded with tool and label, and the label must be on screen ──────────────────────────── */
 {
   const gate = (...a) => run(PY, [path.join(tools, 'gate.py'), reel, ...a]);
-  const skips = ['--skip-order', 't', '--skip-facts', 't', '--skip-qa', 't', '--skip-review', 't'];
+  const skips = ['--skip-order', 't', '--skip-facts', 't', '--skip-qa', 't'];
   const before = registry().length;
   W(path.join(dl, 'shot.mp4'), 'pretend generated video'); W(path.join(dl, 'still.png'), 'pretend generated image'); W(path.join(dl, 'tune.wav'), 'x');
   // add: the tool is needed, the default labels, the empty label needs a reason, the generated flags are refused on other types

@@ -7,10 +7,10 @@ network; it changes nothing except the one file --write names.
 Sources:
   a  the GAP and PART rows of studio/playbook/capability-map.md (the table is parsed, so adding a row adds a queue item)
   b  the brand's own results: brand/learnings.json (kit learn): choices never varied, and the weakest patterns and hooks
-  c  the failure ledger across the brand's reels: every reel's build/verify.json, trace.json, look.json, fix-rounds*.json and script-score.json.
+  c  the failure ledger across the brand's reels: every reel's build/verify.json and trace.json.
      The same check failing in 2 or more reels is a KIT gap (fix the tool, playbook or style), not a reel problem; a check that failed in one reel
      only is listed as a reel problem. Ranked by how many reels, then by points. Points: a scored criterion costs what it lost (weight minus points);
-     a verify FAIL counts 5, a WARN 1, a trace or look ERROR 3 and WARN 1 (a stated weight, not a measured one).
+     a verify FAIL counts 5, a WARN 1, a trace ERROR 3 and WARN 1 (a stated weight, not a measured one).
 Output: a ranked list, each item with its evidence ("the clear-aloud score lost 4.0 points in 3 of 4 reels") and a suggested owner: kit tool,
 playbook, style or brand. --write puts it in <brand>/brand/gaps.md, or studio/GAPS.md outside a brand folder.
 """
@@ -25,7 +25,7 @@ import kitcore            # noqa: E402
 
 TOOL = 'gaps'
 MAP = HERE.parent / 'playbook' / 'capability-map.md'
-POINTS = {'verify': {'FAIL': 5, 'WARN': 1}, 'trace': {'ERROR': 3, 'WARN': 1}, 'look': {'ERROR': 3, 'WARN': 1}}
+POINTS = {'verify': {'FAIL': 5, 'WARN': 1}, 'trace': {'ERROR': 3, 'WARN': 1}}
 TOOL_CHECKS = {'render', 'plan', 'pace', 'effort', 'lint', 'scenes', 'trace', 'qa', 'spec', 'loudness', 'sync'}
 STYLE_CHECKS = {'motion', 'text', 'frozen', 'black'}
 
@@ -83,15 +83,6 @@ def failures_of(reel):
         if key not in rows or pts > rows[key][2]:
             rows[key] = (key, label, float(pts), owner, detail)
 
-    sc = j(b / 'script-score.json')
-    if sc:
-        for c in ((sc.get('retention') or {}).get('checks') or []):
-            try:
-                lost = float(c.get('weight', 0)) - float(c.get('points', 0))
-            except (TypeError, ValueError):
-                continue
-            if lost >= 0.5:
-                add(f'score:{c.get("id") or c.get("name")}', f'the {c.get("name") or c.get("id")} score', lost, 'playbook', str(c.get('detail') or '')[:120])
     v = j(b / 'verify.json')
     if v:
         for c in v.get('checks') or []:
@@ -105,32 +96,6 @@ def failures_of(reel):
             lv = str((f or {}).get('level', '')).upper()
             if lv in POINTS['trace']:
                 add(f'trace:{f.get("kind")}', f'the trace finding "{f.get("kind")}"', POINTS['trace'][lv], 'style', str(f.get('message') or '')[:120])
-    lk = j(b / 'look.json')
-    if lk:
-        probs = lk.get('problems') or lk.get('issues') or lk.get('findings') or []
-        for x in probs if isinstance(probs, list) else []:
-            if isinstance(x, dict):
-                kind = str(x.get('kind') or x.get('check') or x.get('issue') or x.get('message') or 'issue')
-                lv = str(x.get('level', 'ERROR')).upper()
-                msg = str(x.get('message') or x.get('issue') or kind)
-            else:
-                kind = msg = str(x)
-                lv = 'ERROR'
-            key = ' '.join(re.sub(r'[^a-z ]', '', kind.lower()).split()[:4]) or 'issue'
-            add(f'look:{key}', f'the visual review finding "{key}"', POINTS['look'].get(lv, 3), 'style', msg[:120])
-    for name in ('fix-rounds.json', 'fix-rounds-build.json'):
-        led = j(b / name)
-        rounds = [r for r in (led or {}).get('rounds', []) if isinstance(r, dict)]
-        if rounds:
-            last = rounds[-1]
-            try:
-                gap = max(0.0, float(last.get('bar') or 80) - float(last.get('retention', last.get('score', 0))))
-            except (TypeError, ValueError):
-                gap = 0.0
-            if gap > 0:
-                kind = 'script' if name == 'fix-rounds.json' else 'build'
-                add(f'loop:{kind}', f'the {kind} fix loop ending under the bar', gap, 'kit tool' if kind == 'build' else 'playbook',
-                    f'{len(rounds)} rounds, ended {gap:g} points under')
     return list(rows.values())
 
 

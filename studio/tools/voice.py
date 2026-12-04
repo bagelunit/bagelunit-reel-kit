@@ -308,31 +308,7 @@ def gate_guard(project, flags):
     if why and not skip:
         fail(TOOL, why + ' (Only the owner goes ahead anyway, with  --before-gate-a "reason".)')
     if why and skip:
-        # The override pays for a voice before Gate A, but never for a script that has not reached the bar: a voice at 86 is the start of
-        # every later problem (a cold read, timings, cuts and review fingerprints all break at the first edit after it). To pay anyway the
-        # owner says so a second time, with  --below-bar "reason".
-        weak = below_bar_problem(project)
-        if weak and not flags.get('below-bar'):
-            fail(TOOL, weak + ' Fix the script first (kit fix <reel> status). Only the owner pays for a voice below the bar, with  --before-gate-a "reason" --below-bar "reason".')
-        if weak:
-            print(f'voice: paying below the bar, owner override: {flags.get("below-bar")}', file=sys.stderr)
         print(f'voice: paying before Gate A, owner override: {skip}', file=sys.stderr)
-
-
-def below_bar_problem(project):
-    """'' when the recorded script score is for THIS script and passes; else a sentence saying why not."""
-    try:
-        sc = json.loads((Path(project) / 'build' / 'script-score.json').read_text(encoding='utf-8'))
-    except (OSError, ValueError):
-        return 'There is no script score for this script yet (kit score <reel>).'
-    try:
-        from score import text_hash
-        cur = text_hash((Path(project) / 'script.txt').read_text(encoding='utf-8'))
-    except Exception:
-        cur = ''
-    if sc.get('script') and cur and sc['script'] != cur:
-        return 'The script score on file is for other words (kit score <reel>).'
-    return '' if sc.get('result') == 'PASS' else f'The script has not reached the bar ({sc.get("result", "no result")}).'
 
 
 SOURCE = {}          # what the last record() learned about who spoke (voice_source.json)

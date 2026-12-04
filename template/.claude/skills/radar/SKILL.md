@@ -35,7 +35,7 @@ Read the Gaps part: a format whose hit rate beats the niche's overall rate while
 Then `kit radar brief --format <id>`.
 
 ## 4. Make it
-Follow the brief: `/viral-hook-writer` (the hook in the brand's own voice, ladder shape), `/reel-scripter`, then the gates as usual (`kit fix`, `kit gate`; `kit format` and `kit pick` choose the format timeline and the style). Use only cleared facts (`brand/facts.md`). Record `"radar_format": "<id>"` in the reel's `reel.json` so `kit radar` counts it as used.
+Follow the brief: `/viral-hook-writer` (the hook in the brand's own voice, ladder shape), `/reel-scripter`, then the gates as usual (`kit gate`; `kit format` and `kit pick` choose the format timeline and the style). Use only cleared facts (`brand/facts.md`). Record `"radar_format": "<id>"` in the reel's `reel.json` so `kit radar` counts it as used.
 
 ## 5. Post it as a trial and read it
 `/reel-posting` with the trial option (the brand's yes to its time and platforms, as always). Read it with `/reel-loop` after 72 hours and 500 views, add its numbers to `brand/insights.csv`, run `kit learn`, and say whether it beat the brand's own normal (the same 2x test on the brand's own median). One reel is a signal, not a rule.

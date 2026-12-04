@@ -1,6 +1,6 @@
 # Script rules (write the first draft to these, so it passes the first time)
 
-Read this before drafting. Every rule below comes from one of two places: public evidence about Reels, TikTok and Shorts (tagged **E**, with how strong it is), or something the kit's own fresh readers marked down again and again (tagged **KIT**). Advice with no data behind it is tagged **UNPROVEN**: it is allowed as a style choice, never written up as a fact, and the kit's own numbers (`kit learn`) decide whether it stays. Research read 2026-12-03; platforms change these rules, so re-check a rule before building on it.
+Read this before drafting. Every rule below comes from one of two places: public evidence about Reels, TikTok and Shorts (tagged **E**, with how strong it is), or something that kept going wrong in the kit's own reels (tagged **KIT**). Advice with no data behind it is tagged **UNPROVEN**: it is allowed as a style choice, never written up as a fact, and the kit's own numbers (`kit learn`) decide whether it stays. Research read 2026-12-03; platforms change these rules, so re-check a rule before building on it.
 
 ## What the platforms reward
 - **E (platform statement, early 2025):** Instagram's head named three Reels signals: watch time, likes per reach and sends per reach. Sends count more for people who do not follow you, likes more for followers. Weights are not published, so any "a send is worth five likes" figure is made up.
@@ -29,7 +29,7 @@ Read this before drafting. Every rule below comes from one of two places: public
 10. **Every item is: header, a picture of the problem, the fix.** Same three beats in the same order, so the viewer learns the pattern by item two and watches for the fix.
 11. **The cause line comes after the example, not before it.** A reader who has not yet seen the example does not know what "the list of steps" is. Open with the stake, show the example, then name the cause.
 12. **The close lands on a result or an action the frame can show**, not on "fix these three this week". End on the one thing to do, with the takeaway the brief named. **KIT**.
-13. **Length: 125 to 135 words for 45 seconds.** Longer than that and pace is marked down (a fast voice also makes the captions run past 17 characters a second). The median top reel in the public data runs 45 to 60 seconds, so there is no gain in going shorter than the idea needs. **E (correlational)**.
+13. **Length: 125 to 135 words for 45 seconds.** Longer than that and the pace runs fast (a fast voice also makes the captions run past 17 characters a second). The median top reel in the public data runs 45 to 60 seconds, so there is no gain in going shorter than the idea needs. **E (correlational)**.
 14. **Sentences of 6 to 14 words.** Four-word fragments in a row read as choppy. Item headers ("Mistake two: no alarm.") are the one exception.
 
 ## The ending and the ask
@@ -37,18 +37,6 @@ Read this before drafting. Every rule below comes from one of two places: public
 16. **Do not make "comment WORD" the whole ask.** Instagram's 2024 guidance says content that explicitly demands comments, shares or tags with a specific word is not recommended, though it also said automated-DM tools are allowed and earnest lead engagement is not bait. Put the keyword in the caption's second or third line and in the first comment (the kit's `playbook/explainer.md` already says so). A real keyword DM needs a qualifying action first, a 24-hour window and an approved tool.
 17. **A seamless loop only helps clips of about 7 seconds or less** (replays up about 19 % in one Facebook dataset). Do not bend a 45-second explainer into a loop.
 18. **Never a CTA that breaks the last line.** The ask is the last spoken sentence and the last frame; nothing after it.
-
-## Writing three drafts and keeping the best
-Do not rewrite one draft round after round. Write three that differ in the thesis or the running example, and run them side by side:
-```
-kit fix <reel> candidates init 3        make build/candidates/c1..c3
-  (write each cK/script.txt; kit script must pass on each)
-  one fresh cold reader per draft, started together, each writing cK/coldread.md from cK/script.txt only
-  one fresh blind judge per draft, started together, each writing cK/script-judgment.json
-kit fix <reel> candidates status        score all three
-kit fix <reel> candidates pick          copy the best into script.txt
-```
-Voice only after the picked script scores 80 or more. After the voice, the words never change (`kit verify` fails if script.txt no longer matches what was voiced).
 
 ## What is not known yet (test it, do not assert it)
 No platform publishes retention by length, cut rate or caption style. There is no independent evidence for the triple hook (the owner's own method), for the number-in-the-first-line habit, or for faceless motion-graphic first frames. The kit records hook type, length, cut rate and ask on every reel so `kit learn` can say, per brand, what its own audience does.

@@ -17,7 +17,7 @@ metadata:
 # Humanizer
 
 Input: text or a file path. Output: the rewritten text and a short list of
-what changed. Next step: the caller's next step (for a script, `/script-score`).
+what changed. Next step: the caller's next step (for a script, `kit script`).
 
 How it relates to `/ig-human`: `/ig-human` detects and gives the score (the Gate A must-pass). This skill rewrites
 what was flagged. Run `/ig-human` again afterwards to confirm the score.

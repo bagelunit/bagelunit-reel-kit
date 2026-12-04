@@ -9,8 +9,8 @@ How the BagelUnit Reel Kit decides what to make, how it makes it, and the rules 
 - **Account mix:** 4 direct (your niche, a bit ahead), 4 adjacent (same audience, other topic), 2 to 4 big ones for format ideas. Stay within about 10x of your follower count.
 - **Look, don't scrape:** read reels in the browser at human speed. Scraping services stay off unless the brand owner turns them on.
 - **The triple hook:** every hook is built in three beats, in order. Context: the first line says what the video is about, at once, in the voice, the picture and the text. Lean: proof or a number, a specific pain or benefit, or something unexpected makes the viewer curious in one direction. Contrarian snapback: a true turn pulls them onto another path, which the reel then pays off. Read the first one or two sentences alone: context, lean and snapback, or rewrite.
-- **Hooks:** `/viral-hook-writer` writes 10 per idea and marks the top 3; the rules (including any score) live in that skill. Flags: a hook over 3 s, a beat long enough to leave, lines with nothing concrete, no loop back.
-- **Weekly loop:** monthly research, Monday plan, each reel scored, caption check (first 125 characters), Sunday review.
+- **Hooks:** `/viral-hook-writer` writes 10 per idea and marks the top 3; the rules live in that skill. Flags: a hook over 3 s, a beat long enough to leave, lines with nothing concrete, no loop back.
+- **Weekly loop:** monthly research, Monday plan, each reel watched, caption check (first 125 characters), Sunday review.
 
 ## 2. How a reel is made
 
@@ -29,7 +29,7 @@ How the BagelUnit Reel Kit decides what to make, how it makes it, and the rules 
 ## 3. Craft ideas built in
 
 - Captions where the accent word lands a beat before it is spoken.
-- An automatic motion score with a flat-moment finder (the `pace` gate).
+- An automatic motion measure with a flat-moment finder (`kit pace`, information only).
 - A banned-openers list and a banned corporate-words list for scripts.
 - A "find the one object that explains the idea" step (the concept card).
 - Sparse sound effects with ducking, mastered for Instagram; real recordings instead of synthesised ones (the real-sound step).

@@ -14,7 +14,7 @@ metadata:
 
 # Licensed assets: record every download, use it by id, never commit it
 
-Inputs: a file the owner downloaded by hand (from Uppbeat, which we suggest and which has no API, or from any other source they have rights to), or a reel that should use one. Outputs: an entry in `brand/licensed/assets.json`, the file in `brand/licensed/<type>/`, and a line in `reel.json` or `scenes.json`. Next step: `kit licensed check <reel>`, then `/reel-review`.
+Inputs: a file the owner downloaded by hand (from Uppbeat, which we suggest and which has no API, or from any other source they have rights to), or a reel that should use one. Outputs: an entry in `brand/licensed/assets.json`, the file in `brand/licensed/<type>/`, and a line in `reel.json` or `scenes.json`. Next step: `kit licensed check <reel>`, then Gate C.
 
 Any licensed source is fine; Uppbeat is what we use and suggest. Record where each file came from (`--source`, `--plan`, `--url`) so its licence can be shown later. Never download for the owner, and never commit the media (the brand's `.gitignore` keeps it out; `assets.json` stays tracked). `brand/licensed/README.md` explains the download by hand.
 

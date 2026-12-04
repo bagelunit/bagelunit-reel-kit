@@ -1,10 +1,10 @@
 # Hook and review playbook
 
-These checklists sharpen the research, hook, script, plan, review and readout steps. They go with the reel skills in this folder's `.claude/skills/`. The skills' numbers come from one account in one niche, so treat every number below as a hypothesis to test against the brand's own median, not as a law.
+These checklists sharpen the research, hook, script, plan and readout steps. They go with the reel skills in this folder's `.claude/skills/`. The skills' numbers come from one account in one niche, so treat every number below as a hypothesis to test against the brand's own median, not as a law.
 
 ## 0. The triple hook: how every hook is written 
 
-The hook is the first one or two sentences of a reel. BagelUnit's triple hook builds them in three beats, always in this order: the viewer buys into the topic at once, leans in out of curiosity, and is then snapped back in another direction. Do all three and the hook is very hard to scroll past. Every hook the kit writes (`/viral-hook-writer`, `/reel-scripter`, the engine's script step) uses it, and `/reel-review` checks it.
+The hook is the first one or two sentences of a reel. BagelUnit's triple hook builds them in three beats, always in this order: the viewer buys into the topic at once, leans in out of curiosity, and is then snapped back in another direction. Do all three and the hook is very hard to scroll past. Every hook the kit writes (`/viral-hook-writer`, `/reel-scripter`, the engine's script step) uses it.
 
 **1. Context: say what the video is about, immediately.** This is the basic step, and many people still get it wrong. Viewers only watch content they have a stake in, so the first line must make clear what the video is about. Set the context in all three places if you can: say it in the voice, show it in the picture, and write it on screen or in the caption. It must land at once: in our data, even moving the context to the back half of the first sentence raises the skip rate sharply. Priority number one is immediate context.
 
@@ -132,9 +132,9 @@ Optional, once a brand has steady views. Two hooks with different mechanisms (no
 
 Use `/analytics-readout`: judge every figure against the brand's own median, name the one metric that matters for the reel's goal, and diagnose where it broke. A drop at about 3 s is a hook problem, around 12 s a middle problem, at the end a CTA problem. Give two actions, not twelve, and say plainly what the data cannot tell. Never use an outside benchmark as if it were our data.
 
-## 10b. Reel review and reel QA before Gate C
+## 10b. Watch the reel, and the reel QA before Gate C
 
-`/reel-review` checks a built reel on its real frames and numbers: seven must-pass checks (facts, words match, frame 0 and the hook, safe zones and size, handle and payoffs, sound, honesty) and eight scored checks from 1 to 5. It ends in one verdict line with a score out of 100: meets the bar (every must-pass passes and the score is 80 or more) or not ready. Below 80 the reel is redone and reviewed again until it reaches 80, and Gate C refuses a lower score. The verdict line goes in `approvals.md` next to Gate C. Scores do not go into `brand/log.md`: the log holds posted reels only, and `/reel-posting` adds the row once the owner confirms the reel went out. A reel that is not ready does not go to the approver as it is. Below 80 it is redone; only the owner can override this, with `--skip-review "reason"`.
+There is no score and no automated review. The person watches the finished reel on a phone, with the sound on, and decides if they like it: Gate C is their yes. `kit present` shows what the kit measured and flagged (information only) next to the video. Look at the frame-0 hook, the safe zones, the handle and payoffs, the sound and whether every claim is true; if something is wrong, fix it and watch again. Nothing about the reel goes into `brand/log.md` until it is posted: the log holds posted reels only, and `/reel-posting` adds the row once the owner confirms the reel went out.
 
 Also run the reel QA on the exact video: `python3 scripts/qa/gate_qa.py <slug>`. It reads the pixels for the frame-0 hook, text in the bottom 300 px or right 120 px, and text size, and Gate C is refused until it passes for the file on disk. If no text reader is installed on the computer, it says so; say so to the owner too.
 

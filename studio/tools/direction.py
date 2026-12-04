@@ -28,7 +28,7 @@ What each voice gets (an unsupported marker is dropped and named in build/voice_
     unless the engine did it, applies {slow}/{fast} by stretching those words' audio. words.json always lists the written words.
 
 Gate A and the credit guard: the Gate A script fingerprint (spoken_hash) is taken on the CLEAN words, so changing only the
-direction never asks for a new script review. The credit guard hashes the text actually sent to a paid voice, so a direction
+direction never asks for Gate A again. The credit guard hashes the text actually sent to a paid voice, so a direction
 change is a new take (it is paid for, on purpose). A script with no markup is sent exactly as before.
 """
 import hashlib, json, re, sys

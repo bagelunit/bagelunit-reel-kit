@@ -16,7 +16,7 @@
     {
       "id": "script",
       "title": "Hook and script",
-      "builtin": "kit hook, kit script, kit score, kit direct (all code, no outside tool)",
+      "builtin": "kit hook, kit script, kit direct (all code, no outside tool)",
       "options": []
     },
     {

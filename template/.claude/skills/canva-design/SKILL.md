@@ -15,7 +15,7 @@ metadata:
 
 # Canva design: make it, export it, import it, check it, redo it
 
-Inputs: the reel folder and, for a cover, `/cover-thumbnail-brief` (or the words in the request). Outputs: `build/canva/<kind>-<n>.png`, the provenance in `build/canva.json`, and for a cover `out/cover.jpg` with `build/cover-crops.jpg`. Next step: `/caption-and-hashtags`, then `/reel-review`.
+Inputs: the reel folder and, for a cover, `/cover-thumbnail-brief` (or the words in the request). Outputs: `build/canva/<kind>-<n>.png`, the provenance in `build/canva.json`, and for a cover `out/cover.jpg` with `build/cover-crops.jpg`. Next step: `/caption-and-hashtags`, then `kit present`.
 
 The Canva tools belong to Claude's own connector (names like `mcp__claude_ai_Canva__create-design`). If they are not there, say so in one line, run `kit cover <reel>` (the kit's own cover) and stop: the reel never depends on Canva. Otherwise run all of it yourself. Do not ask the owner to open Canva, export, download or upload.
 

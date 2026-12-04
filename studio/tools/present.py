@@ -7,15 +7,15 @@ Local files only, no network.
 
 The card, in this order (anything stale comes first):
   STALE      the video is older than the plan, the script, reel.json, the voice or the shots it is drawn from (then the rest may describe another video)
-  video      path, length, size; the first 12 hex of its fingerprint (the one a review line and Gate C carry)
+  video      path, length, size; the first 12 hex of its fingerprint (the one Gate C carries)
   gates      A, B and C: recorded by hand or by the autopilot ([AUTOPILOT]); every owner override with its reason
-  scores     the script retention score (build/script-score.json) and the human score, the review line, the verify verdict (build/verify.json
-             table), the visual review (build/look.json), the trace hit rate (build/trace.json), the sound plan cues (build/soundplan.json)
+  measured   what the kit measured, as information and never as a grade: the verify table (build/verify.json), the trace hit rate
+             (build/trace.json), the sound plan cues (build/soundplan.json)
   spend      what paid connector jobs cost against the brand's ceiling (build/spend.json)
   files      caption (out/caption.txt), first comment, cover (out/cover.jpg)
   made as    the format and the style, and why (format-brief.md, reel.json)
-  UNDER THE BAR  an honest list of everything that passed only by an override or a converged loop, every WARN or FAIL left in verify,
-                 look or trace, a review under 80, skipped checks, estimated word timings. Empty = "nothing".
+  FLAGGED    what the kit's measurements flagged (a WARN or FAIL left in verify or trace, an override, skipped checks, estimated word
+             timings). Empty = "nothing". Nothing here blocks anything: the person watches the reel and decides.
 """
 import datetime
 import json
@@ -30,8 +30,7 @@ import kitcore            # noqa: E402
 TOOL = 'present'
 SOURCES = ('script.txt', 'visual-plan.json', 'reel.json', 'build/words.json', 'audio/vo.mp3', 'timeline.js', 'cuts.js', 'scenes.js', 'scenes.json')
 SOURCE_GLOBS = ('scenes/**/*.js', 'shots/**/*.js', 'lib/**/*.js')
-OVERRIDE_LABELS = ('FACTS NOT RE-CHECKED', 'SCRIPT REVIEW BELOW THE BAR', 'HUMAN SCORE UNDER THE FLOOR', 'GATE ORDER SKIPPED', 'VISUAL PLAN NOT CHECKED',
-                   'VERIFY NOT PASSED', 'QA NOT PASSED', 'REVIEW BELOW THE BAR')
+OVERRIDE_LABELS = ('FACTS NOT RE-CHECKED', 'GATE ORDER SKIPPED', 'VISUAL PLAN NOT CHECKED', 'QA NOT PASSED')
 
 
 def jread(p):
@@ -84,40 +83,6 @@ def gate_state(text):
     return out
 
 
-def human(p):
-    try:
-        import score as sc
-        raw = (p / 'script.txt').read_text(encoding='utf-8')
-        got = sc.human_for(raw, p)
-        if got:
-            return {'score': round(float(got[0]), 1), 'floor': float(got[1])}
-    except Exception:
-        pass
-    return None
-
-
-def look_state(p):
-    d = jread(p / 'build' / 'look.json')
-    if d is None:
-        return {'present': False, 'verdict': 'not done', 'problems': [], 'detail': 'not done (no build/look.json: the frames of the final were not looked at)'}
-    counts = d.get('counts') if isinstance(d.get('counts'), dict) else None
-    if counts is not None:                              # the shape kit look record writes: {counts: {critical, major, minor}, sheets_reviewed, objective}
-        c, m, mi = (int(counts.get(k) or 0) for k in ('critical', 'major', 'minor'))
-        obj = d.get('objective') if isinstance(d.get('objective'), dict) else {}
-        oerr = int(obj.get('errors') or 0) if isinstance(obj.get('errors'), (int, float)) else 0
-        verdict = 'FAIL' if (c or m or oerr) else 'WARN' if mi else 'PASS'
-        sheets = d.get('sheets_reviewed')
-        probs = [f'[{f.get("severity")}] {f.get("time")} s {f.get("category")}: {str(f.get("what", ""))[:110]}' for f in (d.get('findings') or []) if isinstance(f, dict)]
-        return {'present': True, 'verdict': verdict, 'problems': probs,
-                'detail': f'{verdict}: {c} critical, {m} major, {mi} minor open' + (f'; {sheets} sheets reviewed by a fresh reviewer' if sheets else '')}
-    verdict = str(d.get('result') or d.get('status') or d.get('verdict') or '?').upper()
-    probs = d.get('problems') or d.get('issues') or d.get('findings') or []
-    probs = [x if isinstance(x, str) else (x.get('message') or x.get('issue') or json.dumps(x)) if isinstance(x, dict) else str(x) for x in probs] if isinstance(probs, list) else []
-    n = d.get('frames') or d.get('frames_checked')
-    n = len(n) if isinstance(n, list) else n
-    return {'present': True, 'verdict': verdict, 'problems': probs, 'detail': f'{verdict}' + (f', {n} frames looked at' if n else '') + (f', {len(probs)} problem(s)' if probs else '')}
-
-
 def spend_state(p):
     try:
         import spend
@@ -148,29 +113,19 @@ def collect(p):
     video, kind = pick_video(p)
     text = (p / 'approvals.md').read_text(encoding='utf-8') if (p / 'approvals.md').is_file() else ''
     cfg = kitcore.reel_settings(p)
-    sc = jread(p / 'build' / 'script-score.json') or {}
-    ret = sc.get('retention') if isinstance(sc.get('retention'), dict) else {}
     ver = jread(p / 'build' / 'verify.json')
     tr = jread(p / 'build' / 'trace.json')
     sp = jread(p / 'build' / 'soundplan.json')
-    fix = jread(p / 'build' / 'fix-rounds.json') or {}
-    rounds = [r for r in fix.get('rounds', []) if isinstance(r, dict)]
-    reviews = re.findall(r'^\s*(?:[-*]\s*)?(Review:.*)$', text, re.M)
-    review = reviews[-1].strip() if reviews else ''
-    r_score = kitcore.review_score(review) if review else None
     gates = gate_state(text)
     d = {'reel': p.name, 'path': str(p), 'stale': stale_reasons(p, video), 'gates': gates}
     d['video'] = {'path': str(video) if video else None, 'kind': kind, 'seconds': round(length_of(video), 1) if video else None,
                   'bytes': video.stat().st_size if video else None, 'sha12': kitcore.file_sha256(video)[:12] if video else None}
-    d['script_score'] = {'retention': ret.get('score'), 'bar': ret.get('bar', kitcore.MIN_SCORE), 'human': human(p)}
-    d['review'] = {'line': review, 'score': r_score}
     if ver:
         rows = [c for c in ver.get('checks', []) if isinstance(c, dict)]
         d['verify'] = {'result': str(ver.get('result', '?')).upper(), 'rows': [{'name': c.get('name'), 'status': str(c.get('status', '')).upper(), 'detail': c.get('detail', '')} for c in rows],
                        'for_this_video': bool(video) and ver.get('video_sha256') == kitcore.file_sha256(video)}
     else:
         d['verify'] = None
-    d['look'] = look_state(p)
     d['trace'] = {'hit_rate': tr.get('hit_rate'), 'result': str(tr.get('result', '')).upper(), 'hit': tr.get('beats_hit'), 'total': tr.get('beats_total')} if tr else None
     d['sound'] = {'cues': len(sp.get('cues') or []), 'result': str(sp.get('result', '')).upper()} if sp else None
     d['spend'] = spend_state(p)
@@ -184,28 +139,6 @@ def collect(p):
     under = []
     for o in gates['overrides']:
         under.append(f'{o["what"].lower()}: passed only by an override ({"autopilot" if o["by"] == "autopilot" else "the owner"}): {o["reason"] or "no reason recorded"}')
-    if rounds:
-        last = rounds[-1]
-        try:                                              # judge the script that is IN script.txt now, not whichever round ran last
-            cur = kitcore.spoken_hash(p / 'script.txt')
-            same = next((r for r in rounds if str(r.get('hash')) == str(cur)), None)
-            if same:
-                last = same
-        except Exception:
-            pass
-        try:
-            s, b = float(last.get('retention')), float(last.get('bar') or kitcore.MIN_SCORE)
-            if s < b:
-                under.append(f'script retention score {s:g}, under the bar of {b:g} (the fix loop ended after {len(rounds)} rounds without reaching it)')
-        except (TypeError, ValueError):
-            pass
-    elif d['script_score']['retention'] is not None and float(d['script_score']['retention']) < float(d['script_score']['bar'] or 80):
-        under.append(f'script retention score {d["script_score"]["retention"]:g}, under the bar of {d["script_score"]["bar"]:g}')
-    h = d['script_score']['human']
-    if h and h['score'] < h['floor']:
-        under.append(f'human score {h["score"]:g}, under the floor of {h["floor"]:g}')
-    if r_score is not None and r_score < kitcore.MIN_SCORE:
-        under.append(f'review {r_score:g}/100, under {kitcore.MIN_SCORE}')
     if d['verify']:
         for c in d['verify']['rows']:
             if c['status'] in ('WARN', 'FAIL'):
@@ -214,12 +147,6 @@ def collect(p):
             under.append('verify was run on a different file than this video: run  kit verify <reel> --final  again')
     else:
         under.append('kit verify has not been run (no build/verify.json)')
-    if d['look']['present']:
-        if d['look']['verdict'] not in ('PASS', 'OK', 'CLEAN'):
-            under.append(f'visual review: {d["look"]["detail"]}')
-        under += [f'look: {x}' for x in d['look']['problems'][:5] if d['look']['verdict'] in ('PASS', 'OK', 'CLEAN')]
-    else:
-        under.append('the visual review was not done (no build/look.json)')
     if d['trace'] and d['trace']['result'] == 'FAIL':
         under.append('trace: beats do not land on their words (FAIL)')
     for s in d['spend']:
@@ -228,7 +155,7 @@ def collect(p):
     vs = jread(p / 'build' / 'voice_source.json') or {}
     if vs.get('timings') == 'estimated':
         under.append('word times are estimated (the free built-in voice): cuts and captions have less room')
-    d['under_the_bar'] = under
+    d['flagged'] = under
     return d
 
 
@@ -250,13 +177,9 @@ def card(d):
     for o in g['overrides']:
         L.append(f'- Override ({o["by"]}): {o["what"]}: {o["reason"] or "no reason recorded"}')
     L.append('')
-    s = d['script_score']
-    L += ['## Scores', f'- Script retention score: ' + (f'{s["retention"]:g} (bar {s["bar"]:g})' if s['retention'] is not None else 'not scored'),
-          '- Human score: ' + (f'{s["human"]["score"]:g} (floor {s["human"]["floor"]:g})' if s['human'] else 'n/a'),
-          '- Review: ' + (d['review']['line'] or 'none recorded')]
+    L += ['## Measured (information, not a grade)']
     ver = d['verify']
     L.append('- Verify: ' + (f'{ver["result"]} ({len(ver["rows"])} checks)' + ('' if ver['for_this_video'] else ', NOT for this video') if ver else 'not run'))
-    L.append(f'- Visual review: {d["look"]["detail"]}')
     t = d['trace']
     L.append('- Trace: ' + (f'beats on time {t["hit"]}/{t["total"]}' + (f' ({float(t["hit_rate"]) * (100 if float(t["hit_rate"]) <= 1 else 1):.0f}%)' if t['hit_rate'] is not None else '') + f', {t["result"]}' if t else 'not run'))
     L.append('- Sound plan: ' + (f'{d["sound"]["cues"]} cues, {d["sound"]["result"]}' if d['sound'] else 'none'))
@@ -271,9 +194,9 @@ def card(d):
     L += ['## Made as', f'- Format: {m["format"] or "not recorded"}; style: {m["style"] or "not recorded"}' + (f' ({m["why"]})' if m['why'] else '')]
     if m['format_brief']:
         L.append(f'- Why this format (from {m["format_brief_path"]}): ' + ' '.join(m['format_brief'].split())[:300])
-    L += ['', '## Still under the bar']
-    L += [f'- {x}' for x in d['under_the_bar']] or ['- nothing: every check passed on its own']
-    L += ['', '---', 'Gate C is the owner\'s yes to this card: `kit gate <reel> record --gate C`. This card never records a gate.']
+    L += ['', '## Flagged by the kit (nothing here blocks anything)']
+    L += [f'- {x}' for x in d['flagged']] or ['- nothing']
+    L += ['', '---', 'Watch it. If you like it, say yes: Gate C is `kit gate <reel> record --gate C`. This card never records a gate.']
     return '\n'.join(L) + '\n'
 
 

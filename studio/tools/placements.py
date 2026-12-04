@@ -13,7 +13,7 @@ What a crop cannot do is move text: text that sits outside a placement's text ar
 placement with a box outside it is REFUSED with the shot, the time, the box and the fix ("move it inside y A..B"), unless --force.
 The engine's own chrome (the print chapter tag and handle row at the top) may drop out of a crop whole; it is refused only when the
 crop edge cuts through it. A reel that declares its placements (reel.json "placements": ["9:16", "4:5", "1:1"]) is checked against
-the same area by kit qa, kit plan, kit look, kit trace, kit animatic and kit scene check while it is built, so it survives every crop.
+the same area by kit qa, kit plan, kit trace, kit animatic and kit scene check while it is built, so it survives every crop.
 
   check   the box check only, nothing written. Exit 1 when a placement would be refused.
   crop    the check, then ffmpeg crops the final (out/<name>.mp4, else the newest out/*.mp4) to out/placements/<name>-4x5.mp4 and

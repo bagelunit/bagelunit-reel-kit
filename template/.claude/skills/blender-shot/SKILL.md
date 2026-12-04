@@ -23,7 +23,7 @@ The owner sees each new subject (a mascot, a product, an object) before its firs
 For a shot in the visual plan, `kit blender-fit reels/<slug>` says which shots earn Blender and which stay code, and `kit blender reels/<slug> plan|clay|still|test|render|check --shot <id>` builds it staged (a grey clay still first, then colour, one test frame, then the full RGBA sequence) and proves it by numbers, with every beat on its spoken word. The engine ships 13 recipes (`kit blender recipes`). `playbook/blender-hybrid.md` is the architecture. The flow below is the older, by-hand route, still valid for a one-off.
 
 ## Before you start
-Inputs: the brief and the reel folder. Output: a transparent clip in `reels/<slug>/build/3d/`. Next step: join it to the scene, then `/reel-review`.
+Inputs: the brief and the reel folder. Output: a transparent clip in `reels/<slug>/build/3d/`. Next step: join it to the scene, then render and watch it.
 - The shell scripts need bash (Mac, Linux). On Windows, use Git Bash or WSL, or run the ffmpeg and Blender commands directly (see `brand/library/3d/blender_shot.sh` for the exact arguments).
 - Blender is a free tool we suggest, never a requirement: check `blender --version` (Mac: `brew install --cask blender`; others: blender.org; Blender 5.1 or
   newer). If it is somewhere else, set `BLENDER_PATH`. Without it, say so and stop; the rest of the reel does not need it. The owner may also connect or use any other 3D tool they like.

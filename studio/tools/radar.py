@@ -218,7 +218,7 @@ def brief(brand, fid, res):
     sec = next((x for x in data['formats'] if x['id'] == 'explainer'), None)
     if sec:
         L += ['', '## Shape (an organic explainer; use `kit format` if this is an ad or a UGC reel)', ''] + [f'- {n} ({int(s * 100)}%): {j}' for n, s, j in sec['sections']]
-    L += ['', '## Next', '', '1. `/viral-hook-writer` with this brief for the hook, in the ladder shape (`kit hook`).', '2. `/reel-scripter`, then the gates as usual (`kit fix`, `kit gate`).', '3. Post it as a trial reel (`/reel-loop`), read it after 72 hours and 500 views, and record whether it beat your normal (`kit learn`).']
+    L += ['', '## Next', '', '1. `/viral-hook-writer` with this brief for the hook, in the ladder shape (`kit hook`).', '2. `/reel-scripter`, then the gates as usual (`kit gate`).', '3. Post it as a trial reel (`/reel-loop`), read it after 72 hours and 500 views, and record whether it beat your normal (`kit learn`).']
     return '\n'.join(L) + '\n'
 
 

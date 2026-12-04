@@ -1,7 +1,0 @@
-Your invoices can send themselves, and most freelancers never switch it on.
-It takes two minutes, and it stops you chasing late clients.
-Open Settings, then Billing, then Automations, then Recurring Invoices.
-Go to app.invoicely.com/settings/auto and paste your API token into the webhook field.
-Set the reminder to three days before the due date.
-Now every client gets the invoice and the nudge without you.
-Save this for your next billing day.

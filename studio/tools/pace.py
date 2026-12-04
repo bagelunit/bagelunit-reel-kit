@@ -181,7 +181,7 @@ def check_motion(project, video, mode, reel):
         print('  no still stretches ✓')
     passed = level >= min_energy and hits >= min_hits and still_frac <= still_share
     if not passed and mode in CALM_STYLES:
-        print(f'PASS (calm style: {mode} is slow by design, so the busy bar above is shown for information only; /reel-review scores it against the calm bar)')
+        print(f'PASS (calm style: {mode} is slow by design, so the busy bar above is shown for information only)')
         return 0
     guide = f'styles/{mode}/GUIDE.md (quality bar)' if (KIT_ROOT / 'styles' / mode / 'GUIDE.md').is_file() else f'styles/{mode}/SKILL.md (a template style: styles/STYLE-RULES.md, "Template styles")'
     print('PASS' if passed else f'BELOW THE BAR: see {guide}')

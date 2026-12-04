@@ -15,7 +15,7 @@ metadata:
 
 # Reel fact check: a second look at every claim
 
-Inputs: the script (scope `script`) or the final video, caption and cover (scope `final`). Outputs: a PASS or FAIL record in `approvals.md`. Next step: `/script-score` (script) or Gate C (final).
+Inputs: the script (scope `script`) or the final video, caption and cover (scope `final`). Outputs: a PASS or FAIL record in `approvals.md`. Next step: Gate A (script) or Gate C (final).
 
 `brand/facts.md` says a claim was cleared. This skill asks a different question: **is it still true,
 does the reel say no more than the source says, and does the reel imply anything the source does not?**
@@ -31,8 +31,7 @@ if the last recorded check no longer matches the words (the fingerprint changed)
 ## Where a fix goes (rule)
 A fix that adds a qualifier, an eligibility list, a jurisdiction or an exact label goes **on screen or into the caption by default**, not into the
 spoken line: a listener cannot hold it, and a voice stuffed with "may" and "eligible" stops making sense. Change the spoken words only when the claim
-itself is wrong, and then keep it to the smallest change. Any change to the spoken words sends the script back through `kit script`, `/script-coldread`
-and `/script-score` before Gate A (the old score no longer applies).
+itself is wrong, and then keep it to the smallest change. Any change to the spoken words sends the script back through `kit script` and this fact check before Gate A.
 
 ## Step 1: the mechanical half
 ```
