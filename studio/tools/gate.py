@@ -308,10 +308,19 @@ def loop_converged(project, kind='script'):
     if kind == 'script':
         import fixloop
         best = fixloop.best_round(rounds) if all('cold_ok' in r for r in rounds) else None
-        if best and best.get('hash') != last.get('hash'):
-            return None, 'the best round is not the current text: run  kit fix <reel> restore-best  first'
-        snap = project / 'build' / 'fix-rounds' / str(last.get('hash')) / 'script.txt'
         now = project / 'script.txt'
+        if best and best.get('hash') != last.get('hash'):
+            # The best round is not the last one tried (a later rewrite scored lower). That is fine once  kit fix <reel> restore-best
+            # has put the best words back: the text on disk must be exactly the best round's, and the score is the best round's.
+            bsnap = project / 'build' / 'fix-rounds' / str(best.get('hash')) / 'script.txt'
+            if not (bsnap.is_file() and now.is_file() and bsnap.read_bytes() == now.read_bytes()):
+                return None, 'the best round is not the current text: run  kit fix <reel> restore-best  first'
+            last = best
+            try:
+                score = float(best.get('retention', best.get('score')))
+            except (TypeError, ValueError):
+                return None, 'the best round has no score'
+        snap = project / 'build' / 'fix-rounds' / str(last.get('hash')) / 'script.txt'
         if snap.is_file() and now.is_file() and snap.read_bytes() != now.read_bytes():
             return None, 'script.txt changed after the last loop round: run  kit fix <reel> status  again'
     return f'loop converged at {score:g} against {bar:g}', ''
