@@ -2,7 +2,7 @@
   {
     "id": "splash-title",
     "name": "Splash cover",
-    "description": "Comic-book cover: full-bleed action backdrop, a hero pose, a giant 3D logo that slams in letter by letter with an impact shake, issue box and a subtitle caption. Use for the video intro or a big section opener.",
+    "description": "Comic-book cover: full-bleed action backdrop, a hero pose, a giant 3D logo that slams in letter by letter with an impact flash, issue box and a subtitle caption. Use for the video intro or a big section opener.",
     "propsSchema": {
       "type": "object",
       "properties": {
@@ -678,7 +678,7 @@
   {
     "id": "versus",
     "name": "Versus clash",
-    "description": "Two sides split by a slashing diagonal, each with its own coloured sunburst, a fighter-pose character, a 3D name and up to 3 points in caption boxes; then a VS burst clashes in the middle with a shake. Use for comparisons, rivalries, pros vs cons, old vs new.",
+    "description": "Two sides split by a slashing diagonal, each with its own coloured sunburst, a fighter-pose character, a 3D name and up to 3 points in caption boxes; then a VS burst clashes in the middle with a flash. Use for comparisons, rivalries, pros vs cons, old vs new.",
     "propsSchema": {
       "type": "object",
       "properties": {

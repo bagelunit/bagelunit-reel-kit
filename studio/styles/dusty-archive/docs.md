@@ -58,7 +58,7 @@ run on top.
 | `S.camera.wide(at, dur, { fill, safe, lower, rect })` | Show the whole world (or `rect`); `safe: true` fits it into the safe area. |
 | `S.camera.track(t => ({ x, y, zoom }), at, blend)` | Raw follow: the point goes to the frame centre (not the safe centre). Prefer `follow`. |
 | `S.camera.set(x, y, zoom, rot)`, `S.camera.state(item, { fill, cover, anchor, lower, top })` | The state at t = 0; the state a `focus` would move to (use `set(...)` with it to open on a framing). |
-| `S.camera.shake(at, amp, dur)`, `S.camera.drift(0..2)` | Table thump (stamps already shake); handheld amount. |
+| `S.camera.shake(at, amp, dur)`, `S.camera.drift(0..2)` | `shake` is accepted and ignored (the kit never makes a shaking picture); `drift` sets the slow handheld sway. |
 | `S.camera.at(t)`, `S.camera.toScreen(x, y, t)` | Read the camera; project a world point to the screen. |
 
 ## Entrances
@@ -76,7 +76,7 @@ Put something on the desk at frame 0 (`place(item, 0, ...)`): an empty desk is a
 |---|---|
 | `S.photo({ subject, tone, cx, cy, w, rot, caption, border, mounts, tape, damage, aspect, crease, seed })` | A print with border, corner mounts, grain and scratches. Subjects: `S.subjectIds` (portrait, portrait-woman, group, crowd, city, street, building, ship, train, factory, landscape, aircraft, bridge; aliases like `liner`, `plane`, `town` work). Tones: `sepia`, `silver`, `cyanotype`, `faded`, `modern`. border: `cream`, `white`, `deckle`, `mount`, `none`. On a tall frame people are 4:5 prints, wide subjects 1.1:1 (`aspect` overrides). Adds `.focus {x, y, fx, fy}` (point of interest), `.imgRect()`. |
 | `S.document({ header, title, date, to, from, subject, ref, body, redact:[...], classification, typeAt, typeEnd, cpl, paper, clip })` | A typed page that types itself between `typeAt` and `typeEnd`. `redact` phrases get black bars (a phrase that wraps across lines is found whole). Returns `.lines`, `.bodyLines`, `.head(t)` (typing position, for `follow`), `.find(phrase)` (local rects of a phrase: feed them to `underline` / `inkCircle`), `.redactAt(t)`, `.typedEnd`, `.size`, `.adv`. `cpl` sets characters per line (fewer = bigger type; 26 to 32 reads well close up on a reel). paper: `memo`, `letter`, `news`, `card`, `manila`. |
-| `S.stamp(item, text, { at, color: red\|blue\|black\|green\|violet, fx, fy, rot, size, shake })` | Rubber stamp thump (with camera shake). |
+| `S.stamp(item, text, { at, color: red\|blue\|black\|green\|violet, fx, fy, rot, size, shake })` | Rubber stamp thump (no camera shake; the `shake` option is accepted and ignored). |
 | `S.underline(item, rect, at, { color, width, dur, double })` or `S.underline(item, fx0, fx1, fy, at, o)` | Red pencil underline, drawn on at `at`. |
 | `S.inkCircle(item, rect, at, o)` or `S.inkCircle(item, fx, fy, fw, fh, at, o)` | Circles something in red ink. |
 | `S.newspaper({ name, date, headline, subhead, kicker, subject, caption, price, tone })` | Front page. `.headlineAt`, `.photoRect`. Bring it in with `place(paper, t, "spin")`. Invent the masthead. |

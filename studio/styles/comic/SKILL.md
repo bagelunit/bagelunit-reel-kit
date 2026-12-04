@@ -5,7 +5,7 @@ Every scene is a **comic page**: inked panels with slanted gutters that ink in o
 order while a motion-comic camera glides from panel to panel, crash-zooms on impacts and pulls back to
 show the whole page. A fixed cast acts in the panels and talks in balloons whose words appear as they
 are spoken. Narration lives in yellow caption boxes. Big moments get 3D SFX lettering ("BOOM!",
-"ZAP!", "WHOOSH!") with bursts, flashes and camera shake. It is never a slide deck: no centred bullet
+"ZAP!", "WHOOSH!") with bursts, flashes and speed lines. It is never a slide deck: no centred bullet
 lists, cards or charts. Tell it with panels, people and sound effects.
 
 Every scene is custom shot code you write for that scene with the API in `docs.md`. Start from
@@ -51,8 +51,8 @@ Use the graphic backdrops for reactions, title beats and impacts, the places for
   [2.3, 1] })` give tall panels that fill the screen when `S.read` focuses them.
 - **Full-width panels are read at page size.** `"strip"`, `"splash"` and the wide panels of other
   layouts already fill the safe width, so the camera cannot push into them. Use them for "the page is
-  the shot" scenes: panels ink in one by one, balloons fill up, and impact comes from SFX, flashes and
-  shakes (`examples/dialogue-strip.js`).
+  the shot" scenes: panels ink in one by one, balloons fill up, and impact comes from SFX and flashes
+  (`examples/dialogue-strip.js`).
 - **One idea per panel, three to six panels per page, one page per scene** (or two with
   `S.pageTurn` for a reveal). A new panel, balloon or SFX every 1.5 to 3 s.
 - **Reading order** is left to right, top to bottom. Reveal and read panels in that order.
@@ -78,9 +78,9 @@ Use the graphic backdrops for reactions, title beats and impacts, the places for
 ## Motion
 
 Nothing on screen may hold still for 0.3 s. The engine gives every scene a floating camera, drifting
-backdrops, moving clouds, breathing and blinking characters, talking mouths and jittering SFX. On top
+backdrops, moving clouds, breathing and blinking characters, talking mouths and popping SFX. On top
 of that, keep a beat landing every couple of seconds, glide the camera between panels with `S.read`,
-and save shakes, flashes and crash zooms for real impacts.
+and save flashes and crash zooms for real impacts. Shaking is intentionally not supported (`camera.shake` and `cameraShake` are accepted and ignored): the kit never makes a shaking picture.
 
 ## Timing
 

@@ -474,15 +474,8 @@
     });
   }
   function shakeAt(list, t) {
-    var sx = 0, sy = 0, mv = false;
-    list.forEach(function (q, j) {
-      if (t < q.at || t > q.at + q.dur) return;
-      var k = Math.pow(1 - (t - q.at) / q.dur, 1.6) * u(q.amp);
-      sx += k * Math.sin((t - q.at) * 71 + j * 1.7);
-      sy += k * 0.8 * Math.cos((t - q.at) * 59 + j * 2.3);
-      mv = true;
-    });
-    return { x: sx, y: sy, moving: mv };
+    // shake is intentionally not supported (the kit never makes a shaking picture): always no offset
+    return { x: 0, y: 0, moving: false };
   }
   function filmFrame(F, t) {
     if (!F.fin) finalizeFilm(F);
@@ -619,7 +612,7 @@
     return this._seg({ at: tc0(at), dur: dur == null ? 2 : Math.max(0, num(dur, 2)), ease: EZ("inOutSine"), tgt: function (prev) { return { x: prev.x, y: prev.y, z: z }; } });
   };
   CP.focus = function (actor, at, dur, zoom) { return this.to({ actor: actor, zoom: zoom == null ? 1.4 : zoom }, at, dur == null ? 0.8 : dur); };
-  CP.shake = function (at, amp, dur) { this.shakes.push({ at: tc0(at), amp: num(amp, 12), dur: Math.max(0.05, num(dur, 0.4)) }); return this; };
+  CP.shake = function (at, amp, dur) { this.shakes.push({ at: tc0(at), amp: 0, dur: Math.max(0.05, num(dur, 0.4)) }); return this; };
   function camTarget(v, tg, tEnd) {
     tg = tg && tg.__actor ? { actor: tg } : obj(tg);
     if (tg.actor && tg.actor.__actor) {
@@ -1279,12 +1272,11 @@
     } else if (PD.osc === "pump") {
       pv.ay += 14 * Math.max(0, Math.sin(tt * 1.6)) * wk;
     } else if (PD.osc === "tremble") {
-      jx += 2.5 * Math.sin(t * 57) * wk;
+      jx += 0; // tremble is intentionally not supported
     }
     a.hops.forEach(function (h) { if (t >= h.at && t < h.at + h.dur) { var hp = (t - h.at) / h.dur; hop += h.h * 4 * hp * (1 - hp); } });
-    a.shakes.forEach(function (q) { if (t >= q.at && t < q.at + q.dur) jx += q.amp * Math.sin((t - q.at) * 60) * (1 - (t - q.at) / q.dur); });
     var m = talkAt(a, t), ex = exprOf(a.exTr.key(t).v);
-    if (ex.name === "scared" || ex.name === "nervous") jx += 1.2 * Math.sin(t * 47);
+    
     // breathing and talk bob
     var breath = Math.sin(t * 2.2 + a.seed);
     pv.tilt += 2.0 * Math.sin(t * 0.9 + a.seed) + 2.6 * Math.sin(t * 1.9 + a.seed) * m.env;
@@ -1561,7 +1553,7 @@
       return a;
     };
     a.hop = function (at, height, dur) { a.hops.push({ at: T0(at), h: num(height, 40), dur: num(dur, 0.4) }); return a; };
-    a.shake = function (at, dur, amp) { a.shakes.push({ at: T0(at), dur: num(dur, 0.4), amp: num(amp, 6) }); return a; };
+    a.shake = function (at, dur, amp) { a.shakes.push({ at: T0(at), dur: num(dur, 0.4), amp: 0 }); return a; };
     a.show = function (at) { a.vis.set(1, T0(at)); return a; };
     a.hide = function (at) { a.vis.set(0, T0(at)); return a; };
     a.beats = function (list, o) {
@@ -2502,7 +2494,7 @@
 
   // ------------------------- film-level effects (screen space) -------------------------
   S.flash = function (at, color, dur) { film_().flashes.push({ at: tc0(at), color: color || "#FFFFFF", dur: num(dur, 0.25) }); };
-  S.shakeFrame = function (at, amp, dur) { film_().shakes.push({ at: tc0(at), amp: num(amp, 14), dur: Math.max(0.05, num(dur, 0.4)) }); };
+  S.shakeFrame = function (at, amp, dur) { film_().shakes.push({ at: tc0(at), amp: 0, dur: Math.max(0.05, num(dur, 0.4)) }); };
   S.vignette = function (from, to, amount) { film_().vigs.push({ from: tc0(from), to: to == null ? 1e9 : num(to, 1e9), amount: clamp(num(amount, 0.6), 0, 1) }); };
   S.boom = function (at, o) {
     var F = film_();

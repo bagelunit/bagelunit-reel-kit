@@ -16,8 +16,8 @@
  *   redaction bars, stamps, routes, strings, ink circles) are separate canvases or SVG paths revealed
  *   by clip-path, masks or dash offsets.
  * - ONE frame function (V.onFrame, registered by S.desk) sets everything from t: the camera (a list of
- *   moves, cuts and tracks resolved by S.flush into fixed start states, plus drift, gate weave and
- *   shakes), each item's entrance pose, every updater (typing, writing, counters, routes), overlays
+ *   moves, cuts and tracks resolved by S.flush into fixed start states, plus a slow drift; camera shakes are
+ *   accepted and ignored), each item's entrance pose, every updater (typing, writing, counters, routes), overlays
  *   and the film canvas (redrawn from a frame-step index, so seeking either way gives the same pixels).
  * - Timing: templates find their words (V.find, keyword props, the longest content word of a label,
  *   then a narration estimate), spread the missing ones, clamp beats into [0.2 s, duration - 1 s] and
@@ -860,16 +860,8 @@
       ox += d * u(4) * (Math.sin(t * 0.41 + 1.3) + 0.5 * Math.sin(t * 0.97 + 0.2));
       oy += d * u(3) * (Math.sin(t * 0.33 + 2.1) + 0.5 * Math.sin(t * 0.79 + 1.7));
       rot += d * 0.06 * Math.sin(t * 0.27 + 0.4);
-      var k = Math.floor(t * 24 + 1e-6);
-      ox += d * 0.35 * (hash2(k, 1.1) - 0.5);
-      oy += d * 0.55 * (hash2(k, 2.3) - 0.5);
     }
-    s.cam.shakes.forEach(function (sh) {
-      if (t < sh.at || t > sh.at + sh.dur) return;
-      var p = (t - sh.at) / sh.dur, dec = Math.pow(1 - p, 2), k2 = Math.floor(t * 30 + 1e-6);
-      ox += sh.amp * dec * (hash2(k2, 7.7) - 0.5) * 2;
-      oy += sh.amp * dec * (hash2(k2, 9.1) - 0.5) * 2;
-    });
+    // cam.shakes is accepted and ignored: the kit never makes a shaking picture (no per-frame jitter either)
     return { x: c.x, y: c.y, zoom: c.zoom, rot: rot, ox: ox, oy: oy };
   }
   function toScreen(cam, px, py) {
@@ -967,7 +959,7 @@
     },
     shake: function (at, amp, dur) {
       var s = ensure();
-      s.cam.shakes.push({ at: Math.max(0, num(at, 0)), amp: num(amp, u(7)), dur: Math.max(0.05, num(dur, 0.35)) });
+      s.cam.shakes.push({ at: Math.max(0, num(at, 0)), amp: 0, dur: Math.max(0.05, num(dur, 0.35)) });
     },
     drift: function (k) { ensure().cam.drift = clamp(num(k, 1), 0, 2); },
     set: function (x, y, zoom, rot) { var s = ensure(); s.cam.init = { x: num(x, s.worldW / 2), y: num(y, s.worldH / 2), zoom: num(zoom, 1), rot: num(rot, 0) }; s.dirty = true; },
@@ -3964,7 +3956,7 @@
       show(penC, vis);
       if (!vis) return;
       var lift = pp.writing ? 0 : 1, fade = 1 - smooth(prog(t, lt.end + 0.1, 0.4));
-      var wob = Math.sin(t * 22) * u(2) * (1 - lift);
+      var wob = 0; // no writing tremble
       setS(penC, "transform", "translate(" + f1(pp.lx) + "px," + f1(pp.ly - u(22) - lift * u(10) + wob) + "px) rotate(34deg)");
       setS(penC, "opacity", String(f3(fade)));
     });

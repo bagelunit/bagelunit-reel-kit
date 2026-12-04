@@ -564,7 +564,7 @@
   {
     "id": "reaction",
     "name": "Reaction",
-    "description": "A character sets up a reveal, then reacts BIG when a number or fact slams in on its key word: snap pose, expression change, emotion mark, burst lines and a camera shake/push. Use for surprising stats and plot twists.",
+    "description": "A character sets up a reveal, then reacts BIG when a number or fact slams in on its key word: snap pose, expression change, emotion mark, burst lines and a camera push. Use for surprising stats and plot twists.",
     "propsSchema": {
       "type": "object",
       "properties": {

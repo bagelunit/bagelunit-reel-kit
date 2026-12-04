@@ -11,7 +11,7 @@ S.scene(SP, "city", { mood: "night" });
 S.weather(SP, "rain");
 const vex = S.character("vex", { panel: SP, shot: "full", x: 0.5, silhouette: true, pose: "hips", scale: 0.9 });
 S.caption("Every night, the Baron drained the city's batteries.", { panel: SP, pos: "top", at: tNight - 0.2, label: "MEANWHILE..." });
-S.sfx("FZZT!", { panel: SP, x: 0.8, y: 0.56, size: 100, at: tDrained, palette: "zap", burst: "#7FD8FF", cameraShake: true });
+S.sfx("FZZT!", { panel: SP, x: 0.8, y: 0.56, size: 100, at: tDrained, palette: "zap", burst: "#7FD8FF" });
 const title = S.logo("Lights Out", { x: SP.bbox.x + SP.bbox.w / 2, y: SP.bbox.y + SP.bbox.h * 0.8, maxW: SP.bbox.w * 0.9, maxH: SP.bbox.h * 0.16, at: tNobody, palette: "ice" });
 // push in on the silhouette's face rectangle while "nobody knew how" hangs in the air
 const face = vex.headRect();

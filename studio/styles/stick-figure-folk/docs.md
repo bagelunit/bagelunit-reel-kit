@@ -110,7 +110,7 @@ Chainable methods (times in seconds):
 - `.talk(t0, t1)` - mouth and head bob on every narration word inside the window, plus beat gestures.
 - `.pose(name, at, dur?)` - `stand talk explain point point-up point-down shrug wave think panic celebrate sad
   facepalm hold crossed smug mind-blown sit crouch jump fallen listen present run walk` (`S.poses`; aliases such
-  as `fall`, `pointing`, `excited`, `confused` work). Poses snap in with a little overshoot; `panic` shakes and
+  as `fall`, `pointing`, `excited`, `confused` work). Poses snap in with a little overshoot; `panic` flails slowly and
   sweats, `wave` waves, `celebrate` bounces, `mind-blown` adds a burst.
 - `.expr(name, at)` - `neutral smile grin frown flat o surprised scream smirk worried angry dizzy sleepy` (`S.exprs`).
 - `.face("left" | "right" | "front", at, dur?)`, `.lookAt(x, at)`.

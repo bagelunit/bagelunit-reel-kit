@@ -37,7 +37,6 @@ S.narrate(hero, tBeat, V.duration);
 hero.beats([{ word: "finish", expression: "excited", gesture: "peace" }]);
 sky.speedLines(tBeat, V.duration, { dir: "up", bg: "#5B8CFF", layer: "under" });
 sky.aura(hero, tBeat + 0.1, V.duration, { color: "pink" });
-sky.cam.shake(tBeat, 14, 0.4);
 S.impact(tBeat);
 S.bigWord("Small *beats* giant!", tGiant, { y: 0.22, width: 0.8 });
 S.cutIn("hikari", tNever - 0.05, tNever + 0.5, { expression: "determined", y: 0.47 });

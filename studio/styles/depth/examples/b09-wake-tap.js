@@ -1,5 +1,5 @@
 // b09 · force does nothing, the right touch does everything. Fits "Hitting it harder won't help. One light tap wakes it up."
-// A desk at night with a dark laptop. On the first cue a big wooden mallet slams the desk: the mug jumps, the frame shakes,
+// A desk at night with a dark laptop. On the first cue a big wooden mallet slams the desk: the mug jumps,
 // the screen stays black. On the second cue a small Bix beside the laptop taps one key: a warm light sweep crosses the
 // screen, a trail of sparks runs from his hand to the glass and the screen wakes to a greeting + app tiles.
 // Cue words: harder · tap (any words work: the fallbacks place the slam at 25 % and the tap at 62 % of the shot).
@@ -13,7 +13,7 @@ export default {
     kit.put(kit.tube(0.025, 0.03, 0.62, kit.mat.woodDark, 12), 0, 0.31, 0, S.mallet);
     S.bix = k.buddy({ ...k.LOOK, scale: 0.4 }, shot.root); S.bix.root.position.copy(shot.set.peek).add(new THREE.Vector3(0.06, 0, 0.12)); S.bix.root.rotation.y = -0.8; S.bix.shadow.visible = false;
     S.sparks = Array.from({ length: 9 }, (_, i) => kit.put(kit.ball(0.012 + 0.006 * (i % 3), kit.lit(3.2, 2.2, 1.0), 8), 0, 0, 0, shot.root));
-    k.sound(S.tSlam, 'thud', -2); k.shake(S.tSlam + 0.02, 1.1); k.sound(S.tTap, 'click', -4); k.sound(S.tTap + 0.12, 'shimmer', -8); k.punch(S.tTap + 0.1, 0.6);
+    k.sound(S.tSlam, 'thud', -2); k.sound(S.tTap, 'click', -4); k.sound(S.tTap + 0.12, 'shimmer', -8); k.punch(S.tTap + 0.1, 0.6);
   },
 
   frame(k, t, shot) {
@@ -43,7 +43,7 @@ export default {
 function paint(g, w, h, t, S, k) {
   const wake = k.clamp((t - S.tTap - 0.1) / 0.5);
   g.fillStyle = '#07080b'; g.fillRect(0, 0, w, h);
-  if (t > S.tSlam && t < S.tSlam + 0.25) { g.fillStyle = 'rgba(255,255,255,0.04)'; g.fillRect(0, 0, w, h); }   // the slam rattles the glass, nothing more
+  if (t > S.tSlam && t < S.tSlam + 0.25) { g.fillStyle = 'rgba(255,255,255,0.04)'; g.fillRect(0, 0, w, h); }   // the slam flashes the glass, nothing more
   if (wake <= 0) return;
   g.globalAlpha = wake; g.fillStyle = '#1d2533'; g.fillRect(0, 0, w, h);   /* a dark home screen: a white one blooms to mush */
   g.fillStyle = '#f3ecdf'; g.font = '800 58px Inter'; g.fillText('Good morning', 36, 82);   /* the laptop screen is 640 × 420 */

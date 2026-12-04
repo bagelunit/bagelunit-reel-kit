@@ -22,7 +22,7 @@ S.caption("This is the story of...", { panel: A, pos: "top", at: 0.15, label: "C
 S.read(B, tTiny);                                // glide to B so it arrives on "tiny"; B inks in
 const nova = S.character("nova", { panel: B, shot: "close", pose: "explain" });
 S.balloon("A *tiny* cell...", { speaker: nova, at: tTiny });   // words appear as spoken, Nova talks
-S.sfx("KA-BOOM!", { panel: B, at: tWorld, burst: true, cameraShake: true });
+S.sfx("KA-BOOM!", { panel: B, at: tWorld, burst: true });
 ```
 
 ## Rules that keep a shot passing the checks
@@ -108,8 +108,8 @@ Characters always breathe and blink.
 |---|---|
 | `S.balloon(text, o)` | Speech balloon. `speaker` (a character: the tail points at its mouth, it talks while the words are spoken, the balloon avoids faces), `panel`, `kind`: `speech`, `thought` (cloud and bubbles), `shout` (jagged), `whisper` (dashed), `radio` (electronic); `at`, `end`; `x`, `y` (0..1 of the panel: the balloon centre) or auto-placed; `maxWidth`, `size` (px; under `S.readSize(panel)` it shows only while the camera makes it 44 px on screen), `tail: {x,y}` (page px) or `"none"`, `sync: false` (all words at once), `talk: false`, `bounds: {x,y,w,h}`. Returns `{ el, x, y, w, h, at, end, last, panel }` (`last` = when the last word is spoken). Write the balloon text as the exact narration words so they appear in sync. |
 | `S.caption(text, o)` | Narration box. `panel`, `pos`: `tl`, `tr`, `bl`, `br`, `top`, `bottom`, or `x`, `y` (0..1, top-left); `at`, `end`; `tone`: `yellow`, `white`, `dark`, `red`; `label` (a red heading such as "MEANWHILE...", never under the readable minimum; the box leaves room under it), `labelSize`; `maxWidth`, `size`, `tilt`; `sync: true` (words appear as spoken); `screen: true` (pinned to the screen, untouched by camera moves; x, y then refer to the safe area). |
-| `S.sfx(text, o)` | Animated 3D sound effect: letters pop in one by one, then jitter. `panel` + `x`, `y` (0..1) or, with no panel, `x`, `y` in page px; with a panel and no `x`/`y` it finds a free spot. `at`, `size` (px), `palette`: `fire`, `pow`, `zap`, `ice`, `slime`, `pink`, `red`, `gold`; `rotate` (deg, default -8), `burst: true` or `"#color"` (jagged burst behind, kept inside the bounds), `ramp` (letters grow), `shake` (jitter amount), `hold` (s, then it pops out), `cameraShake` (true or px), `bounds`. Returns `{ el, x, y, w, h, at, land }`. Like all lettering it is hidden while the camera makes it smaller than 44 px (with `ramp`, the smallest letter is 0.7 x `size`). |
-| `S.logo(text, o)` | A big title in extruded letters (1 or 2 lines) that slam in. `x`, `y` (page px centre), `maxW`, `maxH`, `size`, `at`, `palette`, `arc`, `slam: false`, `shake: false`. Returns `{ el, at, land, rect, size }` (`land` = when the last letter lands). |
+| `S.sfx(text, o)` | Animated 3D sound effect: letters pop in one by one, then hold still. `panel` + `x`, `y` (0..1) or, with no panel, `x`, `y` in page px; with a panel and no `x`/`y` it finds a free spot. `at`, `size` (px), `palette`: `fire`, `pow`, `zap`, `ice`, `slime`, `pink`, `red`, `gold`; `rotate` (deg, default -8), `burst: true` or `"#color"` (jagged burst behind, kept inside the bounds), `ramp` (letters grow), `hold` (s, then it pops out), `cameraShake` (true or px), `bounds`. Returns `{ el, x, y, w, h, at, land }`. Like all lettering it is hidden while the camera makes it smaller than 44 px (with `ramp`, the smallest letter is 0.7 x `size`). |
+| `S.logo(text, o)` | A big title in extruded letters (1 or 2 lines) that slam in. `x`, `y` (page px centre), `maxW`, `maxH`, `size`, `at`, `palette`, `arc`, `slam: false`. Returns `{ el, at, land, rect, size }` (`land` = when the last letter lands). |
 | `S.burst({ panel, x, y, r, spikes, fill, fill2, at, end, aspect })` | A jagged impact burst. With a panel, x, y, r are fractions; without, page px (default: the page centre). |
 | `S.icon(name, parent, x, y, size)` | An inked icon drawn into an SVG group (for example `panel.bg` in panel px). Names in `S.icons` (battery, bolt, bulb, brain, rocket, coin, chart, phone, robot, trophy, warning, question and about forty more); unknown names fall back by meaning, then to a star. |
 | `S.lettering(parent, text, o)` | Static 3D lettering block (low level). |
@@ -122,7 +122,7 @@ Characters always breathe and blink.
 | `S.camera.focus(target, at, dur?, { zoom, anchor: [fx, fy], ease })` | Glide so the target fills the safe area. `target`: a panel, a panel index, or any `{x, y, w, h}` in page px (a face from `ch.headRect()`, a group of panels). `zoom` multiplies the fit (below 1 = looser). `dur: 0.01` is a cut. A panel that already fills the safe width or height is read at zoom 1: the camera does not move for it. |
 | `S.camera.page(at, dur?)` | Pull back to the whole page. |
 | `S.camera.to(cx, cy, zoom, at, dur, ease)` | Free move in page px (zoom at least 1). |
-| `S.camera.shake(at, amp?, dur?)` | Impact shake (px). |
+| `S.camera.shake(at, amp?, dur?)` | Accepted and ignored: the kit never makes a shaking picture (same for the `cameraShake` and `shake` options of `S.sfx` and `S.logo`). |
 | `S.camera.flash(at, strength?)` | White flash (0..1). |
 | `S.camera.float(amount)` | The handheld float (default 1, 0 to 4). Leave it on: a still frame fails the motion check. |
 | `S.camera.drift(amount)` | A slow push over the scene (default 0.012 zoom). |

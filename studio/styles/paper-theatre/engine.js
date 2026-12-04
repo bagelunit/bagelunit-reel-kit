@@ -838,7 +838,7 @@
     var ts = stepTime(t), si = stepIndex(t);
     // during an "enter": "none" opening the scene clock runs at half speed; the boil and the lamp flicker keep the
     // real-time step rate (index from the real clock, offset so it never repeats a later index)
-    var E = num(V.enter, 0), bi = E > 0 && t >= E && t < 2 * E ? 1000000 + Math.floor(2 * (t - E) * STEP + 1e-6) : si;
+    var E = num(V.enter, 0), bi = E > 0 && t >= E && t < 2 * E ? 1000000 + Math.floor(2 * (t - E) * STEP + 1e-6) : Math.floor(si / 2);
     var pz = 1 + s.push * smooth(clamp(ts / Math.max(0.1, D), 0, 1));
     var ct = pz > 1.0001 ? "scale(" + pz.toFixed(4) + ")" : "none";
     if (ct !== s._ct) { s.cam.style.transform = ct; s._ct = ct; }
@@ -1704,8 +1704,8 @@
       setT(g.body, c, "body", "translate(0 " + f1(extra.bob * 0.6) + ")");
       setT(g.head, c, "head", "translate(0 " + f1(extra.bob * 0.6 + extra.headY) + ") rotate(" + f1(A.head) + " " + J2.neck[0] + " " + J2.neck[1] + ")");
       setT(g.jaw, c, "jaw", "translate(0 " + f1(amp2 * 5) + ")");
-      // googly pupils settle low and rattle when the owl moves or talks
-      var shake = air > 0.1 || talking ? 1 : 0.25;
+      // googly pupils settle low and stay put (no rattle: the kit never makes a shaking picture)
+      var shake = 0;
       setT(g.gl, c, "gl", "translate(" + f1((hash2(P.seed, si) - 0.5) * 5 * shake + look * 3) + " " + f1((hash2(P.seed + 3, si) - 0.7) * 4 * shake + extra.lookY * 2) + ")");
       setT(g.gr, c, "gr", "translate(" + f1((hash2(P.seed + 5, si) - 0.5) * 5 * shake + look * 3) + " " + f1((hash2(P.seed + 7, si) - 0.7) * 4 * shake + extra.lookY * 2) + ")");
     }

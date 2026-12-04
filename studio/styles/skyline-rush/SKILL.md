@@ -47,7 +47,7 @@ If `preset` or `style` is left out the engine guesses from `city`; set both expl
 | A line across the city (rail, subway, a river crossing, a wall) | `W.fxFn` painting a route with `S.city.proj`, stations popping as the line reaches them, trains running on it (`examples/04-subway.js`) |
 | The street plan | `plan: true` (top-down ink plan that turns, with drifting cloud shadows, traffic, boats and pulsing districts) once or twice as a change of rhythm; give it a year schedule so the streets draw on |
 | Then vs now | two worlds with `rect` (or `viewport` `layout("top")` / `layout("bottom")`) at two years, chips with the years |
-| Fire, flood, quake, storm | `W.disaster` (non-graphic: buildings darken and sink, then rise taller) with `W.shakeFn` for a quake |
+| Fire, flood, quake, storm | `W.disaster` (non-graphic: buildings darken and sink, then rise taller) (a quake never shakes the picture) |
 
 Pacing: never two scenes in a row with the same camera move; alternate `grow`, `orbit` one way and the other,
 `frameOn` fly-ins and a `plan` scene. Something changes on every spoken beat: the year jumps, a lower-third lands, a

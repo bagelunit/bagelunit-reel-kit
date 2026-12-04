@@ -24,7 +24,7 @@ Every scene is fresh shot code (`docs.md`). Pick the material from what the narr
 | Narration does | Material and move |
 |---|---|
 | Names a person, place or event | a `photo` that develops, a slow `camera.push` toward its focus, a `lowerThird` |
-| Big news, a turning point, "the world learned" | a `newspaper` that spins in on the word, a camera shake, a push on the headline |
+| Big news, a turning point, "the world learned" | a `newspaper` that spins in on the word, a push on the headline |
 | A journey, campaign, migration, trade route | a `map` with places inked on their names and a `route`, `camera.follow` on `route.head` |
 | An order, report, secret, official decision | a typed `document`, `follow` the typing head, `redact`, `underline`, a `stamp` |
 | Clues, suspects, who knew whom | a `cork` desk, `photo` + `indexCard` pinned up as named, `string`, `inkCircle` |

@@ -1,7 +1,7 @@
 // ── OUR PROP · SCORE GAUGE: a big riveted dial. The needle sweeps to a score, the counter rolls with it, flags pop underneath.
 // Story it tells: a score, a rating, a level, a health check ("your site scores 64", "risk: high").
 // How it moves:
-//   · sweepAt: the needle springs to the value with a soft overshoot, then trembles (9 Hz) for 1.4 s as it settles
+//   · sweepAt: the needle springs to the value with a soft overshoot, then settles (no trembling)
 //   · the counter in the black window always shows the needle's current value, so it rolls with the sweep
 //   · flags: accent chips pop up under the dial one by one, each on its own cue, tilted a little differently
 // Idle life: after settling the needle keeps a slow ±0.25 drift, and the glass glare stays put while the dial breathes.
@@ -11,7 +11,7 @@
 function scoreGauge(T, K, x, y, t, o = {}) {
   const { label = 'SCORE', tag = '', value = 64, sweepAt = 0, flags = [], w = 760, s = 1 } = o;
   const u = t - sweepAt;
-  let v = u <= 0 ? 0 : value * spring(u, 1.3, 0.42) + (u < 1.4 ? 0.8 * Math.sin(TAU * 9 * u) * (1 - u / 1.4) : 0.25 * Math.sin(TAU * 0.4 * t));
+  let v = u <= 0 ? 0 : value * spring(u, 1.3, 0.42) + (u < 1.4 ? 0 : 0.25 * Math.sin(TAU * 0.4 * t));
   v = clamp(v, -2, 104);
   const ang = vv => (150 + 2.4 * vv) * D2R;
   const at = (r, vv) => [Math.cos(ang(vv)) * r, Math.sin(ang(vv)) * r];

@@ -23,7 +23,7 @@ S.bubble(leo, "Why is my code so slow?", tWhy - 0.2, tCache - 0.4);    // the sp
 S.bubble(priya, "Add a *cache*!", tCache - 0.1, tCache + 1.6);
 priya.pose("point-up", tCache).expression("excited", tCache).emote("idea", tCache + 0.1);
 leo.pose("facepalm", tCache + 0.4).emote("sweat", tCache + 0.5);
-sc.cam.frame([leo, priya], 0, 0.01).focus(priya, tCache - 0.3, 0.6, 1.3).shake(tCache, 10, 0.4);
+sc.cam.frame([leo, priya], 0, 0.01).focus(priya, tCache - 0.3, 0.6, 1.3);
 S.captions();
 ```
 
@@ -135,7 +135,7 @@ fields come from maya. Call it before `S.character`.
 - `frame(actors, at, dur = 0.9, { pad = 40, zoom, maxZoom = 1.6, focusY = 0.28 })`: fits a group (or one actor)
   inside the safe area, allowing for the drift. Framing the same group again with a smaller `pad` is a safe push-in.
 - `focus(actor, at, dur = 0.9, zoom = 1.35, { dx, dy, focusY })`, `follow(actor, from, to, { zoom, lead })`,
-  `shake(at, amp = 14, dur = 0.45)`, `drift(k)` (the idle orbit, 0..4).
+  `drift(k)` (the idle orbit, 0..4). `shake(at, amp, dur)` is accepted and ignored: the kit never makes a shaking picture.
 - Parallax is automatic. `S.cartoonEase.pose / .snap / .soft`; any `V.ease` name also works.
 
 ## Rules

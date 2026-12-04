@@ -1,6 +1,6 @@
 // Example: a number as a power-up. Low point at night, crash zoom into a speed-line power-up where the
 // stat counts up, then a bright payoff with the mascot.
-// Techniques: S.stat counting on its word, camera rumble, aura + rings + shake on the turn, an eye
+// Techniques: S.stat counting on its word, aura + rings on the turn, an eye
 // cut-in strip, a chibi + mascot two-shot, a slide-in title card.
 const tTwo = S.at("two"), tPush = S.at("Push", tTwo), tTwenty = S.at("twenty", tPush), tAuto = S.at("autopilot", tTwenty);
 
@@ -14,7 +14,6 @@ const [low, power, win] = S.cuts([
 const tired = low.character("kaito", { ...low.frame("medium", "center"), y: 640, facing: "front", expression: "sweat-drop", gesture: "rest" });
 S.narrate(tired, 0, tPush);
 tired.beats([{ word: "quit", expression: "sad", look: "down" }]);
-low.cam.rumble(0, tPush, 2);
 S.stat(2, tTwo, { suffix: " weeks", label: "when most people *quit*", y: 0.27, color: "#7FE3FF", until: tPush });
 
 // Cut 2: the power-up. Speed lines replace the backdrop, the aura flares, day 21 counts up.
@@ -24,7 +23,6 @@ hype.beats([{ word: "twenty", expression: "angry", gesture: "punch" }]);
 power.speedLines(tPush, tAuto, { dir: "up", bg: "#2B3567", layer: "under" });
 power.aura(hype, tPush + 0.05, tAuto, { color: "#FFC93C" });
 power.rings(tTwenty, { x: 0.47, y: 0.62 });
-power.cam.shake(tTwenty, 16, 0.5);
 S.cutIn("kaito", tPush, tPush + 0.45, { expression: "determined", y: 0.3 });
 S.stat(21, tTwenty, { prefix: "Day ", label: "push *past* it", y: 0.24, until: tAuto });
 

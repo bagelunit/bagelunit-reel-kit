@@ -498,7 +498,7 @@
       pan: function (dx, at, dur) { sc.camKeys.push({ tg: { dxRel: num(dx, 200) }, at: num(at, 0), dur: Math.max(0.01, num(dur, 3)), ez: EASE.inOutSine }); sc.camDirty = true; return api; },
       focus: function (actor, at, dur, zoom, oo) { oo = obj(oo); return api.to({ actor: actor, zoom: num(zoom, 1.4), dx: oo.dx, dy: oo.dy, focusY: oo.focusY }, at, dur == null ? 0.9 : dur, "inOut"); },
       follow: function (actor, from, to, oo) { oo = obj(oo); sc.follows.push({ actor: actor, from: num(from, 0), to: num(to, D), zoom: oo.zoom, lead: num(oo.lead, 0), y: oo.y }); sc.camDirty = true; return api; },
-      shake: function (at, amp, dur) { sc.shakes.push({ at: num(at, 0), amp: num(amp, 14), dur: num(dur, 0.45) }); return api; },
+      shake: function (at, amp, dur) { sc.shakes.push({ at: num(at, 0), amp: 0, dur: num(dur, 0.45) }); return api; },
       at: function (t) { return camAt(sc, t); },
       drift: function (amt) { sc.drift = num(amt, 1); return api; },
     };
@@ -563,12 +563,7 @@
     }
     c = clampCam(sc, c);
     var sx = 0, sy = 0;
-    for (i = 0; i < sc.shakes.length; i++) {
-      var s = sc.shakes[i];
-      if (t < s.at || t > s.at + s.dur) continue;
-      var q = (t - s.at) / s.dur, a = s.amp * (1 - q) * (1 - q);
-      sx += Math.sin(t * 91 + i * 3) * a; sy += Math.cos(t * 77 + i) * a * 0.8;
-    }
+    // sc.shakes is accepted and ignored: the kit never makes a shaking picture
     var dr = sc.drift == null ? 1 : sc.drift;
     sx += (Math.sin(t * 0.61 + sc.id) * 2.2 + Math.sin(t * 1.37) * 1.1) * dr;
     sy += (Math.cos(t * 0.53 + sc.id * 2) * 1.6 + Math.sin(t * 1.11 + 1) * 0.8) * dr;
@@ -1564,15 +1559,15 @@
       else if (lp === "eat") { var q = (Math.sin(ph * 4.2) + 1) / 2; o2.R = [-q * 0.5, -q * 0.8]; o2.tilt = q * -4; }
       else if (lp === "hammer") { var hm = Math.pow((Math.sin(ph * 6.2) + 1) / 2, 2); o2.R = [hm * 0.25, hm * 1.0]; o2.L = [hm * 0.25, hm * 0.95]; o2.lean = hm * 8; }
       else if (lp === "dig") { var dg = (Math.sin(ph * 4.4) + 1) / 2; o2.R = [dg * 0.22, dg * 0.2]; o2.L = [dg * 0.22, dg * 0.2]; o2.lean = dg * 10; }
-      else if (lp === "fan") { o2.R = [Math.sin(ph * 14) * 0.18, Math.cos(ph * 14) * 0.05]; o2.tilt = -4; }
-      else if (lp === "shiver") { o2.jit = Math.sin(ph * 61) * 2.2 + Math.sin(ph * 43) * 1.2; o2.tilt = Math.sin(ph * 47) * 1.5; }
-      else if (lp === "panic") { o2.R = [Math.sin(ph * 13) * 0.25, Math.cos(ph * 11) * 0.12]; o2.L = [Math.cos(ph * 12) * 0.25, Math.sin(ph * 10) * 0.12]; o2.hop = -Math.abs(Math.sin(ph * 7)) * 10; o2.FR = [13 + Math.sin(ph * 14) * 8, Math.max(0, Math.sin(ph * 14)) * 14]; o2.FL = [-11 - Math.sin(ph * 14) * 8, Math.max(0, -Math.sin(ph * 14)) * 14]; }
+      else if (lp === "fan") { o2.R = [Math.sin(ph * 9) * 0.18, Math.cos(ph * 9) * 0.05]; o2.tilt = -4; }
+      else if (lp === "shiver") { o2.jit = 0; o2.tilt = 0; /* no tremble: a still hunched pose */ }
+      else if (lp === "panic") { o2.R = [Math.sin(ph * 8) * 0.25, Math.cos(ph * 7) * 0.12]; o2.L = [Math.cos(ph * 7.5) * 0.25, Math.sin(ph * 6.5) * 0.12]; o2.hop = -Math.abs(Math.sin(ph * 5)) * 10; o2.FR = [13 + Math.sin(ph * 8) * 8, Math.max(0, Math.sin(ph * 8)) * 14]; o2.FL = [-11 - Math.sin(ph * 8) * 8, Math.max(0, -Math.sin(ph * 8)) * 14]; }
       else if (lp === "nod") o2.tilt = Math.sin(ph * 7) * 7;
       else if (lp === "shake") o2.headX = Math.sin(ph * 12) * 7;
       else if (lp === "look") { var lk = Math.sin(ph * 1.6); o2.headX = lk * 5; o2.look = [lk, -0.1]; }
       else if (lp === "stir") { o2.R = [Math.cos(ph * 5) * 0.14, Math.sin(ph * 5) * 0.06]; }
-      else if (lp === "type") { o2.R = [0, Math.abs(Math.sin(ph * 17)) * -0.05]; o2.L = [0, Math.abs(Math.sin(ph * 19 + 1)) * -0.05]; }
-      else if (lp === "write") o2.R = [Math.sin(ph * 9) * 0.06, Math.sin(ph * 15) * 0.02];
+      else if (lp === "type") { o2.R = [0, Math.abs(Math.sin(ph * 7)) * -0.05]; o2.L = [0, Math.abs(Math.sin(ph * 8 + 1)) * -0.05]; }
+      else if (lp === "write") o2.R = [Math.sin(ph * 9) * 0.06, Math.sin(ph * 9) * 0.02];
       else if (lp === "dance") { var dn = Math.sin(ph * 6); o2.R = [0, dn * 0.5]; o2.L = [0, -dn * 0.5]; o2.lean = dn * 6; o2.hop = -Math.abs(Math.sin(ph * 6)) * 12; o2.tilt = dn * 6; }
       else if (lp === "pump") { o2.R = [0, (Math.sin(ph * 8) + 1) * 0.18]; o2.hop = -Math.max(0, Math.sin(ph * 8)) * 8; }
       else if (lp === "bounce") o2.hop = -Math.abs(Math.sin(ph * 6)) * 6;
@@ -1730,7 +1725,7 @@
       // mouth
       var m = ex.m, talk = talkAmt(self._talk, t);
       var mw = m.w * r, mx = FS + (m.dx || 0) * r + 2, my = r * 0.42, open = clamp(m.o + talk * 0.55, 0, 1.1), cv = m.c * r;
-      if (m.chatter) open = 0.2 + Math.abs(Math.sin(t * 30)) * 0.2;
+      if (m.chatter) open = 0.2 + 0.1;
       var oh = open * r * 0.42;
       var md;
       if (m.round) { md = ellD(mx, my + oh * 0.3, mw * 0.5 + talk * 3, oh * 0.62 + 4); }
@@ -2065,8 +2060,8 @@
       if (!on) return;
       var grow = on0 > 0 ? EASE.outBack(prog(t, on0, on0 + 0.5)) : 1;
       fl.forEach(function (f, k) {
-        var h = (130 * f.s + Math.sin(t * 11 + k) * 12 + Math.sin(t * 17.3 + k * 2) * 7) * grow, w = 54 * f.s * grow;
-        var sw = Math.sin(t * 7.3 + k * 1.7) * 10 * f.s;
+        var h = (130 * f.s + Math.sin(t * 5 + k) * 12 + Math.sin(t * 8.3 + k * 2) * 7) * grow, w = 54 * f.s * grow;
+        var sw = Math.sin(t * 4.3 + k * 1.7) * 10 * f.s;
         f.e.setAttribute("d", "M" + P2(-w, -26) + "C" + P2(-w * 1.1, -26 - h * 0.5) + " " + P2(-w * 0.2 + sw, -26 - h * 0.7) + " " + P2(sw * 1.4, -26 - h) + "C" + P2(w * 0.3 + sw, -26 - h * 0.6) + " " + P2(w * 1.15, -26 - h * 0.45) + " " + P2(w, -26) + "Q0 " + f2(-14) + " " + P2(-w, -26) + "Z");
       });
       embers.forEach(function (em) { var q = mod(t * 0.6 + em.ph, 1.6) / 1.6; em.e.setAttribute("cx", f2(em.x + Math.sin(t * 3 + em.ph) * em.amp)); em.e.setAttribute("cy", f2(-60 - q * em.sp * 3)); em.e.setAttribute("opacity", f2((1 - q) * 0.9)); });

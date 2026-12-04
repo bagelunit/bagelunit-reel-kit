@@ -1433,7 +1433,7 @@
   {
     "id": "headline-thumb",
     "name": "Headline Thumb",
-    "description": "Thumbnail-style hook frame: diagonal flag-colour stripes, one big chibi reacting (sweat drop, hands on head, anger mark) and giant chunky two-line text that slams in with a flash and a shake on its word. Optional red target circle, date tag and sub-caption.",
+    "description": "Thumbnail-style hook frame: diagonal flag-colour stripes, one big chibi reacting (sweat drop, hands on head, anger mark) and giant chunky two-line text that slams in with a flash on its word. Optional red target circle, date tag and sub-caption.",
     "propsSchema": {
       "type": "object",
       "properties": {

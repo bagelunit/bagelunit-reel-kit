@@ -64,7 +64,7 @@ All methods chain. `at` = start time (s).
   point-viewer, arms-up, cheer, shrug, think, facepalm, cross-arms, hands-hips, sit, sleep, hold,
   hold-up, carry, eat, work, dig, fan, shiver, panic, cower, run, walk, nod, headshake, bow, lean-in,
   dance, present, fist-pump, jump, kneel, sad, look-around, stir`. Looping poses (work, dig, fan,
-  shiver, eat, stir, dance...) keep moving until the next pose.
+  eat, stir, dance...) keep moving until the next pose. `shiver` and `cower` are held still poses (no trembling), and `panic` waves slowly.
 - `.expression(name, at, dur = 0.2)` - `neutral, deadpan, happy, excited, sad, shocked, scared,
   confused, angry, tired, hot, cold, smug, thinking, hungry, sleepy, proud`.
 - `.say(from, to, text?)` - lip-sync window (visemes from `V.words`; synthesised rhythm without
@@ -127,7 +127,7 @@ actors (idle bob, blinking look, legs swing while walking, tails wag).
 - `cam.set({ x, y, zoom } | { actor, zoom, dx, dy, focusY })` - starting framing.
 - `cam.to(target, at, dur = 1, ease)`, `cam.cut(target, at)`, `cam.push(zoom, at, dur = 1.6)`,
   `cam.pan(dx, at, dur = 3)` - eased moves. `cam.focus(actor, at, dur = 0.9, zoom = 1.4, { dx, dy,
-  focusY })`. `cam.follow(actor, from, to, { zoom, lead })`. `cam.shake(at, amp = 14, dur = 0.45)`.
+  focusY })`. `cam.follow(actor, from, to, { zoom, lead })`. `cam.shake(at, amp, dur)` is accepted and ignored: the kit never makes a shaking picture.
 - Parallax is automatic: sky barely moves, the foreground overshoots. A handheld drift is always on: a small
   wobble plus a slow loop at a steady speed, so no frame ever freezes even when nobody moves.
   `cam.drift(0)` turns it off (then you must keep something moving yourself), `cam.drift(2)` doubles it.

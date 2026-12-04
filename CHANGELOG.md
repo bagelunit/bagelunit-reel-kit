@@ -13,6 +13,8 @@ Newest first. The reel engine has its own, older log in `studio/CHANGELOG.md`. T
 
 **Scripts and facts.** The script lint checks length, a tease line in the first 10 seconds, and shape (a cause line, a running example, names explained). The fact check clears every spoken number and real name against `brand/facts.md`, warns on red-flag claims (rankings, prices, roles, quotes, "first" and "only", round statistics) and has a skeptic pass. A story with invented characters sets `"fiction": true` in `reel.json`, so an invented name needs no cleared fact (a study, "scientists say" and every number are still checked).
 
+**No shaking, ever.** No style makes a shaking or vibrating picture: camera shake, screen shake, trembling characters and rattling props are removed from every engine (the old calls are accepted and do nothing), and `kit qa` has a `shake` check that FAILS a final whose parts jump back and forth. A bug in the scene renderer is fixed too: it inspected the page before taking the screenshot of every third frame, so every third frame of a scene-style video came out a little different (labels blinking, shading shifting, a picture that seemed to vibrate).
+
 **Voice.** Every reel uses a paid voice (ElevenLabs, Brian by default); the free built-in voice is never a fallback. `brand.json` voice speed, gap and voice are read.
 
 **Each brand sees only its own connections.** Posting tokens live in files named for the brand (`instagram-<slug>.json` and the others), and a brand never sees another brand's on the same computer.

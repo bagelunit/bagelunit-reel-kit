@@ -9,7 +9,7 @@ techniques; write your own shots for your own script.
 |---|---|---|---|
 | `../starter/01-intro.js` | `../starter/script.txt` | rooftop, meadow, sky | `S.cuts`, title card with kicker, chibi hops on a run of words, callout with icon, speed-line backdrop, aura, impact frame, big word, eye cut-in, subtitles |
 | `lesson-board.js` | `lesson-board.txt` | classroom, classroom, plain | shot / reverse-shot, a spoken bubble that lights up word by word, Ren's glint, `S.boardText` rows on their words, name tag, white focus-line reaction shot, subtitles moved low |
-| `power-stat.js` | `power-stat.txt` | night-city, plain, sky | `S.stat` counting on its word (prefix and suffix), camera rumble, speed-line power-up with aura, rings and shake, eye cut-in, chibi and mascot two-shot, slide-in title card |
+| `power-stat.js` | `power-stat.txt` | night-city, plain, sky | `S.stat` counting on its word (prefix and suffix), speed-line power-up with aura and rings, eye cut-in, chibi and mascot two-shot, slide-in title card |
 | `flashback.js` | `flashback.txt` | train, sunset-city, sunset-city, shrine | `S.memory` across three cuts, a quoted line in a bubble with the subtitles paused around it, chibi run with a camera pan, `S.stripes` wipe that hides the cut back to the present, petals and a slammed word |
 
 To try one: copy `NAME.js` into a reel's `scenes/`, put `NAME.txt` in `script.txt`, point `scenes.json`

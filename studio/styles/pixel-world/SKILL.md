@@ -15,7 +15,7 @@ a cutscene that becomes a quest log).
 - One low-res canvas (180 x 320 logical pixels on a 1080 x 1920 reel), scaled up with hard pixel edges, faint
   scanlines, limited palette, dithered skies, parallax layers, a hand-made bitmap font, RPG windows with bevelled
   borders.
-- Motion is game feel: walk and run cycles, jumps, coin pops, `+100`, screen shake, white hit flashes, pixel
+- Motion is game feel: walk and run cycles, jumps, coin pops, `+100`, white hit flashes (never a shaking screen), pixel
   explosions, blinking cursors, typewriter text, emotes over heads. Everything animates on twos (12 drawings a second).
 - Text lives in game UI: the HUD, ITEM GET! toasts, dialogue boxes, menus, banners, speech bubbles. Never DOM text,
   smooth vector shapes, gradients outside the canvas or blur.

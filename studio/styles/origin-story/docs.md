@@ -144,7 +144,7 @@ Each takes `{ at, until, pos, w (fraction or px), rot, enter }`; the portrait de
 - `cam.focus(fig, at, dur = 0.9, zoom = 1.35, { focusY, dx, dy })`: frame a face (portrait default puts the head
   in the lower band, `focusY` 0.62, so the cards stay readable). `dx` shifts the camera right (the figure left).
 - `cam.to({ x, y, zoom } | { actor, zoom, focusY, dx, dy }, at, dur, ease)`, `cam.cut(target, at)`,
-  `cam.push(zoom, at, dur)`, `cam.set({ x, y, zoom })`, `cam.shake(at, amp = 12, dur = 0.45)`.
+  `cam.push(zoom, at, dur)`, `cam.set({ x, y, zoom })`. (`cam.shake(at, amp, dur)` is accepted and ignored: the kit never makes a shaking picture.)
 - `cam.drift(k)`: the ambient float (0 off, 1 default, up to 3). It is always on, so no stretch of a scene is
   ever still, even after the last move; parallax (sky to near) comes on top. Turn it down, not off, for calm beats.
 
@@ -164,7 +164,7 @@ Each takes `{ at, until, pos, w (fraction or px), rot, enter }`; the portrait de
 | `starter/01-intro.js` | hook: plate, headline then stat handed over with `until`, grow, a closing turn with focus |
 | `examples/01-garage-blueprint.js` | chapter card handing over to the world, a custom-look founder walking in, name tag, blueprint specs on words, `beats` |
 | `examples/02-timeline-boom.js` | `S.timeline` across decades, `S.grow` paced to it, assembly line behind the figure, plate handing over |
-| `examples/03-crash-and-deal.js` | storm sky, falling chart, camera shake, a second figure entering, contract signed and sealed on words |
+| `examples/03-crash-and-deal.js` | storm sky, falling chart, a second figure entering, contract signed and sealed on words |
 
 Each has a matching `.txt` script: copy both into a reel to see it run.
 

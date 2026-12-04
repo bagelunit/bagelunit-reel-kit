@@ -7,7 +7,7 @@ panel by panel with `S.read`, a balloon, a title and an SFX.
 
 | File | Technique |
 |---|---|
-| `dialogue-strip.js` | "The page is the shot": three full-width rows (`"strip"` with `weights`) inked in one by one, shot, reverse shot and a two-shot conversation in balloons that fill as the words are spoken, a placed balloon (`x`, `y`) between two speakers, an SFX, a flash and a shake for the punchline. No camera hops. |
+| `dialogue-strip.js` | "The page is the shot": three full-width rows (`"strip"` with `weights`) inked in one by one, shot, reverse shot and a two-shot conversation in balloons that fill as the words are spoken, a placed balloon (`x`, `y`) between two speakers, an SFX, a flash for the punchline. No camera hops. |
 | `page-turn.js` | A one-panel splash (silhouette villain, rain, a caption with a label, a slammed `S.logo` title), a push-in on a face rectangle (`S.camera.focus` on `ch.headRect()`), then `S.pageTurn` to a second page built underneath, with an inset close-up (`inset`), a thought balloon and a flash reveal. |
 | `versus.js` | A face-off: a tall top row from `weights`, each half-width panel read at camera zoom (its lettering is smaller on the page and still 44 px on screen), facing characters, icons drawn into a panel, speed and focus lines, balloons ended before the pull-back, then a page-size SFX outside any panel with a flash and a shake. |
 

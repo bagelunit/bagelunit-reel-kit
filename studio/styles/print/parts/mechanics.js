@@ -487,8 +487,8 @@ function mechRecTag(K, t, f, x, y) {
 function mechRecHunt(K, t, hunt, cx, cy, hw0, hh0) {
   const shown = win(t, hunt[0], hunt[1], 0.12, 0.15);
   if (shown <= 0) return;
-  const mx = cx + noise1(t * 3.1 + 4) * hw0 * 0.22, my = cy + noise1(t * 2.7 + 9) * hh0 * 0.12;
-  const size = hw0 * 0.32 + noise1(t * 4 + 2) * 14, arm = 26;
+  const mx = cx + noise1(t * 1.1 + 4) * hw0 * 0.22, my = cy + noise1(t * 1 + 9) * hh0 * 0.12;
+  const size = hw0 * 0.32 + noise1(t * 1.5 + 2) * 14, arm = 26;
   K.save();
   K.globalAlpha *= shown * (Math.floor(t * 8) % 5 === 0 ? 0.4 : 1);   // flickers like a detector
   Object.assign(K, { strokeStyle: C.red, lineWidth: 5, lineCap: 'round' });
@@ -512,14 +512,14 @@ function faceBox(g) {
 
 /* ======================= 4 · acting presets ======================= */
 /* mood(t, list, opts) → options for act(); list = [[name, t0, t1, extra], …]:
-     panic      hand over the mouth, sweat, worried brows, shrinks and shivers, looks away   (moodFx: an accent glow behind him)
+     panic      hand over the mouth, sweat, worried brows, shrinks, looks away   (moodFx: an accent glow behind him)
      shock      both hands to the face, O mouth, brows up, jerks back                         (moodFx: ink burst lines round the head)
      thinking   hand to the chin, one brow up, looks up and away, head tilt                  (moodFx: a "…" thought bubble; extra
                 { bubble: [x, y] | t => [x, y] } puts its centre there in scene space, default up-left of the head)
      shh        finger to the lips, lips shut, brows up, small lean in
      celebrate  both fists up, big smile, bounces                                             (moodFx: confetti)
      lean       steps toward the focus, bigger, brows up (for the key reveal)
-     shrug · facepalm · wave · thumbs (thumb + wink) · no (head shake) · nod
+     shrug · facepalm · wave · thumbs (thumb + wink) · no (slow head shake gesture) · nod
      hero       steps to the centre, big (pair it with recFrame); t0 / t1 = in / out
    guy: t => act(t, mood(t, MOODS, { focus: t => ST.focus(t) }))    draw or front: moodFx(T, K, t, MOODS, { …the same opts }) */
 // per mood: the arm pose (side 'R' unless the extra names one; fixed sides ignore it), pose extras, the face, and how the body moves
@@ -529,7 +529,6 @@ var MOOD_SPEC = {
     face: () => ({ browTilt: 1, brow: 0.35, smile: -0.55, sweat: 0.95, lookX: 0.45, headTilt: -7 }),
     move(m, w, t) {
       m.dy += 34 * w;
-      m.dx += Math.sin(t * 44) * 4 * w;
     },
   },
   shock: {
@@ -966,7 +965,7 @@ function mechSparkline(K, t, x, y, w, h, s, valueAt, top, isHot) {
   line(K, sx0, sy1, sx1, sy1, HAIR, 2, 'butt');
   const pts = Array.from({ length: steps + 1 }, (_, i) => {
     const tt = t - span + span * i / steps;
-    const jitter = s.live ? noise1(tt * 2.3) * 0.06 + noise1(tt * 7) * 0.02 : 0;
+    const jitter = s.live ? noise1(tt * 2.3) * 0.06 : 0;
     return [lerp(sx0, sx1, i / steps), lerp(sy1 - 8, sy0, clamp(valueAt(tt) / top * 0.85 + 0.07 + jitter))];
   });
   K.save();

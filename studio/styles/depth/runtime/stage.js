@@ -110,7 +110,7 @@ async function start() {
   if (reel.lift != null) finish.uniforms.uLift.value = reel.lift;
 
   // ── what a shot gets ──
-  const SFX = [], punches = [], shakes = [];
+  const SFX = [], punches = [];
   const callouts = new Callouts(document.getElementById('ovl'), camera, swatch.accent);
   let building = null, live = null;                             // the shot whose build() / frame() is running (k.label, k.face bind to it)
   const overlay = new Overlay(document.getElementById('ovl'), WT.list, { accent: swatch.accent, keys: [...keys, ...((reel.tiles || {}).keys || [])], tiles: reel.tiles || {}, tape: reel.tape !== false });
@@ -123,7 +123,7 @@ async function start() {
     at: (phrase, nth = 0, after = 0) => WT.at(phrase, after, nth),
     sound(t, name, db = 0) { if (t != null && isFinite(t)) SFX.push({ t: +Math.max(0, t).toFixed(3), name, gain: db }); },
     punch(t, amount = 1) { if (isFinite(t)) punches.push([t, amount]); },
-    shake(t, amount = 1) { if (isFinite(t)) shakes.push([t, amount]); },
+    shake(t, amount = 1) { /* accepted for old shots, intentionally does nothing: the kit never makes a shaking picture */ },
     // a card-stock label pinned to a 3D point with a leader line (runtime/callouts.js has the options)
     // turn a mesh to face the lens on this frame, after the camera is placed (never copy k.camera.quaternion in frame():
     // the camera there is still the previous frame's, so out-of-order frames would differ). Call it in build() or frame().
@@ -198,7 +198,6 @@ async function start() {
     pos.x += ox + 0.012 * M.wander(t * 0.7, 1); pos.y += 0.009 * M.wander(t * 0.6, 2); look.x += ox;
     let fov = v.fov;
     for (const [tp, a] of punches) { const b = M.bump(t - tp, 0.34); pos.lerp(look, 0.07 * a * b); }
-    for (const [ts, a] of shakes) { const e = t >= ts ? Math.exp(-(t - ts) * 9) : 0; pos.x += Math.sin((t - ts) * 71) * 0.03 * a * e; pos.y += Math.cos((t - ts) * 63) * 0.02 * a * e; }
     camera.position.copy(pos); camera.fov = fov; camera.updateProjectionMatrix(); camera.lookAt(look);
     if (v.roll != null) camera.rotateZ(M.deg(Array.isArray(v.roll) ? M.lerp(v.roll[0], v.roll[1], kk) : v.roll));
     // whip (a fast pan) and swoop (a fast tilt) across a cut: the outgoing shot turns away in its last 0.16 s, the incoming

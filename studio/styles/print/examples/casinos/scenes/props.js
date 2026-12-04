@@ -224,7 +224,7 @@ function czDrink(T, K, x, y, s, slosh, t) {
     for (let k = 0; k < 6; k++) line(K, -52 + k * 20, 16, -46 + k * 20, 16, C.red, 3);
     K.beginPath(); K.ellipse(0, -8, 38, 9, 0, 0, TAU); K.fillStyle = '#E9E4DA'; K.fill(); K.lineWidth = 4; K.strokeStyle = C.ink; K.stroke();
     line(K, 0, -10, 0, -96, C.ink, 6);
-    const tilt = Math.sin(t * 14) * 10 * slosh;
+    const tilt = Math.sin(t * 6) * 10 * slosh;
     K.save(); K.translate(0, -100);
     K.beginPath(); K.moveTo(-70, -80); K.lineTo(70, -80); K.lineTo(0, 0); K.closePath(); K.fillStyle = 'rgba(255,255,255,0.9)'; K.fill();
     K.save(); K.clip(); K.beginPath(); K.moveTo(-80, -52 + tilt); K.lineTo(80, -52 - tilt); K.lineTo(80, 10); K.lineTo(-80, 10); K.closePath(); K.fillStyle = C.red; K.fill(); K.restore();

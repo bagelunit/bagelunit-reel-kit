@@ -52,7 +52,7 @@ deadpan) -> back to living.
 | ancient vs modern, before and after | a split screen: two `S.scene(..., { viewport })`, see `03-then-now` |
 | the tribe talking, gossip, decisions | `S.dialogue` with the narration's exact lines, listener reactions |
 | migration, "they walked for weeks" | `span: 4` world, `walkTo` + `cam.follow` |
-| hook, twist, chapter kicker | a big `xl` headline with a `kicker`, a camera push and `shake` on the word |
+| hook, twist, chapter kicker | a big `xl` headline with a `kicker`, a camera push on the word |
 | a punchline landing on one face | `cam.focus(actor, at)` + an expression and a mark |
 
 ## Signature grammar (use it)
@@ -85,5 +85,5 @@ deadpan) -> back to living.
 
 ## Camera grammar
 
-Slow push-in or a lazy pan across the painted world; a snap-zoom + `shake` on a headline or reaction;
+Slow push-in or a lazy pan across the painted world; a snap-zoom on a headline or reaction;
 `follow` for walks. One or two moves per scene - the world should drift, never sit still.

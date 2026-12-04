@@ -360,7 +360,7 @@ SC.tools = (() => {
       // toolbar: record ● → recording pulse → trace
       const rec = t >= T_REC && t < T_FLAME;
       circle(K, x + 34, y + 26, 11, rec || t < T_FLAME ? C.red : '#8E8B84');
-      if (rec) circle(K, x + 34, y + 26, 16 + 5 * Math.sin(t * 20), null, C.red, 2.5);
+      if (rec) circle(K, x + 34, y + 26, 16 + 5 * Math.sin(t * 8), null, C.red, 2.5);
       icoReload(K, x + 76, y + 26, G.icon);
       text(K, rec ? 'Recording…' : t >= T_FLAME ? 'Trace · my-app.example.com' : 'Record', x + 108, y + 33, mf(19, { color: rec ? C.red : G.dim, weight: rec ? 700 : 500 }));
       line(K, x, y + 50, x + w, y + 50, '#ECE9E2', 1.5, 'butt');
@@ -541,7 +541,7 @@ SC.tools = (() => {
       K.beginPath(); K.moveTo(-bw / 2, bh / 2 - 22); K.quadraticCurveTo(0, bh / 2 + 2, bw / 2, bh / 2 - 18); K.stroke();
       K.restore();
       // knot + two tails fluttering
-      const kx = bw / 2 - 20, fl = Math.sin(t * 13) * 10;
+      const kx = bw / 2 - 20, fl = Math.sin(t * 6) * 10;
       circle(K, kx, 0, bh * 0.3, '#232327');
       [[1, -1], [1, 1]].forEach(([sx, sy], k) => {
         K.beginPath(); K.moveTo(kx, 0);

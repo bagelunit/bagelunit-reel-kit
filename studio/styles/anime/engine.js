@@ -12,7 +12,7 @@
  *   div letter (title cards, callouts, subtitles, stats, bubbles), a flash div and a stripe-wipe svg.
  * - World units per shot: the frame is 1000 units tall and Ww = 1000 * W / H wide. The camera is
  *   { x, y, zoom } in world units; a layer with parallax factor f is drawn with matrix
- *   scale k * (1 + (zoom - 1) * f) around the camera, plus the shot's enter move and shakes.
+ *   scale k * (1 + (zoom - 1) * f) around the camera, plus the shot's enter move.
  * - Characters: ONE rig shared by the cast. Head centre is (0, 0) in local units (skull top -114,
  *   chin +114, half width 88). Bust = head + neck + torso that runs off the frame bottom, two arms
  *   solved with 2-bone IK toward per-gesture hand targets. Chibi = the same head on a tiny body with
@@ -1062,9 +1062,7 @@
     return y;
   }
   function shakeAt(a, t) {
-    var x = 0;
-    a.shakes.forEach(function (q, j) { if (t >= q.at && t < q.at + q.dur) { var k = 1 - (t - q.at) / q.dur; x += Math.sin((t - q.at) * 70 + j) * q.amp * k; } });
-    return x;
+    return 0; // the kit never makes a shaking picture: actor.shake() is accepted and ignored
   }
   function updActor(a, t) {
     var vis = a.vis.val(t) >= 0.5;
@@ -1193,7 +1191,7 @@
       return api;
     };
     api.hop = function (at, height, dur) { a.hops.push({ at: T(at, 0), h: num(height, 40), dur: Math.max(0.1, num(dur, 0.32)) }); return api; };
-    api.shake = function (at, dur, amp) { a.shakes.push({ at: T(at, 0), dur: Math.max(0.05, num(dur, 0.35)), amp: num(amp, 9) }); return api; };
+    api.shake = function (at, dur, amp) { a.shakes.push({ at: T(at, 0), dur: Math.max(0.05, num(dur, 0.35)), amp: 0 }); return api; };
     api.show = function (at) { a.vis.set(1, T(at, 0)); return api; };
     api.hide = function (at) { a.vis.set(0, T(at, 0)); return api; };
     api.glint = function (at) { a.glints.push(T(at, 0)); return api; };
@@ -1365,9 +1363,9 @@
     var a = actor._a, z = num(zoom, 1.4), t0 = tc0(at);
     return this._seg({ at: t0, dur: dur == null ? 0.25 : Math.max(0, num(dur, 0.25)), ease: EZ("outCubic"), tgt: function () { var p = a.pos.val(t0 + 0.3); return { x: p.x, y: p.y + 30 * a.sc, z: z }; } });
   };
-  CP.shake = function (at, amp, dur) { this.s.shakes.push({ at: tc0(at), amp: num(amp, 12), dur: Math.max(0.05, num(dur, 0.4)) }); return this; };
+  CP.shake = function (at, amp, dur) { this.s.shakes.push({ at: tc0(at), amp: 0, dur: Math.max(0.05, num(dur, 0.4)) }); return this; };
   CP.idle = function (k) { this.s.idleK = clamp(num(k, 1), 0, 3); return this; };
-  CP.rumble = function (from, to, amp) { this.s.rumbles.push({ from: tc0(from), to: tc0(to == null ? D : to), amp: num(amp, 4) }); return this; };
+  CP.rumble = function (from, to, amp) { return this; }; // accepted and ignored: no shaking picture
   function camAt(s, t) {
     if (!s.segSorted) { s.segs.sort(function (a, b) { return a.at - b.at || a.i - b.i; }); s.segSorted = true; }
     var v = { x: s.camBase.x, y: s.camBase.y, z: s.camBase.z }, moving = false;
@@ -1388,20 +1386,7 @@
     }
     v.z = clamp(v.z, 0.6, 5);
     var sx = 0, sy = 0;
-    function addShake(q, j) {
-      if (t < q.at || t > q.at + q.dur) return;
-      var k = Math.pow(1 - (t - q.at) / q.dur, 1.5) * u(q.amp);
-      sx += k * Math.sin((t - q.at) * 73 + j * 1.7);
-      sy += k * 0.8 * Math.cos((t - q.at) * 61 + j * 2.3);
-    }
-    s.shakes.forEach(addShake);
-    if (film) film.shakes.forEach(function (q, j) { addShake(q, j + 9); });
-    s.rumbles.forEach(function (q, j) {
-      if (t < q.from || t > q.to) return;
-      var fr = Math.floor(t * 24);
-      sx += (hash(fr * 1.3 + j) - 0.5) * 2 * u(q.amp);
-      sy += (hash(fr * 2.1 + j + 5) - 0.5) * 2 * u(q.amp);
-    });
+    // camera shake and rumble are intentionally not supported (the kit never makes a shaking picture): sx, sy stay 0
     // enter moves
     var ox = 0, oy = 0, ez = 1, dt = t - s.from, en = s.enter;
     if (en !== "cut" && dt >= 0 && dt < 0.4) {
@@ -1898,7 +1883,7 @@
     at = tc0(at);
     F.impacts.push({ at: at, dur: 0.13, invert: o.invert !== false });
     if (o.flash !== false) F.flashes.push({ at: at + 0.12, dur: 0.2, color: "#FFFFFF" });
-    if (o.shake !== false) F.shakes.push({ at: at, amp: num(o.shake, 20), dur: 0.45 });
+    if (o.shake !== false) F.shakes.push({ at: at, amp: 0, dur: 0.45 });
     var c = screenXY(o, 0.5, 0.45), g = svg("g", null, F.ffxG), d = "", rnd = V.makeRand(700 + F.impacts.length * 11);
     var R0 = Math.sqrt(W * W + H * H);
     for (var i = 0; i < 46; i++) { var a0 = (i / 46) * PI * 2 + rnd() * 0.08, w0 = 0.02 + rnd() * 0.05, ri = Math.min(W, H) * (0.06 + rnd() * 0.12); d += "M" + f1(c[0] + Math.cos(a0) * ri) + " " + f1(c[1] + Math.sin(a0) * ri) + "L" + f1(c[0] + Math.cos(a0 - w0) * R0) + " " + f1(c[1] + Math.sin(a0 - w0) * R0) + "L" + f1(c[0] + Math.cos(a0 + w0) * R0) + " " + f1(c[1] + Math.sin(a0 + w0) * R0) + "Z"; }
@@ -1910,7 +1895,7 @@
     });
   }
   function flash(at, color, dur) { getFilm().flashes.push({ at: tc0(at), dur: Math.max(0.05, num(dur, 0.25)), color: color || "#FFFFFF" }); }
-  function shakeFrame(at, amp, dur) { getFilm().shakes.push({ at: tc0(at), amp: num(amp, 16), dur: Math.max(0.05, num(dur, 0.4)) }); }
+  function shakeFrame(at, amp, dur) { getFilm().shakes.push({ at: tc0(at), amp: 0, dur: Math.max(0.05, num(dur, 0.4)) }); }
   function stripes(at, dur) {
     var F = getFilm();
     at = tc0(at); dur = Math.max(0.2, num(dur, 0.6));
@@ -2013,7 +1998,6 @@
     showEl(F.flash, fl > 0.01);
     if (fl > 0.01) { setS(F.flash, "opacity", String(f2(fl))); setS(F.flash, "background", fc); }
     var sx = 0, sy = 0;
-    F.shakes.forEach(function (q, j) { if (t >= q.at && t < q.at + q.dur) { var k = Math.pow(1 - (t - q.at) / q.dur, 1.5) * u(q.amp) * 0.35; sx += k * Math.sin((t - q.at) * 67 + j); sy += k * Math.cos((t - q.at) * 59 + j); } });
     setS(F.letter, "transform", sx || sy ? "translate(" + f2(sx) + "px," + f2(sy) + "px)" : "none");
     for (var i = 0; i < F.anims.length; i++) F.anims[i](t);
   }
@@ -2119,7 +2103,7 @@
       var on = t >= at && t < until;
       showEl(wrap, on);
       if (!on) return;
-      var p = clamp((t - at) / 0.13, 0, 1), k = 2.6 - 1.6 * CE.snap(p), wob = t - at < 0.4 ? Math.round(Math.sin((t - at) * 60) * (1 - (t - at) / 0.4) * 6) : 0;
+      var p = clamp((t - at) / 0.13, 0, 1), k = 2.6 - 1.6 * CE.snap(p), wob = 0;
       sizeScale(txt, lay.size, k, 0, lay.h);
       setS(wrap, "transform", "translate(" + wob + "px," + Math.round(wob * 0.6) + "px) rotate(-5deg)");
     });

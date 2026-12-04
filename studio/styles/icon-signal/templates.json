@@ -1516,7 +1516,7 @@
   {
     "id": "phone-screen",
     "name": "Phone Screen",
-    "description": "A big pictogram phone with a fake screen: an incoming call that vibrates (from UNKNOWN, MOM, YOUR OWN NUMBER...) or a chat where messages arrive one by one on their words, with a figure beside it reacting. Use for calls, texts and DO NOT ANSWER rules.",
+    "description": "A big pictogram phone with a fake screen: an incoming call (from UNKNOWN, MOM, YOUR OWN NUMBER...) or a chat where messages arrive one by one on their words, with a figure beside it reacting. Use for calls, texts and DO NOT ANSWER rules.",
     "propsSchema": {
       "type": "object",
       "properties": {
@@ -2005,7 +2005,7 @@
   {
     "id": "stinger-reveal",
     "name": "Stinger Reveal",
-    "description": "A calm room with a build-up (knock, door opens, lights flicker...), lights dip, then a HARD CUT to black with the visitor's white eyes and too-wide smile filling the frame, red flash, shake and a stamp. Optionally cut back to the trembling cast. Use once or twice per video, on the scariest line.",
+    "description": "A calm room with a build-up (knock, door opens, lights flicker...), lights dip, then a HARD CUT to black with the visitor's white eyes and too-wide smile filling the frame, red flash and a stamp. Optionally cut back to the scared cast. Use once or twice per video, on the scariest line.",
     "propsSchema": {
       "type": "object",
       "properties": {
@@ -2398,7 +2398,7 @@
   {
     "id": "outcome-split",
     "name": "Outcome Split",
-    "description": "\"IF YOU DO X\" split: one side shows what happens if you follow the rule (waving figure, calm), the other what happens if you don't (the visitor appears with a red flash and shake), then a tilted red verdict stamp. Use for consequences and \"this is why\".",
+    "description": "\"IF YOU DO X\" split: one side shows what happens if you follow the rule (waving figure, calm), the other what happens if you don't (the visitor appears with a red flash), then a tilted red verdict stamp. Use for consequences and \"this is why\".",
     "propsSchema": {
       "type": "object",
       "properties": {

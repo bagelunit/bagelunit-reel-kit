@@ -85,7 +85,7 @@ name is reported), `intro` (`iris dither wipe none`, 0.3 s), `groundY` (logical 
 | `g.follow(actor, { at, lead, min })` | the camera follows an actor (side-scroll); `at` = where the actor sits across the frame (0.35) |
 | `g.camera([[t, x], ...])` or `g.camFn = (t) => x` | a scripted camera (world x of the left edge) |
 | `g.platform(x, y, w)` / `g.gap(x, w)` | a floating platform / a pit in the ground (world coords) |
-| `g.shake(at, power, dur)` / `g.flash(at, color, dur)` | screen shake / a full-screen flash |
+| `g.shake(at, power, dur)` / `g.flash(at, color, dur)` | accepted, does nothing (the kit never makes a shaking picture) / a full-screen flash |
 | `g.score(at, value)` / `g.loseHeart(at)` / `g.gainHeart(at)` | HUD counters |
 | `g.draw((ctx, t, camX) => ..., z)` | your own drawing in the world (subtract `camX` from world x) |
 | `g.overlay((ctx, t) => ..., z)` | your own drawing on the screen layer (no camera) |

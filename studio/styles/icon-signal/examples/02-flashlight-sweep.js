@@ -34,7 +34,6 @@ cone.sweep(200, 160, tSweep - 0.3, 1.6).aim(150, tEyes - 0.3, 0.5);
 // "eyes": two pairs of eyes open high on the left, where the beam is NOT.
 S.action("eyes-in-the-dark", tEyes, { x: sc.rx0 + sc.rw * 0.2, y: sc.floor - sc.fh * 1.05 });
 
-// "seen": hard red flash, a shake, and the line that ends it, red on its key word.
+// "seen": hard red flash and the line that ends it, red on its key word.
 S.flashFrame(tSeen - 0.05, 0.08);
-S.shake(tSeen, 0.4);
 S.stamp("IT HAS ALREADY *SEEN* YOU", tSeen - 0.05, { pos: "top", size: "lg" });

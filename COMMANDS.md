@@ -145,7 +145,7 @@ Run on every reel; Claude runs them at the approvals.
 | `kit pace` | Checks the reel keeps moving and finds still stretches. |
 | `kit effort` | Checks the reel was built for this script, not from ready-made pieces. |
 | `kit lint` | Checks the shot rules: lengths, cuts on words, rhythm, first-frame motion. |
-| `kit qa` | Checks the final file: size, loudness, black or frozen frames, text safe zone, sync. --placement 4:5 or 1:1 checks a placement file (build/qa-4x5.json). |
+| `kit qa` | Checks the final file: size, loudness, black or frozen frames, a shaking or vibrating picture, text safe zone, sync. --placement 4:5 or 1:1 checks a placement file (build/qa-4x5.json). |
 | `kit budget` | Checks the script fits the ElevenLabs credits left, before Gate A (--left shows just the account). |
 | `kit script` | Checks a script makes sense heard once: the announced count against the items (any plural, once the items are numbered), long sentences, jargon, spoken menu paths, loops that must be paid off in this reel or in a named next episode, and seconds from your own pace. Writes build/script-lint.md. |
 | `kit sources` | Checks a reel's research file (sources.json) and that every number, price, date, product name and superlative in the script rests on a verified source or a cleared fact, never stronger than the source says. pack writes the evidence pack; promote proposes facts.md rows without editing it. |

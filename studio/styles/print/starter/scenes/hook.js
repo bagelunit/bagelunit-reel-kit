@@ -4,9 +4,9 @@
      · the stage builds: each stressed word of the hook (tplBeats) adds or changes one thing, and earlier things stay alive
      · the newest thing has the focus: the presenter points at it (ST.focus) and the camera leans toward it (stageCam)
      · on the last build-up word everything strains and the presenter panics; the key word of sentence 2 is the one big hit: the
-       object breaks, a stamp slams down, the presenter is shocked and then shakes his head. A wipe leads into the middle (timeline.js)
+       object breaks, a stamp slams down, the presenter is shocked and then shakes his head slowly. A wipe leads into the middle (timeline.js)
    The stand-in props are deliberately plain, so even an untouched copy moves well: a labelled PROBLEM card takes one hit per stressed
-   word (a chip with that word strikes it, it cracks and shakes, a strain bar climbs, and the chip then hangs off a pin and swings),
+   word (a chip with that word strikes it, it cracks, a strain bar climbs, and the chip then hangs off a pin and swings),
    and it shatters on the stamp word. `kit effort` skips this file while it still matches the starter, so an untouched copy fails the
    craft check: draw this script's own objects (playbook/ideas.md) inside the props block.
    Always moving: the strain bar and its counter, a running timer, cracks glowing red at the peak, swinging chips, idle float, the
@@ -100,16 +100,16 @@
     K.restore();
   }
   // the problem card: a mono header with a live dot and timer, the hook's key word, and a strain bar with a rolling percentage that
-  // climbs with every hit. Each hit adds a crack and a recoil; at full strain it turns red, jitters and glows; at the stamp it shatters.
+  // climbs with every hit. Each hit adds a crack and a recoil; at full strain it turns red and glows; at the stamp it shatters.
   function hkCard(T, K, t) {
     if (t >= T_STAMP + 0.02) {
       hkShatter(T, K, t);
       return;
     }
     let recoil = 0;
-    for (const h of HITS) recoil += ring(t - h.t, 5, 9) * 12;
+    for (const h of HITS) recoil += ring(t - h.t, 2, 9) * 12;
     const hot = t >= T_MAX;
-    const shove = recoil + (hot ? noise1(t * 34) * 5 : 0);
+    const shove = recoil;
     X([T, K], shove, 0, 1, recoil * 0.12, () => hkCardFace(T, K, t, hot));
   }
   function hkCardFace(T, K, t, hot) {
@@ -250,9 +250,8 @@
   function cam(t) {
     const view = stageCam(t, ST, { release: S1 - 0.32 });
     const release = 1 - E.inOutCubic(clamp((t - S1 + 0.32) / 0.3));
-    const tremble = win(t, T_MAX, T_STAMP, 0.1, 0.05) * release;   // the frame trembles at full strain
-    view.x += noise1(t * 30) * 4 * tremble;
-    view.z += 0.02 * tremble;
+    const strain = win(t, T_MAX, T_STAMP, 0.1, 0.05) * release;   // a slow push-in at full strain, never a tremble
+    view.z += 0.02 * strain;
     return view;
   }
   function draw(T, K, t) {

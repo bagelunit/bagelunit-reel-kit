@@ -2,7 +2,7 @@
   {
     "id": "exercise-demo",
     "name": "Exercise Demo",
-    "description": "The workhorse: a cast member performs an exercise loop (push-ups, pull-ups, squats, planche, sprint, dead hang…) in manga ink with effort shake and sweat. The muscle / tendon / bone under discussion lights up red and pulses on the key word while a handwritten label with a curved red arrow points at it. Optional thumbnail title, rep counter and sets badge.",
+    "description": "The workhorse: a cast member performs an exercise loop (push-ups, pull-ups, squats, planche, sprint, dead hang…) in manga ink with sweat. The muscle / tendon / bone under discussion lights up red and pulses on the key word while a handwritten label with a curved red arrow points at it. Optional thumbnail title, rep counter and sets badge.",
     "propsSchema": {
       "type": "object",
       "properties": {
@@ -88,7 +88,7 @@
   {
     "id": "transformation",
     "name": "Transformation",
-    "description": "Before → after body transformation: a soft, slouching version of the character on the left, a week counter ticking up, then on the key word an ink splash reveals the lean, flexing after-body with its muscles pulsing red, an impact shake and BEFORE / AFTER tags.",
+    "description": "Before → after body transformation: a soft, slouching version of the character on the left, a week counter ticking up, then on the key word an ink splash reveals the lean, flexing after-body with its muscles pulsing red, an impact burst and BEFORE / AFTER tags.",
     "propsSchema": {
       "type": "object",
       "properties": {
@@ -254,7 +254,7 @@
         "character": { "type": "string", "enum": ["rook", "brick"], "description": "Who stands beside the title (default rook)." },
         "pose": { "type": "string", "enum": ["hips", "flex", "point", "crossed", "cheer", "stand"], "description": "Pose (default hips)." },
         "muscle": { "type": "string", "enum": ["none", "full", "arms", "tendons", "core", "legs"], "description": "Optional red highlight on the character." },
-        "pulseWord": { "type": "string", "description": "Optional narration word for a red pulse + shake." },
+        "pulseWord": { "type": "string", "description": "Optional narration word for a red pulse." },
         "bg": { "type": "string", "enum": ["white", "black"], "description": "Background." }
       },
       "required": ["title"],

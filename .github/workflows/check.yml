@@ -90,6 +90,12 @@ jobs:
       - name: Hook workbench and plan checks
         run: node setup/test-hook.mjs
 
+      - name: Shake check works (a steady pan, a cut and a flash pass; a vibrating picture and a hopping panel fail)
+        shell: bash
+        run: |
+          python -m pip install --quiet numpy
+          node setup/test-shake.mjs
+
       - name: Verify gives one verdict (every check for the style kind, a draft is not failed on spec, build/qa.json untouched, the builder brief per style)
         shell: bash
         run: |

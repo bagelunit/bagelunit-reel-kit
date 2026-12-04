@@ -63,7 +63,7 @@ clock times consistent and advancing ("1:58 AM", then "2:00 AM", then "2:04 AM")
 ## Acting
 
 - Figures are silhouettes: they act with **pose and motion**, not faces. `look` / `listen` for noticing, `scared` /
-  `hands-up` / `cover-ears` / `cover-eyes` for fear (they tremble), `hush` and `stop` for the rule, `hide` / `crouch`
+  `hands-up` / `cover-ears` / `cover-eyes` for fear (held still, never trembling), `hush` and `stop` for the rule, `hide` / `crouch`
   to hide, `sit-bed` / `sleep` for night scenes, `phone`, `knock`, `reach`, `flashlight`, `pray`. Pets: `hide`,
   `stare`, `growl`, `alert`, `sleep`.
 - The visitor never runs or attacks on screen: it stands at a door or window, it reaches, it smiles. The fear is that

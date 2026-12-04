@@ -1677,7 +1677,7 @@
     shrug: { a: 42, e: 84, b: 42, f: 84, front: 1, expr: "flat" },
     wave: { a: 122, e: 36, osc: "wave", front: 1, expr: "smile" },
     think: { ikA: [5.5, -6.5, -1], nod: -9, look: 1, expr: "flat" },
-    panic: { a: 118, e: 38, b: 118, f: 38, front: 1, osc: "flail", shake: 1, expr: "scream" },
+    panic: { a: 118, e: 38, b: 118, f: 38, front: 1, osc: "flail", expr: "scream" },
     celebrate: { a: 126, e: 20, b: 126, f: 20, front: 1, bounce: 1, expr: "grin" },
     sad: { lean: 12, nod: 22, a: 3, e: 0, b: 3, f: 0, l: 4, m: 4, expr: "frown" },
     facepalm: { ikA: [3.5, -14.5, -1], nod: 14, b: 5, f: 0, expr: "shut" },
@@ -1899,7 +1899,7 @@
     pv.e += 3 * Math.sin(t * 1.3 + ph + 2); pv.f += 3 * Math.sin(t * 1.1 + ph + 3);
     pv.lean += 1.3 * Math.sin(t * 0.9 + ph) + 1.5 * Math.sin(t * 2.4 + ph * 1.7) + 0.8 * Math.sin(t * 3.9 + ph * 2.3);   // a gentle weight shift
     if (name === "wave") pv.e += 26 * Math.sin(t * 2 * PI * 1.7);
-    if (name === "panic") { pv.a += 16 * Math.sin(t * 2 * PI * 3.1); pv.b += 16 * Math.sin(t * 2 * PI * 3.1 + 2); pv.e += 10 * Math.sin(t * 19); pv.f += 10 * Math.sin(t * 17); }
+    if (name === "panic") { pv.a += 16 * Math.sin(t * 2 * PI * 1.2); pv.b += 16 * Math.sin(t * 2 * PI * 1.2 + 2); pv.e += 10 * Math.sin(t * 6); pv.f += 10 * Math.sin(t * 5); } // a slow flail, never a tremble
     if (name === "celebrate") { pv.y += -5 * Math.abs(Math.sin(t * 2 * PI * 1.4)); pv.a += 8 * Math.sin(t * 2 * PI * 1.4); pv.b += 8 * Math.sin(t * 2 * PI * 1.4); }
     var o = talkOpen(f, t);
     if (o > 0 && name !== "fallen") {
@@ -1939,7 +1939,7 @@
       }
     }
     J.fv = fv; J.name = name; J.talk = o; J.bf = st.boil ? Math.floor(t * BOIL_FPS + 1e-6) : 0;
-    if (name === "panic") J.shake = 1.1 * Math.sin(t * 61) + 0.6 * Math.sin(t * 37);
+    J.shake = 0;   // no body shake: the kit never makes a shaking picture
     return J;
   }
   function figBox(f, t) {

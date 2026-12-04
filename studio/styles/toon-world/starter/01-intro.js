@@ -18,7 +18,7 @@ maya.hold("piggy-bank", tTen, tCut);
 S.sticker("Rule *#1*", tRule - 0.2, { size: "md", y: 0.17, until: tTen - 0.1, icon: "money" });
 const save = S.sticker("Save *10%*", tTen, { size: "lg", y: 0.2, sub: "of every paycheck", icon: "piggy-bank", until: tCut });
 save.bump(tBefore);
-s1.cam.set({ zoom: 1.05 }).push(1.18, 0.3, Math.max(1, tTen - 0.3)).shake(tTen, 9, 0.35);
+s1.cam.set({ zoom: 1.05 }).push(1.18, 0.3, Math.max(1, tTen - 0.3));
 
 // Shot 2: the trick, at the office. Sam sets it up on his phone; Maya reacts from the side.
 const s2 = S.shot("office", tCut, 1e9, { enter: "whip-left" });
@@ -34,6 +34,6 @@ maya2.lookAt(sam, tCut + 0.1).beats([{ word: "miss", pose: "celebrate", expressi
 S.sticker("Make it *automatic*", tAuto, { size: "lg", y: 0.18, icon: "calendar", kicker: "the trick" }).bump(tMiss);
 S.burst(ax, sam.topAt(tAuto) - 40, tAuto, { r: 90 });
 // cam.frame keeps both of them inside the safe area; framing again with less padding is a slow push that stays safe
-s2.cam.frame([sam, maya2], tCut, 0.01, { pad: 70 }).frame([sam, maya2], tCut + 0.2, Math.max(1, tMiss - tCut), { pad: 20 }).shake(tAuto, 8, 0.3);
+s2.cam.frame([sam, maya2], tCut, 0.01, { pad: 70 }).frame([sam, maya2], tCut + 0.2, Math.max(1, tMiss - tCut), { pad: 20 });
 
 S.captions();

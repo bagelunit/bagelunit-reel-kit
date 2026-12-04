@@ -91,7 +91,7 @@ Every method chains and takes seconds.
   chest, abs, lats, back, glutes, quads, hamstrings, calves, achilles, patellar, elbow-tendon, tendons, bones, arms,
   legs, core, full, none. Use `until` to hand the red to the next part. `.pulse(at, strength)` re-pulses it.
 - `.expression(name, at)`: neutral, focus, strain, shout, smirk, proud, shock, scowl, tired, calm.
-- `.say(from, to)` / `.narrate(from, to)` (mouth on the words), `.sweat(from, to)`, `.shake(at, dur, amp)`,
+- `.say(from, to)` / `.narrate(from, to)` (mouth on the words), `.sweat(from, to)`, `.shake(at, dur, amp)` (accepted and ignored: the kit never makes a shaking picture),
   `.moveTo(x, y, at, dur)`, `.face(dir, at)`, `.show(at)`, `.hide(at)`, `.idle(false)`.
 - `.beats([{ word, at, expression, pose, exercise, highlight, pulse, shake }])`: acting on words in one call.
 - Read back: `.world(joint, t)` -> `{ x, y }` for `hip, chest, neck, head, shN, elbowN, wristN, handN, kneeN, ankleN,
@@ -101,7 +101,7 @@ Every method chains and takes seconds.
 ## Camera (`stage.cam`, chainable)
 
 `set({ x, y, zoom })`, `to({ x, y, zoom }, at, dur, ease)`, `push(zoom, at, dur)` (relative), `punch(at, zoom, x, y,
-dur = 0.14)` (snap zoom that returns after about 1.3 s), `shake(at, amp, dur)`, `rumble(from, to, amp)`. While the
+dur = 0.14)` (snap zoom that returns after about 1.3 s), `shake(at, amp, dur)` and `rumble(from, to, amp)` (both accepted and ignored: the kit never makes a shaking picture). While the
 camera moves or punches, the kit's safe-area check does not judge the frame; a zoom that stays (`to` / `push`) is
 judged when it rests, so keep it small or keep the subject inside `S.safeWorld()` at that zoom.
 
@@ -130,9 +130,9 @@ judged when it rests, so keep it small or keep the subject inside `S.safeWorld()
 
 - `stage.focusLines(from, to, { x, y, inner, bg, layer: "over" | "under", opacity })`: concentration lines.
 - `stage.speedLines(from, to, { dir: "h" | "v" | "diag" | "left" | "right", bg, layer, clear })`.
-- `stage.impact(at, { x, y, shake, invert, invertDur, flash, size, life, big })`: inverted frame + burst + shake.
+- `stage.impact(at, { x, y, shake, invert, invertDur, flash, size, life, big })`: inverted frame + burst (the `shake` option is accepted and ignored).
 - `stage.splash(at, { x, y, color, dur })` -> `{ covered, end }`: an ink-splash wipe; show the new content at
-  `covered`. `stage.shake(at, amp, dur)`, `stage.flash(at, dur)`, `stage.splatter(parent, x, y, r, seed, color)`.
+  `covered`. `stage.shake(at, amp, dur)` (accepted and ignored), `stage.flash(at, dur)`, `stage.splatter(parent, x, y, r, seed, color)`.
 
 ## Anatomy and charts
 

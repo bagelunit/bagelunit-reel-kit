@@ -72,7 +72,7 @@ the camera (`frame`, `focus`, `follow`) so the picture keeps changing.
 ## Camera grammar
 
 Start slightly wide, `frame` the speakers, push in on the important line (frame again with less padding, or
-`focus`), snap back with a `shake` on a reveal, cut (`S.shot` with an `enter`) for a reaction or a new place. One or
+`focus`), snap back on a reveal, cut (`S.shot` with an `enter`) for a reaction or a new place. One or
 two camera moves per shot.
 
 ## Cues and checks

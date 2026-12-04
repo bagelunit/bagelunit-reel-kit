@@ -13,7 +13,7 @@
  *   shot whose [from, to) holds t, so one scene file can cut; captions and the cut flash sit on a film layer
  *   above every shot. Each location also builds ambient motion (clouds, cars, dust, stars, bokeh).
  * - One frame function (registered with V.onFrame) sets everything from t only: the camera (chained
- *   moves, follow, shake, an idle elliptical drift that never stops, shot entrances), the layer matrices, then each actor rig (pose blend, walk
+ *   moves, follow, an idle elliptical drift that never stops, shot entrances), the layer matrices, then each actor rig (pose blend, walk
  *   cycle, oscillations, face, visemes from V.words), marks, props, bubbles and stickers.
  *   Nothing depends on the previous frame, so seeking works in both directions.
  * - Characters: one skeleton per body type (adult, kid, robot) in local units (feet at y 0, height
@@ -588,7 +588,7 @@
       return { x: x, y: y, z: z };
     } });
   };
-  CP.shake = function (at, amp, dur) { this.s.shakes.push({ at: tc0(at), amp: num(amp, 14), dur: Math.max(0.05, num(dur, 0.45)) }); return this; };
+  CP.shake = function (at, amp, dur) { this.s.shakes.push({ at: tc0(at), amp: 0, dur: Math.max(0.05, num(dur, 0.45)) }); return this; };
   // Target resolver: a plain {x, y, zoom} (missing fields keep the previous value) or an actor framing.
   function camTarget(s, tg, tEnd) {
     tg = tg && tg.__actor ? { actor: tg } : obj(tg);
@@ -649,13 +649,7 @@
       else if (en === "drop") sy -= H * 0.3 * (1 - e2);
       if (pe < 1) moving = true;
     }
-    s.shakes.forEach(function (q, j) {
-      if (t < q.at || t > q.at + q.dur) return;
-      var k = Math.pow(1 - (t - q.at) / q.dur, 1.6) * u(q.amp);
-      sx += k * Math.sin((t - q.at) * 71 + j * 1.7);
-      sy += k * 0.8 * Math.cos((t - q.at) * 59 + j * 2.3);
-      moving = true;
-    });
+    // camera shake is intentionally not supported (the kit never makes a shaking picture): s.shakes stays empty
     v.sx = sx; v.sy = sy; v.moving = moving;
     return v;
   }
@@ -1337,14 +1331,14 @@
     if (POSES[pname] && POSES[pname].osc) {
       var oc = POSES[pname].osc;
       if (oc === "wave") pv.re += 24 * Math.sin(tt * 1.8) * wk;
-      else if (oc === "bounce") { pv.hop += 5 * Math.abs(Math.sin(tt * 1.25)) * wk; pv.ra += 6 * Math.sin(tt * 2.5) * wk; pv.la += 6 * Math.sin(tt * 2.5 + 1) * wk; }
+      else if (oc === "bounce") { pv.hop += 5 * Math.abs(Math.sin(tt * 0.9)) * wk; pv.ra += 6 * Math.sin(tt * 1.8) * wk; pv.la += 6 * Math.sin(tt * 1.8 + 1) * wk; }
       else if (oc === "jump") { var jp = Math.abs(Math.sin(tt * 0.62)); pv.hop += 13 * jp * wk; pv.rk += 26 * (1 - jp) * wk; pv.lk += 26 * (1 - jp) * wk; pv.rl += 13 * (1 - jp) * wk; pv.ll += 13 * (1 - jp) * wk; }
-      else if (oc === "type") { pv.re += 8 * Math.sin(tt * 5.5) * wk; pv.le += 8 * Math.sin(tt * 5.5 + 1.7) * wk; }
-      else if (oc === "tremble") jx = 0.55 * Math.sin(t * 61) * wk;
+      else if (oc === "type") { pv.re += 8 * Math.sin(tt * 1.8) * wk; pv.le += 8 * Math.sin(tt * 1.8 + 1.7) * wk; }
+      else if (oc === "tremble") jx = 0; // tremble is intentionally not supported
       else if (oc === "pump") { pv.ra += 12 * Math.sin(tt * 2.1) * wk; pv.re += 10 * Math.sin(tt * 2.1) * wk; }
       else if (oc === "nod") pv.nod += 9 * Math.sin(tt * 1.6) * wk * clamp(1 - (since - 1.6) / 0.4, 0, 1);
       else if (oc === "shake") { shk = 0.6 * Math.sin(tt * 2.2) * wk * clamp(1 - (since - 1.6) / 0.4, 0, 1); pv.tilt += 3 * shk; }
-      else if (oc === "dance") { var dsn = Math.sin(tt * 1.1); pv.ra += 34 * dsn * wk; pv.la -= 34 * dsn * wk; pv.re += 18 * dsn * wk; pv.le -= 18 * dsn * wk; pv.hop += 4 * Math.abs(Math.sin(tt * 2.2)) * wk; pv.lean += 5 * dsn * wk; pv.tilt += 5 * dsn * wk; }
+      else if (oc === "dance") { var dsn = Math.sin(tt * 1.1); pv.ra += 34 * dsn * wk; pv.la -= 34 * dsn * wk; pv.re += 18 * dsn * wk; pv.le -= 18 * dsn * wk; pv.hop += 4 * Math.abs(Math.sin(tt * 1.0)) * wk; pv.lean += 5 * dsn * wk; pv.tilt += 5 * dsn * wk; }
     }
     a.nods.forEach(function (n0) { if (t >= n0 && t < n0 + 0.55) pv.nod += 7 * Math.sin(((t - n0) / 0.55) * 2 * PI); });
     a.hops.forEach(function (h) { if (t >= h.at && t < h.at + h.dur) { var hp = (t - h.at) / h.dur; pv.hop += h.h * 4 * hp * (1 - hp); } });

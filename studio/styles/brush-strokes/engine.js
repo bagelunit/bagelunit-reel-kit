@@ -702,15 +702,8 @@
     }
     return s;
   }
-  function shakeAt(t) {
-    var x = 0, y = 0;
-    WD.cam.shakes.forEach(function (sk) {
-      if (t < sk.at || t > sk.at + sk.dur) return;
-      var p = (t - sk.at) / sk.dur, env = Math.pow(1 - p, 2) * sk.amp * UU;
-      x += env * noise1(t * 26 + sk.seed, sk.seed); y += env * 0.8 * noise1(t * 23 + 3 + sk.seed, sk.seed + 9);
-    });
-    return [x, y];
-  }
+  // camera.shake is accepted and ignored: the kit never makes a shaking picture
+  function shakeAt(t) { return [0, 0]; }
   function layerMatrix(k, cs, sh) {
     var w = WD, c0x = w.ww / 2, c0y = w.wh / 2, zk = Math.exp(Math.log(cs.z) * k), s = zk * w.F;
     var cx = c0x + (cs.x - c0x) * k, cy = c0y + (cs.y - c0y) * k;
@@ -744,7 +737,7 @@
     },
     wide: function (at, dur) { var w = ensure(); return camera.to(w.ww / 2, w.wh / 2, 1, at, dur); },
     track: function (fn, at, blend) { if (typeof fn === "function") addMove({ kind: "track", at: Math.max(0, num(at, 0)), blend: Math.max(0, num(blend, 0.8)), fn: fn }); return camera; },
-    shake: function (at, amp, dur) { var w = ensure(); w.cam.shakes.push({ at: num(at, 0), amp: num(amp, 8), dur: Math.max(0.05, num(dur, 0.4)), seed: w.cam.shakes.length * 7 + 3 }); return camera; },
+    shake: function (at, amp, dur) { var w = ensure(); w.cam.shakes.push({ at: num(at, 0), amp: 0, dur: Math.max(0.05, num(dur, 0.4)), seed: w.cam.shakes.length * 7 + 3 }); return camera; },
     drift: function (v) { ensure().cam.drift = clamp(num(v, 1), 0, 2); return camera; },
     creep: function (v) { ensure().cam.creep = clamp(num(v, 0.008), 0, 0.05); return camera; },
     at: function (t) { ensure(); return camAt(num(t, 0)); },
@@ -2337,12 +2330,12 @@
         list.push({ z: y + 0.5, sp: tableSprite(F, tw, pu, nC, seed), x: x, y: y, s: 1 });
         cand.forEach(function (c, ci) {
           list.push({ z: y + 0.6, fn: function (ctx) {
-            var fl = 0.85 + 0.15 * noise1(t * 7 + ci * 3, 50 + ci), gr = ctx.createRadialGradient(c.x, c.y - c.h, 0, c.x, c.y - c.h, tw * 0.45 * fl);
+            var fl = 0.85 + 0.15 * noise1(t * 2.5 + ci * 3, 50 + ci), gr = ctx.createRadialGradient(c.x, c.y - c.h, 0, c.x, c.y - c.h, tw * 0.45 * fl);
             gr.addColorStop(0, "rgba(255,200,110,0.34)"); gr.addColorStop(1, "rgba(255,150,60,0)");
             ctx.fillStyle = gr; ctx.fillRect(c.x - tw * 0.5, c.y - c.h - tw * 0.5, tw, tw);
             ctx.fillStyle = "#B08A44"; ctx.fillRect(c.x - c.h * 0.22, c.y - c.h * 0.12, c.h * 0.44, c.h * 0.12);
             ctx.fillStyle = "#EEE4CC"; ctx.fillRect(c.x - c.h * 0.08, c.y - c.h, c.h * 0.16, c.h * 0.9);
-            var fh = c.h * 0.34 * fl, sw = noise1(t * 5 + ci, 70 + ci) * c.h * 0.04;
+            var fh = c.h * 0.34 * fl, sw = noise1(t * 2 + ci, 70 + ci) * c.h * 0.04;
             var g2 = ctx.createLinearGradient(0, c.y - c.h, 0, c.y - c.h - fh); g2.addColorStop(0, "rgba(255,240,180,1)"); g2.addColorStop(1, "rgba(255,150,40,0.2)");
             ctx.fillStyle = g2; ctx.beginPath(); ctx.moveTo(c.x - c.h * 0.06, c.y - c.h); ctx.quadraticCurveTo(c.x + sw, c.y - c.h - fh * 0.6, c.x + sw * 2, c.y - c.h - fh); ctx.quadraticCurveTo(c.x + c.h * 0.08 + sw, c.y - c.h - fh * 0.5, c.x + c.h * 0.06, c.y - c.h); ctx.fill();
           } });

@@ -432,7 +432,7 @@
   {
     "id": "dramatic-reveal",
     "name": "Dramatic Reveal",
-    "description": "Tension builds on a slow push-in, an eyes-only cut-in strip flashes, then on the key word: impact frame, white focus-line backdrop, a shocked close-up shake and giant slanted lettering of the reveal. For twists, shocking facts and big answers.",
+    "description": "Tension builds on a slow push-in, an eyes-only cut-in strip flashes, then on the key word: impact frame, white focus-line backdrop, a shocked close-up and giant slanted lettering of the reveal. For twists, shocking facts and big answers.",
     "propsSchema": {
       "type": "object",
       "properties": {
@@ -653,7 +653,7 @@
   {
     "id": "power-up-stat",
     "name": "Power-Up Stat",
-    "description": "A character charges a flaming aura on a speed-line backdrop while the camera rumbles; on the key word an impact frame cuts to a low-angle hero shot and a giant number counts up with a glowing label.",
+    "description": "A character charges a flaming aura on a speed-line backdrop while the camera pushes in slowly; on the key word an impact frame cuts to a low-angle hero shot and a giant number counts up with a glowing label.",
     "propsSchema": {
       "type": "object",
       "properties": {
