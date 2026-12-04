@@ -64,6 +64,13 @@ assert.doesNotMatch(factsOf('Write a short list first. Then give one person a ti
 assert.match(factsOf('Turn on an alert, like Sentry, that pings you.\n'), /ERROR\s+NO-FACTS/, 'a real name needs a cleared row');
 assert.match(factsOf('Studies show a short list helps.\n'), /ERROR\s+NO-FACTS/, 'a claim phrase needs a cleared row');
 assert.match(factsOf('Avoid these three mistakes.\n'), /ERROR\s+NUMBER-NOT-CLEARED/, 'a spoken number is still checked');
+// a story with invented characters ("fiction": true in reel.json) names nobody real; studies and numbers are still checked
+fs.writeFileSync(path.join(fb, 'reels', 'r', 'reel.json'), '{"fiction": true}');
+assert.doesNotMatch(factsOf('Why can the little robot Mochi not sleep? Then Hikari hums.\n'), /ERROR\s+NO-FACTS/, 'an invented name in a fiction reel is not a claim');
+assert.match(factsOf('Scientists say Mochi sleeps.\n'), /ERROR\s+NO-FACTS/, 'a claim phrase in a fiction reel is still checked');
+assert.match(factsOf('Mochi counts three stars.\n'), /ERROR\s+NUMBER-NOT-CLEARED/, 'a spoken number in a fiction reel is still checked');
+fs.rmSync(path.join(fb, 'reels', 'r', 'reel.json'));
+assert.match(factsOf('Turn on an alert, like Sentry, that pings you.\n'), /ERROR\s+NO-FACTS/, 'without the flag a real name needs a cleared row');
 // brand.json voice speed and voice are read (found ignored on the first one-line run)
 const vb = fs.mkdtempSync(path.join(os.tmpdir(), 'vspeed-')); fs.mkdirSync(path.join(vb, 'brand'), { recursive: true }); fs.mkdirSync(path.join(vb, 'reels', 'r'), { recursive: true });
 fs.writeFileSync(path.join(vb, 'brand', 'brand.json'), JSON.stringify({ name: 't', voice: { speed: 1.0, voice_id: 'abc123' } })); fs.writeFileSync(path.join(vb, 'reels', 'r', 'reel.json'), '{}');

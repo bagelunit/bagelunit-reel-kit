@@ -308,11 +308,18 @@ def script_claims(project):
         return []
     text = strip_notes(path.read_text(encoding='utf-8'))
     out = []
+    # A story with invented characters (reel.json "fiction": true) names nobody real, so a capitalised name is not a claim to clear.
+    # Claim phrases (a study, "scientists", "proven") and every number are still checked.
     try:
-        from named import names_in
-        out += [f'the name {n}' for n in names_in(text)]
-    except ImportError:                                            # pragma: no cover
-        pass
+        fiction = json.loads((Path(project) / 'reel.json').read_text(encoding='utf-8')).get('fiction') is True
+    except (OSError, ValueError, AttributeError):
+        fiction = False
+    if not fiction:
+        try:
+            from named import names_in
+            out += [f'the name {n}' for n in names_in(text)]
+        except ImportError:                                        # pragma: no cover
+            pass
     out += [f'"{m.group(0)}"' for m in CLAIM_PHRASE.finditer(text)]
     return out
 
