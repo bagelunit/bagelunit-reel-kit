@@ -31,6 +31,9 @@ Newest first. The reel engine has its own, older log in `studio/CHANGELOG.md`. T
 
 **To start:** run `bash setup/install.sh` (Windows: `node setup/install.mjs`), then type `/brand-setup`.
 
+- **Fiction reels.** Set `"fiction": true` in a reel's `reel.json` and an invented character name no longer needs a cleared fact. Studies, claim phrases and every spoken number are still checked.
+- **A brand only sees its own connection files.** `instagram-<slug>.json` and the other per-brand files count only for the brand whose slug they carry, never for another brand on the same computer.
+
 ### Folded in from the development builds
 
 #### Development build 1.5.0
