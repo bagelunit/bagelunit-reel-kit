@@ -19,6 +19,18 @@ Newest first. To update a brand workspace to the latest kit, see "Updating" in `
 
 **Each brand sees only its own connections.** Posting tokens live in files named for the brand (`instagram-<slug>.json` and the others), and a brand never sees another brand's on the same computer.
 
+**Newer build (2026-12-08): improvements found while making reels for a live brand.**
+- **Scripts keep a question open.** A new story-loop check before Gate A (`docs/story-loop.md`): stakes in the first line, one big question by 5 seconds, a head fake, a re-hook about every 8 seconds, and an ask that follows from the answer. `kit script` now warns when about 10 seconds pass with nothing new, and checks the optional `peaks` and `novelty` in `script-plan.json`.
+- **Hook devices in 3D (Depth).** An open-loop progress bar (`reel.json` `progress`) that fills as the reel plays and ticks off the questions it teased; `k.ui.proofCard`, the official page behind a claim with the line highlighted and a SOURCE badge; `k.ui.aiChat`, a realistic assistant chat screen. `kit plan check` notes a news, repo, demo or warning reel without a proof card, an open loop that never closes, and a loop ending that does not say how it returns to the start. Information only, never a gate.
+- **Your own mascot in 3D.** `k.mascot()` loads the brand's own mascot from `brand/library/mascot/depth/mascot.js`, and falls back to the kit's buddy.
+- **Toon World characters.** New options for your own characters: `messy` hair, thick brows, a beard colour and a fading beard, a logo on the chest, and `hairPath` for a hair shape of your own.
+- **X in the publisher.** Post the reel on X, or post a text thread on X and Threads (`schedule.mjs --text-thread`, one post per paragraph, preview first). Sign in once with `node publisher/scripts/x-login.mjs`. A brand that wants text only on a platform lists it in `brand.json` -> `posting.text_only`.
+- **Every field filled.** The scheduler prints every field of every platform and stops when a required one is empty (`docs/platform-fields.md`). YouTube gets the approved cover as its thumbnail, tags, a category, the language and every other field it takes.
+- **A platform playbook** (`docs/platform-playbook.md`): what each platform rewards, when a reel is worth a post on X or Threads, and the checklist before scheduling.
+- **Calls to action.** No default ask: each reel picks the one that fits what it gives the viewer, and neighbouring reels end differently. The first comment can be one real question.
+- **Competitors measured fairly.** An account's normal is now worked out from its posts at least 3 days old, so a busy account's fresh posts no longer make older ones look like huge hits. The Telegram summary lists competitor breakouts from the last 2 days.
+- **Watch scan.** `node scripts/watch-scan.mjs` reads every page the brand follows, adds the new headlines as unchecked leads (GitHub topics and trending pages too), and lists sources that failed so they can be replaced the same day.
+
 **Windows.** The kit's Python tools print UTF-8, and the tests run on Mac, Linux and Windows.
 
 - **A reel from an idea.** Script, voice, animated scenes, technical checks and an mp4, in three styles: Print, 3D and Talking head (your own camera take, cut clean). A sticker host (a cartoon of you or your mascot) can act on screen.

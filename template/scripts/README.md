@@ -25,6 +25,7 @@ Python tools need Python 3. Shell tools need bash (Mac, Linux; on Windows use Gi
 | `capture/page_capture.mjs <url> <out.mp4>` | A phone-sized screen recording of a public web page | `/blender-shot` (phone screens) or a screen-capture scene. Public pages only |
 | `qa/board_add.py <video> --format <name> --source <url>` | Pulls reference frames into a board under `brand/research/boards/` | Studying a reel's pacing and layout (`/reel-analyzer`). Shape only, never reuse another creator's work |
 | `qa/review_sheet.sh [--yes] <mp4>` | A contact sheet plus a second-opinion review. Spends one short Claude run and asks first | Optional extra look. Information only; the person's yes at Gate C is the decision |
+| `watch-scan.mjs [--dry] [--only <group>]` | Reads every page in `brand/watch.json` once and adds the new headlines as unchecked leads; lists sources that failed (replace them the same day) | `/content-calendar watch scan`, by hand or once a day from a scheduler. Public pages only |
 | `brandcolors.py` | Reads the brand's colours from `brand/brand.json` for the other scripts | Imported by the tools above, not run on its own |
 
 Sound effects: `brand/library/sfx/sfx_add.py` adds an effect with its licence on record. Blender and Manim shots: `brand/library/3d/README.md`.

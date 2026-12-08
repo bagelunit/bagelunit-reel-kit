@@ -567,6 +567,52 @@ def same_words(a, b):
         re.sub(r'\s+', ' ', ' '.join(core(x) for x in str(b).split())).strip()
 
 
+def reel_type(reel):
+    """The reel's type (News, Repo, Demo, Tip ...) from its row in the brand's plan.md (the Angle column), or ''."""
+    try:
+        d = Path(reel.dir).resolve()
+        for p in [d] + list(d.parents)[:6]:
+            pm = p / 'brand' / 'plan.md'
+            if pm.is_file():
+                for line in pm.read_text(encoding='utf-8').split('\n'):
+                    if line.startswith('| 20'):
+                        c = [x.strip() for x in line.split('|')]
+                        if len(c) > 6 and c[5] == d.name:
+                            return c[4].lower()
+                return ''
+    except Exception:
+        return ''
+    return ''
+
+
+def device_findings(reel, plan, shots, ids, add):
+    """Optional devices (owner 2026-12-07, from the story-arc and novelty reels): proof-card, open-loop-bar, loop-ending."""
+    names = lambda s: [str(x).lower() for x in (s.get('devices') or [])] if isinstance(s.get('devices'), list) else []
+    sl = [s for s in shots if isinstance(s, dict)]
+    has = lambda n: any(n in names(s) for s in sl)
+    if reel_type(reel) in ('news', 'repo', 'demo', 'warning') and not has('proof-card'):
+        add('WARN', 'proof-card', None, 'a news-type reel shows its proof: one shot with "devices": ["proof-card"], the official page rebuilt '
+            '(address bar visible, the exact line quoted, a SOURCE badge). No reference on screen, no claim')
+    dv = plan.get('devices') if isinstance(plan.get('devices'), dict) else {}
+    loops = dv.get('open_loops') if isinstance(dv.get('open_loops'), list) else []
+    if has('open-loop-bar') and not loops:
+        add('WARN', 'open-loop-bar', None, 'a shot uses the open-loop progress bar but plan "devices" has no "open_loops": list each flag as '
+            '{"label": "NOBODY?", "opens_shot": id, "closes_shot": id}')
+    order = {i: k for k, i in enumerate(ids)}
+    for lp in loops:
+        if not isinstance(lp, dict):
+            continue
+        a, b = lp.get('opens_shot'), lp.get('closes_shot')
+        if a not in order or b not in order:
+            add('WARN', 'open-loop-bar', None, f'open loop "{lp.get("label", "?")}" names a shot that does not exist ({a}, {b})')
+        elif order[a] >= order[b]:
+            add('WARN', 'open-loop-bar', None, f'open loop "{lp.get("label", "?")}" closes in shot {b}, which is not after the shot that opens it ({a})')
+    if dv.get('loop_ending') or has('loop-ending'):
+        if not sl or 'loop' not in (str(sl[-1].get('visual', '')) + ' ' + str(sl[-1].get('idea', ''))).lower():
+            add('WARN', 'loop-ending', None, 'a loop ending is on, but the last shot does not say how it returns to the first frame: write it in the last shot\'s "visual" '
+                '(a reel shorter than about 20 s loops best; the end frame equals frame 0)')
+
+
 def run_check(reel):
     """-> (findings, summary, plan, raw bytes). A finding is {level, rule, shot, message}."""
     out = []
@@ -836,6 +882,10 @@ def run_check(reel):
             sb = kitcore.safe_box(reel.cfg)
             summary['placements'] = {'placements': kitcore.placements(reel.cfg), 'safe_box': list(sb),
                                      'zones': {z: list(b) for z, b in kitcore.zone_bands(reel.cfg).items()}}
+    try:
+        device_findings(reel, plan, shots, ids, add)
+    except Exception as e:                                   # pragma: no cover
+        add('WARN', 'devices', None, f'the device checks could not run ({e})')
     return out, summary, plan, raw
 
 

@@ -28,6 +28,13 @@ import { buildKit } from '../parts/kit3d.js';
 import * as rooms from '../parts/rooms.js';
 import { buddy, crowd, LOOK } from '../parts/buddy.js';
 
+// The brand's own 3D mascot: brand/library/mascot/depth/mascot.js exporting `async mascot(k, o, parent)` (served at /brand-library/).
+// A brand without one gets a plain buddy, so k.mascot() always returns something with the buddy calls.
+async function brandMascot(k, o = {}, parent) {
+  try { const m = await import('/brand-library/mascot/depth/mascot.js'); if (typeof m.mascot === 'function') return await m.mascot(k, o, parent); } catch {}
+  return k.buddy(o, parent);
+}
+
 const W = 1080, H = 1920, FPS = 30, CORNER = 60;               // shots sit CORNER metres apart on x; only the live one is drawn
 const here = new URL('.', location.href);
 const query = new URLSearchParams(location.search);
@@ -113,12 +120,12 @@ async function start() {
   const SFX = [], punches = [];
   const callouts = new Callouts(document.getElementById('ovl'), camera, swatch.accent);
   let building = null, live = null;                             // the shot whose build() / frame() is running (k.label, k.face bind to it)
-  const overlay = new Overlay(document.getElementById('ovl'), WT.list, { accent: swatch.accent, keys: [...keys, ...((reel.tiles || {}).keys || [])], tiles: reel.tiles || {}, tape: reel.tape !== false });
+  const overlay = new Overlay(document.getElementById('ovl'), WT.list, { accent: swatch.accent, keys: [...keys, ...((reel.tiles || {}).keys || [])], tiles: reel.tiles || {}, tape: reel.tape !== false, progress: reel.progress || null, length });
   const k = {
     THREE, scene, camera, renderer, swatch, kit, rooms, rig, gear, charts, ui: makeUi(swatch), ...M,
     // false when reel.json says "presenter": false (or "host": false): a no-face reel, so leave Bix out and let the objects act
     presenter: reel.presenter !== false && reel.host !== false,
-    buddy: (o, parent) => buddy(o, parent), crowd: (n, parent, s) => crowd(n, parent, s), LOOK,
+    buddy: (o, parent) => buddy(o, parent), mascot: (o, parent) => brandMascot(k, o, parent), crowd: (n, parent, s) => crowd(n, parent, s), LOOK,
     words: WT.list, lines: WT.lines, length, reel,
     at: (phrase, nth = 0, after = 0) => WT.at(phrase, after, nth),
     sound(t, name, db = 0) { if (t != null && isFinite(t)) SFX.push({ t: +Math.max(0, t).toFixed(3), name, gain: db }); },

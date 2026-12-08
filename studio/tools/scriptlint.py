@@ -426,6 +426,7 @@ def lint(text, plan=None, jargon_extra=(), seconds=45, pace=DEFAULT_PACE, cta_ke
         if any('in a no-face explainer' in m for _, _, m in more):     # the stricter no-face count replaces the general one
             out[:] = [r for r in out if 'more than four is hard to hold' not in r[2]]
         out.extend(more)
+    out.extend(rehook_checks(sents, plan, pace))
     try:
         from scriptshape import shape_findings       # thesis coverage, one running example, named things explained (owner 2026-12-03)
         out.extend(shape_findings(sents))
@@ -732,6 +733,87 @@ def explainer_checks(sents, plan, pace, est, seq, constant=False, no_face=False)
         m = SCREEN_TALK.search(s) or SCREEN_READ.search(s)
         if m:
             add('WARN', i, f'"{m.group(0)}" describes or reads the screen: the viewer already sees it. Say the point the picture proves instead')
+    return out
+
+
+# =====================================================================================================================
+# Re-hook, peak map and novelty checks (owner 2026-12-07, from the "modern story arc" and "illusion of novelty" reels).
+# A viewer decides in the first seconds and keeps deciding: something new (a question, a number, a contrast, a reveal, a payoff)
+# should land about every 8 seconds, with no flat middle. Deterministic word lists and arithmetic, no model.
+# =====================================================================================================================
+REHOOK_WORDS = re.compile(r"\b(?:but|yet|instead|except|actually|nobody|no one|never|only|here(?:'s| is)|turns? out|the catch|the trick|the secret|"
+                          r"the reason|wrong|myth|truth|mistake|stop|warning|careful|surprising|surprise|new|just (?:launched|released|changed)|now|finally|"
+                          r"first|second|third|fourth|last|next|then|here's why|why)\b", re.I)
+SOURCE_REF = re.compile(r"(?:https?://|www\.|\b[a-z0-9-]+\.(?:com|org|net|gov|edu|io|ai|co|ca|uk|app|dev)\b)", re.I)
+
+
+def rehook_checks(sents, plan, pace):
+    """Flat stretches (no new thing for about 8 s), the optional peak map and the novelty steps. WARN only: a check is information."""
+    out = []
+    add = lambda lvl, where, msg: out.append((lvl, where, msg))
+    if not sents:
+        return out
+    beats = (plan or {}).get('beats') or [] if isinstance(plan, dict) else []
+    beat_roles = {'tease', 'lean', 'snapback', 'item', 'payoff', 'setup'}
+    t = 0.0
+    last_hook_t, last_hook_i = 0.0, 0
+    flat_runs = []
+    for i, s in enumerate(sents, 1):
+        w = len(words(s))
+        hook = ('?' in s) or bool(re.search(r"\d", s)) or bool(SPELLED_BIG.search(s)) or bool(REHOOK_WORDS.search(s)) or bool(TEASE_HEAD.search(s))
+        if hook:
+            gap = t - last_hook_t
+            if gap > 10.0:
+                flat_runs.append((last_hook_i, i, gap))
+            last_hook_t, last_hook_i = t, i
+        t += w / pace
+    end_gap = t - last_hook_t
+    if end_gap > 10.0 and len(sents) > 4:
+        flat_runs.append((last_hook_i, len(sents), end_gap))
+    for a, b, gap in flat_runs[:3]:
+        add('WARN', max(a, 1), f'about {gap:.0f} s from sentence {a} to {b} with nothing new (no question, number, contrast or reveal): re-hook about every 8 s so the middle never goes flat')
+    if beats and not any(str(b.get('role')) in beat_roles for b in beats[1:]):
+        add('WARN', 'plan', 'the outline has no beat after the hook that opens or pays off something: add a re-hook beat')
+
+    # the optional peak map: [{"at_s": 0, "level": 70, "what": "..."}], the 70 at the start, the 90 by 10 s, a peak every 8 s or less
+    peaks = (plan or {}).get('peaks') if isinstance(plan, dict) else None
+    if isinstance(plan, dict) and peaks is None and beats:
+        add('INFO', 'plan', 'no peak map in the outline: add "peaks": [{"at_s", "level", "what"}] (the 70 in the first 5 s, the 90 by 10 s, a peak at least every 8 s, no middle climax)')
+    elif isinstance(peaks, list) and peaks:
+        try:
+            pk = sorted(((float(p.get('at_s', 0)), float(p.get('level', 0)), str(p.get('what', ''))) for p in peaks))
+        except (TypeError, ValueError):
+            pk = []
+            add('WARN', 'plan', 'peaks must be a list of {"at_s": seconds, "level": 0 to 100, "what": "..."}')
+        if pk:
+            if pk[0][0] > 5 or pk[0][1] < 70:
+                add('WARN', 'plan', f'the first peak is at {pk[0][0]:.0f} s, level {pk[0][1]:.0f}: start at about 70 inside the first 5 s (a story already under way)')
+            if not any(l >= 90 and a <= 10 for a, l, _ in pk):
+                add('WARN', 'plan', 'no 90 peak by 10 s: spike with a contrast, a contrarian line or a shocking number inside the first 5 to 10 s')
+            for (a1, _, _), (a2, _, _) in zip(pk, pk[1:]):
+                if a2 - a1 > 8.5:
+                    add('WARN', 'plan', f'no peak between {a1:.0f} s and {a2:.0f} s: re-hook inside 8 s')
+                    break
+            total = len(' '.join(sents).split()) / pace
+            if pk[-1][0] < total - 9:
+                add('WARN', 'plan', f'the last peak is at {pk[-1][0]:.0f} s of about {total:.0f} s: keep a peak in the last 8 s, not a flat ending')
+            mid = [p for p in pk if 0.35 * total < p[0] < 0.65 * total]
+            top = max(pk, key=lambda p: p[1])
+            if mid and top in mid and top[1] > 95:
+                add('WARN', 'plan', 'the highest peak sits in the middle: stack smaller peaks instead of one middle climax')
+
+    # the novelty steps: reveal, contrast, urgency, proof (the proof needs a reference: its source address or domain)
+    nov = (plan or {}).get('novelty') if isinstance(plan, dict) else None
+    news = isinstance(plan, dict) and str(plan.get('type', plan.get('angle', ''))).lower() in ('news', 'repo', 'demo', 'warning')
+    if isinstance(nov, dict):
+        for k in ('reveal', 'contrast', 'urgency', 'proof'):
+            if not str(nov.get(k, '')).strip():
+                add('WARN', 'plan', f'novelty.{k} is empty: a reel needs a new reveal, a contrast with what people believe, a clock and a proof')
+        pr = str(nov.get('proof', ''))
+        if pr.strip() and not SOURCE_REF.search(pr) and not str(nov.get('source', '')).strip():
+            add('WARN', 'plan', 'novelty.proof names no reference: give the source address (the official page, or someone credible posting about it)')
+    elif news:
+        add('WARN', 'plan', 'no "novelty" block: write the four steps (reveal, contrast, urgency, proof) and give the proof a source address')
     return out
 
 

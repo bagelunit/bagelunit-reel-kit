@@ -25,17 +25,18 @@
 //   - A passing problem (rate limit, Meta down) is retried on the next runs; after 5 tries the platform fails.
 //   - Every step is written to the post's history, which GET /admin shows (without the secret addresses).
 import { instagramApi, facebookApi, threadsApi, makeBudget, OutOfBudget, GraphError, isUnified } from './graph.js';
-import { youtubeApi, tiktokApi } from './video-apis.js';
-import { LIMITS, checkText, checkLength, videoTargets } from './limits.js';
+import { youtubeApi, tiktokApi, xApi } from './video-apis.js';
+import { LIMITS, checkText, checkLength, videoTargets, checkThread } from './limits.js';
 import { r2Seconds } from './mp4.js';
 import * as instagram from './instagram.js';
 import * as facebook from './facebook.js';
 import * as threads from './threads.js';
 import * as youtube from './youtube.js';
 import * as tiktok from './tiktok.js';
+import * as x from './x.js';
 
-export const PLATFORMS = ['instagram', 'facebook', 'threads', 'youtube', 'tiktok'];
-const MODULES = { instagram, instagram_story: instagram, facebook, threads, youtube, tiktok };
+export const PLATFORMS = ['instagram', 'facebook', 'threads', 'youtube', 'tiktok', 'x'];
+const MODULES = { instagram, instagram_story: instagram, facebook, threads, youtube, tiktok, x };
 const FINAL = new Set(['published', 'failed', 'dry_run', 'cancelled']);
 const MAX_TRIES = 5;
 
@@ -54,6 +55,7 @@ export function configured(env, platform) {
   if (p === 'threads') return Boolean(env.THREADS_USER_ID && env.THREADS_TOKEN);
   if (p === 'youtube') return Boolean(env.YT_CLIENT_ID && env.YT_CLIENT_SECRET && env.YT_REFRESH_TOKEN);
   if (p === 'tiktok') return Boolean(env.TIKTOK_CLIENT_KEY && env.TIKTOK_CLIENT_SECRET && env.TIKTOK_REFRESH_TOKEN);
+  if (p === 'x') return Boolean(env.X_CLIENT_ID && env.X_CLIENT_SECRET && env.X_REFRESH_TOKEN);
   return false;
 }
 export function platformsView(env) {
@@ -312,7 +314,7 @@ export async function sweepUploads(env, now = Date.now()) {
 export async function schedulePost(env, data, origin, now = Date.now()) {
   const bad = (error) => ({ status: 400, body: { error } });
   const kind = data?.kind || 'reel';
-  if (!['reel', 'image', 'carousel', 'story'].includes(kind)) return bad('kind must be reel, image, carousel or story');
+  if (!['reel', 'image', 'carousel', 'story', 'text'].includes(kind)) return bad('kind must be reel, image, carousel, story or text');
   const at = new Date(data?.at);
   if (Number.isNaN(at.getTime()) || !/(Z|[+-]\d\d:?\d\d)$/.test(String(data?.at || ''))) return bad('at must be a date and time with a timezone, e.g. 2026-11-10T09:00:00-05:00');
   if (at.getTime() < now - 10 * 60 * 1000) return bad('that time is in the past');
@@ -326,8 +328,9 @@ export async function schedulePost(env, data, origin, now = Date.now()) {
     if (rec.sha256 !== String(m.sha256 || '').toLowerCase()) return bad(`the fingerprint for ${rec.name} does not match the uploaded file`);
     media.push({ key: m.key, sha256: rec.sha256, type: rec.type, role: m.role || 'item', name: rec.name, token: hex(32) });
   }
+  if (kind === 'text' && media.length) return bad('a text thread takes no files: to post the video, schedule it as a reel');
   const videos = media.filter((m) => m.role === 'video'); const covers = media.filter((m) => m.role === 'cover'); const items = media.filter((m) => m.role === 'item');
-  if (kind === 'reel') {
+  if (kind === 'text') { /* no files */ } else if (kind === 'reel') {
     if (videos.length !== 1 || videos[0].type !== 'video') return bad('a reel needs exactly one video');
     if (covers.length > 1 || covers.some((c) => c.type !== 'image') || items.length) return bad('a reel takes one video and at most one JPEG cover');
   } else if (kind === 'carousel') {
@@ -339,7 +342,9 @@ export async function schedulePost(env, data, origin, now = Date.now()) {
   // the platforms
   const platforms = [...new Set(Array.isArray(data.platforms) && data.platforms.length ? data.platforms : ['instagram'])];
   for (const p of platforms) if (!PLATFORMS.includes(p)) return bad(`unknown platform ${p}`);
-  if (kind !== 'reel' && platforms.some((p) => p !== 'instagram')) return bad('Facebook, Threads, YouTube and TikTok posting is for reels only');
+  if (kind === 'text' && (data.platforms || []).some((p) => !['x', 'threads'].includes(p))) return bad('a text thread goes to x and threads only');
+  if (kind === 'text' && !(data.platforms || []).length) return bad('a text thread needs platforms: x, threads or both');
+  if (kind !== 'reel' && kind !== 'text' && platforms.some((p) => p !== 'instagram')) return bad('Facebook, Threads, YouTube, TikTok and X posting is for reels only');
   if (o.story && kind !== 'reel') return bad('--story shares a reel to the story; for a story on its own use kind "story"');
   if (o.story && !platforms.includes('instagram')) return bad('--story needs Instagram');
   const targets = [...platforms, ...(o.story ? ['instagram_story'] : [])];
@@ -360,8 +365,8 @@ export async function schedulePost(env, data, origin, now = Date.now()) {
     else if (/https?:\/\/|www\./i.test(o.first_comment)) return bad('no links in a public comment (house rule 12): put the link in a DM');
   }
   if (o.location_id && !/^\d+$/.test(String(o.location_id))) return bad('location must be the numeric id of a Facebook Page with a location');
-  o.threads_mode = o.threads_mode === 'text' ? 'text' : 'video';
-  if (platforms.includes('threads') && o.threads_mode === 'text' && !o.link && !platforms.includes('instagram')) return bad('a Threads text post links to the Instagram post: add instagram, give a link, or use video');
+  o.threads_mode = (o.threads_mode === 'text' || kind === 'text') ? 'text' : 'video';
+  if (kind !== 'text' && platforms.includes('threads') && o.threads_mode === 'text' && !o.link && !platforms.includes('instagram')) return bad('a Threads text post links to the Instagram post: add instagram, give a link, or use video');
 
   if (platforms.includes('youtube')) {
     o.youtube_privacy = o.youtube_privacy || 'public';
@@ -396,7 +401,16 @@ export async function schedulePost(env, data, origin, now = Date.now()) {
 
   // the texts, each within its platform's limit
   const text = {};
-  for (const p of platforms) {
+  let thread = null;
+  if (kind === 'text') {
+    thread = {};
+    for (const p of platforms) {
+      const parts = Array.isArray(data.thread?.[p]) ? data.thread[p].map((x) => String(x).trim()) : [];
+      const problems = checkThread(p, parts);
+      if (problems.length) return bad(problems.join('; '));
+      thread[p] = parts; text[p] = parts[0];
+    }
+  } else for (const p of platforms) {
     text[p] = String(data.text?.[p] ?? data.caption ?? '');
     const problems = checkText(p, text[p], { story: kind === 'story' });
     if (problems.length) return bad(problems.join('; '));
@@ -406,7 +420,7 @@ export async function schedulePost(env, data, origin, now = Date.now()) {
   const all = new Set(Object.values(modes));
   const post = {
     id: hex(6), kind, status: 'scheduled', at: at.toISOString(), at_given: String(data.at), base: origin,
-    media, text, options: o, platforms, video_seconds: videoSeconds, reel: String(data.reel || ''), note: String(data.note || ''),
+    media, text, ...(thread ? { thread } : {}), options: o, platforms, video_seconds: videoSeconds, reel: String(data.reel || ''), note: String(data.note || ''),
     targets: Object.fromEntries(targets.map((p) => [p, { status: 'pending', mode: modes[p], tries: 0 }])),
     created: new Date(now).toISOString(), history: [],
   };
@@ -494,7 +508,7 @@ export async function runDue(env, fetchImpl = fetch, now = Date.now(), budget = 
   const idx = await readIndex(env);
   const due = idx.filter((r) => (r.status === 'scheduled' && Date.parse(r.at) <= now) || r.status === 'processing')
     .sort((a, b) => (a.at < b.at ? -1 : 1)).slice(0, max);
-  const apis = { instagram: instagramApi(env, fetchImpl, budget), facebook: facebookApi(env, fetchImpl, budget), threads: threadsApi(env, fetchImpl, budget), youtube: youtubeApi(env, fetchImpl, budget), tiktok: tiktokApi(env, fetchImpl, budget) };
+  const apis = { instagram: instagramApi(env, fetchImpl, budget), facebook: facebookApi(env, fetchImpl, budget), threads: threadsApi(env, fetchImpl, budget), youtube: youtubeApi(env, fetchImpl, budget), tiktok: tiktokApi(env, fetchImpl, budget), x: xApi(env, fetchImpl, budget) };
   const runId = `run-${hex(4)}`;
   const done = [];
   for (const row of due) {
@@ -507,7 +521,7 @@ export async function runDue(env, fetchImpl = fetch, now = Date.now(), budget = 
       const stamp = new Date(now).toISOString();
       if (p.status === 'scheduled') { p.status = 'processing'; p.history.push({ at: stamp, event: 'due' }); }
       // Instagram first, so a Threads text post can link to the Instagram post in the same run.
-      for (const name of ['instagram', 'instagram_story', 'facebook', 'threads', 'youtube', 'tiktok']) {
+      for (const name of ['instagram', 'instagram_story', 'facebook', 'threads', 'youtube', 'tiktok', 'x']) {
         const t = p.targets[name];
         if (!t || settled(t)) continue;
         const log = (event, extra = {}) => { p.history.push({ at: stamp, platform: name, event, ...extra }); };

@@ -14,6 +14,15 @@ import { folderSlug } from './reels.mjs';
 
 export const CONFIG_DIR = path.join(os.homedir(), '.config', 'bagelunit-reels');
 // The BagelUnit Video Kit keeps its YouTube sign-ins here (youtube-<slug>.json, the same format as this kit's).
+// The X developer app's Client ID and Secret: x-app.json, or an older single x-app-<name>.json in the same folder (X handles
+// cannot hold '-', so x-app-*.json never clashes with an account's x-<handle>.json). Returns the path to read.
+export function xAppFile(configDir = CONFIG_DIR) {
+  const plain = path.join(configDir, 'x-app.json');
+  if (fs.existsSync(plain)) return plain;
+  let named = [];
+  try { named = fs.readdirSync(configDir).filter((f) => /^x-app-.+\.json$/.test(f)); } catch {}
+  return named.length === 1 ? path.join(configDir, named[0]) : plain;
+}
 export const VIDEO_CONFIG_DIR = process.env.BAGELUNIT_VIDEO_CONFIG || path.join(os.homedir(), '.config', 'bagelunit-video');
 // The Video Kit's folder next to a given config folder: the real one for the real folder, a sibling for a test's.
 export const videoConfigFor = (configDir) => (configDir === CONFIG_DIR ? VIDEO_CONFIG_DIR : path.join(path.dirname(configDir), 'bagelunit-video'));

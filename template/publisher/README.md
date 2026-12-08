@@ -1,6 +1,6 @@
 # The publisher: posting your approved reels on a schedule
 
-This folder is your brand's own publisher. It is a small program that runs on Cloudflare (a "Worker") and, at the time you choose, posts an approved reel on Instagram, and everywhere else the brand is connected: your Facebook Page, Threads, YouTube (as a Short) and TikTok. It can also answer comments that ask for something by keyword, with a public reply and a private message.
+This folder is your brand's own publisher. It is a small program that runs on Cloudflare (a "Worker") and, at the time you choose, posts an approved reel on Instagram, and everywhere else the brand is connected: your Facebook Page, Threads, YouTube (as a Short), TikTok and X (optional). It can also answer comments that ask for something by keyword, with a public reply and a private message.
 
 Nothing is posted until you say yes to that reel and its time, it starts in **dry run** (it pretends, and writes down what it would have sent), and only the exact files you approved at Gate C go out.
 
@@ -12,6 +12,7 @@ Nothing is posted until you say yes to that reel and its time, it starts in **dr
 - **Facebook Page:** the same reel as a Facebook Reel, with its own description.
 - **Threads:** a post for each reel, either the video itself or a short text with the link to the Instagram reel. You pick for each reel.
 - **YouTube Shorts:** the same video as a Short on your channel (title and description from `out/platforms/youtube.txt`, public by default, or `--youtube-privacy unlisted|private`).
+- **X (optional):** the same video as a post, or a text thread with no video (see "Text threads on X and Threads" below). The X API charges per post: about $0.015, or $0.20 if the text holds a link, so links are refused. The text is `out/platforms/x.txt` (280 characters at most, no link); a reel without one is posted everywhere else and X is named as left out. Each X account signs in once with `node publisher/scripts/x-login.mjs <handle>`, run in the brand folder so it saves `x-<slug>.json`; the publisher's X secrets are `X_CLIENT_ID`, `X_CLIENT_SECRET` (from `x-app.json` in `~/.config/bagelunit-reels/`: `{"client_id": "...", "client_secret": "..."}` of your X developer app, one app for every brand) and `X_REFRESH_TOKEN` (from `x-<slug>.json`), mode `PUBLISH_MODE_X`, `X_HANDLE` for the post link. X rotates the refresh token on every use, so once the Worker holds it the copy in `x-<slug>.json` goes stale: sign in again with `x-login.mjs` before sending secrets a second time.
 - **TikTok:** the same video as a draft in your TikTok inbox (you tap Post in the app, the default), or as a direct post (`--tiktok-mode direct`), which TikTok keeps private until it has audited your app.
 - **Everywhere by default:** once a reel is approved at Gate C, `schedule.mjs` sends it to every platform this publisher has connected, unless you name some with `--platforms` or the brand has a fixed list in `brand.json` -> `posting.platforms`. A platform that is not connected is left out and named in the summary.
 - **Comment replies (optional):** when someone comments a keyword you set up, it posts one public reply (never with a link) and sends one private message with the link. Every automatic message ends with a short line saying it is automated (see below).
@@ -105,9 +106,24 @@ node publisher/scripts/schedule.mjs reels/<slug> --from-plan
 
 `--from-plan` takes the date and time from the reel's row in `brand/plan.md` (the row whose "Reel (folder)" column names the reel; the time is read in `brand.json` -> `posting.timezone`). It refuses when there is no row, the row has no time, or the time has passed. Use `--at` or `--from-plan`, not both.
 
+### Text threads on X and Threads (no video)
+
+A text thread posts text with no video on X and Threads. A brand can also make some platforms text only: list them in `brand.json` -> `posting.text_only` (for example `["x", "threads"]`, empty by default). The video then goes there only with `--allow-video` (with `--platforms x` or `threads`); the command refuses it otherwise.
+
+```
+node publisher/scripts/schedule.mjs reels/<slug> --text-thread --at 2026-12-07T16:32:00-05:00 [--platforms x,threads] [--preview | --yes]
+```
+
+- The posts come from `out/platforms/x-text.txt` and `out/platforms/threads-text.txt`: **one post per paragraph** (posts separated by a blank line), as many as the story needs (3, 7, up to 25). A platform whose file is missing is left out unless it was asked for with `--platforms`.
+- Each post is checked on its own: X 280 characters and no link, Threads 500 characters (emojis count as their bytes).
+- The publisher posts the first, then each next one as a reply to the one before it (X: `reply.in_reply_to_tweet_id`; Threads: `reply_to_id`), saving each id the moment it is up. X charges about $0.015 per post.
+- Safety: a post whose answer was lost is never sent twice. On X the thread stops with a plain note ("check the account"), and on Threads a published post whose id was lost does the same.
+- A text thread needs no Gate C (there is no video), but it still needs `autopilot.post` and the owner's yes to the exact text.
+
 Options:
 
-- `--platforms instagram,facebook,threads,youtube,tiktok` (default: the list in `brand.json` -> `posting.platforms`, and when that is empty every platform the publisher has connected; the flag overrides it for one reel)
+- `--platforms instagram,facebook,threads,youtube,tiktok,x` (default: the list in `brand.json` -> `posting.platforms`, and when that is empty every platform the publisher has connected; the flag overrides it for one reel)
+- `--allow-video`: send the video to a platform listed in `brand.json` -> `posting.text_only` for this reel.
 - `--threads text` or `--threads video` (default video). Text posts the Threads text with the link to the Instagram reel, once Instagram has it.
 - `--youtube-privacy public|unlisted|private` (default public)
 - `--tiktok-mode draft|direct` (default: the brand's `TIKTOK_POST_MODE`, which starts as draft) and `--tiktok-privacy PUBLIC_TO_EVERYONE|MUTUAL_FOLLOW_FRIENDS|FOLLOWER_OF_CREATOR|SELF_ONLY` (direct posts only; private until TikTok has audited the app)
@@ -124,7 +140,9 @@ If the publisher refuses the post after the files were uploaded, the command del
 
 **First comment (Instagram only).** If the reel has `out/first-comment.txt`, `schedule.mjs` schedules it with the post and the publisher posts it as the first comment on the Instagram reel right after the reel is up (`--no-first-comment` leaves it out). It is up to 2,200 characters, with no link (house rule 12: a link goes in a DM). A comment that fails is retried a few times on the next runs and never fails the post; the post's record shows `comment_id` when it went out. Meta's API cannot pin a comment, so pin it by hand in the app. Needs the `instagram_manage_comments` permission. Stories get none.
 
-The texts: Instagram uses `out/caption.txt`. Facebook, Threads, YouTube and TikTok use `out/platforms/facebook.txt`, `threads.txt`, `youtube.txt` and `tiktok.txt` when they exist (`/reel-repurpose` writes the last two), and the caption otherwise. `youtube.txt` is the title on its first line (100 characters at most) and the description after it; a caption's first line is used as the title when there is no file. TikTok allows 2,200 characters. Threads allows 500 characters (an emoji counts as several), so a long caption needs its own `threads.txt`.
+The texts: Instagram uses `out/caption.txt`. Facebook, Threads, YouTube and TikTok use `out/platforms/facebook.txt`, `threads.txt`, `youtube.txt`, `tiktok.txt` and `x.txt` when they exist (`/reel-repurpose` writes the last three), and the caption otherwise. `youtube.txt` is the title on its first line (100 characters at most) and the description after it; a caption's first line is used as the title when there is no file. TikTok allows 2,200 characters. Threads allows 500 characters (an emoji counts as several), so a long caption needs its own `threads.txt`.
+
+**Every field filled.** The summary shows a table of the fields each platform takes for this reel (Instagram caption, 1 to 5 hashtags and cover; Facebook description and cover; YouTube title, description, at least 3 tags and the cover as the thumbnail; TikTok caption and a hashtag; Threads text and a topic hashtag; X text) with OK or EMPTY. A real run stops when one is empty; `--preview` shows the table without stopping. The full list per platform, with what the APIs cannot set, is `docs/platform-fields.md`.
 
 It writes one line under "## Posting" in the reel's `approvals.md`, which the dashboard reads:
 

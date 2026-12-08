@@ -106,6 +106,7 @@ What `shot` gives you:
 What `k` gives you:
 - `k.rooms.*` the sets, `k.gear.*` story props, `k.charts.*` 3D charts and diagrams, `k.ui.*` screen painters (below).
 - `k.buddy(options, parent)`, `k.crowd(n, parent, scale)`, `k.LOOK`; `k.presenter` (false in a no-face reel).
+- `await k.mascot(options, parent)`: the brand's own 3D mascot, from `brand/library/mascot/depth/mascot.js` in the brand folder (it exports `async mascot(k, o, parent)` and returns a buddy-style rig). A brand without one gets a plain `k.buddy`. Build it in an async `build` and await it.
 - `k.kit`, the toolbox: `box`, `tube`, `ball`, `sheet`, `put`, `group`, `contact`, `paint(color)`, `lit(r, g, b)`
   (self-lit, above 1 blooms), `mat.*` (wood, woodDark, brass, steel, ink, paper, glass ...), `label(text)`,
   `neon(text)`, `card({...})`, `screen(w, h)`, `canvasTex(w, h, draw)`, `icons.*`, `tex.*` (planks, brick, cork ...).
@@ -174,6 +175,9 @@ once per frame.
   `live`); returns the content rect `{ x, y, w, h }` the others draw into.
 - `k.ui.feed(g, r, [{ title, sub, at, color, tag }], t)`: cards that land on their `at`, newest on top (orders, leads, alerts).
 - `k.ui.chat(g, r, [{ from: 'me' | 'them', text, at, think }], t)`: bubbles; 'them' shows typing dots, then types word by word.
+- `k.ui.aiChat(g, w, h, t, [{ from: 'me' | 'ai', text, at, think, typeFrom }], { name, status, placeholder, dark })`: a full
+  assistant chat screen (header with avatar and online dot, typing dots, replies that stream in, an input bar that types
+  `typeFrom` to `at` and a send button). `k.ui.proofCard` is described under "Progress bar and proof card".
 - `k.ui.terminal(g, r, [{ text, kind: 'cmd' | 'out' | 'ok' | 'err' | 'dim', at }], t)`: commands type, output pops, it scrolls.
 - `k.ui.code(g, r, src, t, { at, cps, mark: [{ line, at, color }] })`: an editor that types itself, colours the syntax and
   lights a line. Fit `cps` so the typing ends before the first cue (b29).
@@ -315,3 +319,7 @@ boom. Whip and swoop cuts add their own. Keep it sparse: one or two per shot, on
 - With a host: Bix is in most shots, acts on a word and never covers the hero object. Without: an object acts on every beat.
 - Screen and sign text reads on the phone (about 44 px tall in the frame); no dark-on-dark screens; no real brand names.
 - The last shot is the ask: the brand's own ask (see the flat layer), or the comment box only for a tested keyword.
+
+## Progress bar and proof card
+- `reel.json` `progress: { name, flags: [cue words], loops: [{ label, open: cueWord, close: cueWord }] }` draws a bar above the captions: it fills with time, a flag lights at each cue word, and each loop label appears at its open word and shows a tick at its close word. Omit it for no bar.
+- `k.ui.proofCard(g, w, h, t, { host, path, heading, quote, at, label })` paints a browser page with the quote highlighted and a SOURCE badge. Call it inside `k.ui.paint`.

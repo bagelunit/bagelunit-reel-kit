@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/worker.js';
 import { runDue } from '../src/publish.js';
-import { checkText, checkLength, youtubeParts } from '../src/limits.js';
+import { checkText, checkLength, youtubeParts, youtubeTags } from '../src/limits.js';
 import { chunkPlan, TT_CHUNK } from '../src/tiktok.js';
 import { env as baseEnv, ctx, auth, meta, upload, schedule, soon, mp4 } from './helpers.mjs';
 
@@ -30,6 +30,10 @@ function fake(opts = {}) {
     if (u.host === 'www.googleapis.com' && u.pathname === '/upload/youtube/v3/videos') {
       if (opts.ytFail) return json({ error: { code: 403, message: 'quota used up', errors: [{ reason: opts.ytFail }] } }, 403);
       return new Response('{}', { status: 200, headers: { location: 'https://upload.example/yt-session?upload_id=SECRETSESSION' } });
+    }
+    if (u.host === 'www.googleapis.com' && u.pathname === '/upload/youtube/v3/thumbnails/set') {
+      if (opts.thumbFails) return json({ error: { code: 403, message: 'custom thumbnails need a verified channel' } }, 403);
+      return json({ items: [{ default: { url: 'https://i.ytimg.com/x.jpg' } }] });
     }
     if (u.host === 'upload.example') {
       if (/^bytes \*\//.test(init.headers['Content-Range'] || '')) {
@@ -96,7 +100,7 @@ test('schedule: YouTube and TikTok are checked when scheduled', async () => {
   const none = baseEnv(); const nv = (await upload(none, VIDEO)).json;
   assert.match((await schedule(none, { kind: 'reel', media: [{ key: nv.key, sha256: nv.sha256, role: 'video' }], platforms: ['tiktok'], text: { tiktok: 'c' }, at: soon() })).json.error, /tiktok is not connected/);
   assert.equal((await s({})).status, 200);
-  assert.deepEqual(Object.keys((await adminView(e)).platforms), ['instagram', 'facebook', 'threads', 'youtube', 'tiktok']);
+  assert.deepEqual(Object.keys((await adminView(e)).platforms), ['instagram', 'facebook', 'threads', 'youtube', 'tiktok', 'x']);
   assert.equal((await adminView(e)).platforms.youtube.configured, true);
 });
 
@@ -112,7 +116,10 @@ test('YouTube Short: session -> bytes streamed from storage -> link; no secret i
   const start = g.find((c) => c.method === 'POST' && c.path === '/upload/youtube/v3/videos')[0];
   assert.equal(start.headers.Authorization, 'Bearer YTACCESS1');
   assert.equal(start.headers['X-Upload-Content-Length'], String(VIDEO.length));
-  assert.deepEqual(start.body, { snippet: { title: 'Why your hook fails', description: 'Three fixes.\n\n#Shorts', categoryId: '22' }, status: { privacyStatus: 'public', selfDeclaredMadeForKids: false, containsSyntheticMedia: true } });
+  assert.deepEqual(start.body, {
+    snippet: { title: 'Why your hook fails', description: 'Three fixes.\n\n#Shorts', tags: [], categoryId: '22', defaultLanguage: 'en', defaultAudioLanguage: 'en' },
+    status: { privacyStatus: 'public', selfDeclaredMadeForKids: false, containsSyntheticMedia: true, embeddable: true, license: 'youtube', publicStatsViewable: true },
+  });
   const put = g.find((c) => c.host === 'upload.example')[0];
   assert.equal(put.method, 'PUT'); assert.deepEqual(put.bytes, VIDEO); assert.equal(put.headers['Content-Length'], String(VIDEO.length));
   const post = (await adminView(e)).posts.find((p) => p.id === s.id);
@@ -296,4 +303,39 @@ test('modes are per platform: YouTube live, TikTok still dry run', async () => {
   const t = (await adminView(e)).posts[0].targets;
   assert.equal(t.youtube.status, 'published'); assert.equal(t.tiktok.status, 'dry_run');
   assert.equal(g.find((c) => /tiktok/.test(c.host)).length, 0);
+});
+
+test('YouTube tags: the Tags line and the #hashtags, no #Shorts, no repeats, never in the description', () => {
+  assert.deepEqual(youtubeTags('T\n\nBody #AI #Claude #shorts #ai\nTags: AI news, Claude, ai'), ['AI news', 'Claude', 'ai']);
+  assert.deepEqual(youtubeTags('Only a title'), []);
+  assert.equal(youtubeParts('T\n\nBody\nTags: a, b').description, 'Body\n\n#Shorts');
+  const many = youtubeTags(Array.from({ length: 80 }, (_, i) => `#tag${i}longer`).join(' '));
+  assert.ok(many.join(',').length <= 480 && many.length > 10);
+});
+
+test('YouTube Short: every field is sent (tags, language, category) and the cover becomes the thumbnail', async () => {
+  const e = env();
+  const v = (await upload(e, VIDEO)).json; const cv = (await upload(e, Buffer.from('JPEGBYTES'), { type: 'image' })).json;
+  await schedule(e, { kind: 'reel', media: [{ key: v.key, sha256: v.sha256, role: 'video' }, { key: cv.key, sha256: cv.sha256, role: 'cover' }], platforms: ['youtube'], text: { youtube: 'A title\n\nA body #AI #Claude\nTags: AI news' }, at: soon(), options: {}, reel: 'my-reel' });
+  const g = fake();
+  const [r] = await runDue(e, g, LATER());
+  assert.equal(r.status, 'published');
+  const start = g.find((c) => c.method === 'POST' && c.path === '/upload/youtube/v3/videos')[0];
+  assert.deepEqual(start.body.snippet.tags, ['AI news', 'AI', 'Claude']);
+  assert.equal(start.body.snippet.categoryId, '22'); assert.equal(start.body.snippet.defaultLanguage, 'en');
+  const th = g.find((c) => c.path === '/upload/youtube/v3/thumbnails/set')[0];
+  assert.equal(th.method, 'POST'); assert.match(th.url, /videoId=YTVID1/); assert.equal(th.headers['Content-Type'], 'image/jpeg'); assert.equal(th.bytes.toString(), 'JPEGBYTES');
+  const post = (await adminView(e)).posts[0];
+  assert.equal(post.targets.youtube.thumbnail, 'set');
+});
+
+test('YouTube Short: a refused thumbnail is written down and the post still counts as published once', async () => {
+  const e = env();
+  const v = (await upload(e, VIDEO)).json; const cv = (await upload(e, Buffer.from('JPEGBYTES'), { type: 'image' })).json;
+  await schedule(e, { kind: 'reel', media: [{ key: v.key, sha256: v.sha256, role: 'video' }, { key: cv.key, sha256: cv.sha256, role: 'cover' }], platforms: ['youtube'], text: { youtube: 'A title\n\nA body' }, at: soon(), options: {}, reel: 'my-reel' });
+  const g = fake({ thumbFails: true });
+  const [r] = await runDue(e, g, LATER());
+  assert.equal(r.status, 'published');
+  assert.equal(g.find((c) => c.path === '/upload/youtube/v3/videos').length, 1);
+  assert.equal((await adminView(e)).posts[0].targets.youtube.thumbnail, 'failed');
 });

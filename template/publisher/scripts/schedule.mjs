@@ -4,10 +4,12 @@
 //
 //   node publisher/scripts/schedule.mjs <reel folder> --at 2026-11-10T09:00:00-05:00
 //        (or --from-plan: the date and time come from the reel's row in brand/plan.md, in brand.json -> posting.timezone)
-//        [--platforms instagram,facebook,threads,youtube,tiktok] [--trial] [--threads text|video] [--collaborators a,b]
+//        [--platforms instagram,facebook,threads,youtube,tiktok,x] [--allow-video] [--trial] [--threads text|video] [--collaborators a,b]
 //        [--location <id>] [--story] [--thumb-offset <ms>] [--no-feed] [--no-first-comment] [--preview | --yes]
 //        [--youtube-privacy public|unlisted|private] [--tiktok-mode draft|direct] [--tiktok-privacy <level>] [--ai-generated]
 //        --preview runs every check and shows the summary, then stops: nothing is uploaded or scheduled.
+//   node publisher/scripts/schedule.mjs <reel folder> --text-thread --at <time> [--platforms x,threads] [--preview | --yes]
+//        a text thread with no video: out/platforms/x-text.txt and threads-text.txt, one post per paragraph
 //   node publisher/scripts/schedule.mjs status
 //   node publisher/scripts/schedule.mjs cancel <post id>
 //
@@ -22,12 +24,15 @@
 //   - the video's length fits every place it goes (Instagram reel 3 s to 15 min, story 3 to 60 s, Facebook Reel 3 to
 //     90 s, Threads video up to 5 min, YouTube Short up to 3 min, TikTok 3 s to 10 min) and the cover is a JPEG of 8 MB at most;
 //   - the caption is there and fits each platform (out/caption.txt; out/platforms/facebook.txt, threads.txt, youtube.txt
-//     and tiktok.txt are used for those platforms when they exist; youtube.txt is the title on its first line, then the
+//     tiktok.txt and x.txt are used for those platforms when they exist; X needs its own x.txt (280 characters, no link); youtube.txt is the title on its first line, then the
 //     description, and without it the caption's first line is the title);
 //   - the time has a timezone and is in the future (with --from-plan: the plan row has a date and a time);
 //   - the platforms are --platforms, else brand.json -> posting.platforms (the brand's fixed list), else EVERY platform
 //     the publisher has connected: an approved reel goes everywhere the brand is connected, without being asked again
 //     for each reel (a platform that is not connected is left out and named in the summary);
+//   - a platform in brand.json -> posting.text_only (a brand setting, empty by default) gets no video unless --allow-video;
+//   - every field each platform takes is filled (caption, hashtags, cover, YouTube title, description, tags and
+//     thumbnail, and so on: docs/platform-fields.md); the summary shows the table and a real run stops on an empty one;
 //   - the publisher has each platform connected, and they are all in the same mode (all dry run or all live).
 // Then it shows a summary and needs the brand's handle typed (or --yes) before it uploads the video and cover (with
 // their SHA-256, which the publisher checks byte for byte) and schedules. If the publisher refuses the post, the
@@ -39,13 +44,13 @@ import { createInterface } from 'node:readline/promises';
 import { parseArgs, readJSON, read, sha256File, findBrand, brandSlug, atHandle, stamp, lastGateC, appendUnder, connection, admin, Plain, isMain, CONFIG_DIR, planSlot, zonedIso } from './lib.mjs';
 import { findReel, resolveReelArg } from './reels.mjs';
 import { logoProblems } from '../../.claude/skills/logo-library/logos.mjs';
-import { checkText, checkLength, videoTargets, LIMITS } from '../src/limits.js';
+import { checkText, checkLength, videoTargets, LIMITS, youtubeParts, youtubeTags, checkThread } from '../src/limits.js';
 import { fileSeconds } from '../src/mp4.js';
 
 const MAX_BYTES = 95 * 1024 * 1024;            // one request body: Cloudflare takes up to 100 MB
 const MULTIPART_MAX_BYTES = 300 * 1024 * 1024; // a bigger video goes up in parts, up to Instagram's 300 MB reel limit
 export const PART_BYTES = 64 * 1024 * 1024;    // every part but the last the same size (R2), well under one request body
-const PLATFORMS = ['instagram', 'facebook', 'threads', 'youtube', 'tiktok'];
+const PLATFORMS = ['instagram', 'facebook', 'threads', 'youtube', 'tiktok', 'x'];
 
 const list = (v) => (v && v !== true ? String(v).split(',').map((s) => s.trim()).filter(Boolean) : []);
 
@@ -89,11 +94,21 @@ export function checkReel(reelDir, args = {}, now = Date.now()) {
   const given = list(args.platforms).map((x) => x.toLowerCase()), brandList = Array.isArray(brand?.posting?.platforms) ? brand.posting.platforms.map((x) => String(x).trim().toLowerCase()).filter(Boolean) : [];
   const platformsFrom = given.length ? 'flag' : brandList.length ? 'brand' : 'all';
   // With nothing chosen the reel goes to every platform the publisher has connected (args._connected, read from the publisher by scheduleReel)
-  const wanted = given.length ? given : brandList.length ? [...new Set(brandList)] : PLATFORMS;
-  const platforms = platformsFrom === 'all' && Array.isArray(args._connected) ? wanted.filter((p) => args._connected.includes(p)) : wanted;
+  // Platforms that get text only in this brand (brand.json -> posting.text_only, a brand setting, empty by default): the video
+  // goes there only with --allow-video. Enforced on the real command line (args._fields, like the fields check), so the unit
+  // tests can still drive the video paths directly.
+  const textOnly = Array.isArray(brand?.posting?.text_only) ? brand.posting.text_only.map((x) => String(x).trim().toLowerCase()).filter(Boolean) : [];
+  const guard = args._fields === true && args['allow-video'] !== true;
+  const wanted = (given.length ? given : brandList.length ? [...new Set(brandList)] : PLATFORMS).filter((p) => !guard || given.includes(p) || !textOnly.includes(p));
+  let platforms = platformsFrom === 'all' && Array.isArray(args._connected) ? wanted.filter((p) => args._connected.includes(p)) : wanted;
   const skipped = platformsFrom === 'all' && Array.isArray(args._connected) ? wanted.filter((p) => !args._connected.includes(p)) : [];
   if (platformsFrom === 'all' && Array.isArray(args._connected) && !platforms.length) problems.push('the publisher has no platform connected yet (see publisher/README.md)');
+  // X takes 280 characters, so it needs its own short text (out/platforms/x.txt). In an automatic list, a reel without one
+  // goes everywhere else and X is named in the summary; asking for X with --platforms still needs the file.
+  const skippedNoXText = [];
+  if (platformsFrom !== 'flag' && platforms.includes('x') && !read(path.join(reel, 'out', 'platforms', 'x.txt')).trim()) { platforms = platforms.filter((p) => p !== 'x'); skippedNoXText.push('x'); }
   for (const p of platforms) if (!PLATFORMS.includes(p)) problems.push(`unknown platform "${p}"${platformsFrom === 'brand' ? ' in brand.json -> posting.platforms' : ''} (use ${PLATFORMS.join(', ')})`);
+  for (const p of platforms) if (textOnly.includes(p) && guard) problems.push(`${p} gets text only in this brand (brand.json -> posting.text_only): post its text thread with --text-thread, or add --allow-video`);
   const threadsMode = args.threads === 'text' ? 'text' : 'video';
   if (args.threads && !['text', 'video'].includes(args.threads)) problems.push('--threads takes text or video');
   if (platforms.includes('threads') && threadsMode === 'text' && !platforms.includes('instagram')) problems.push('a Threads text post links to the Instagram post: add instagram to --platforms or use --threads video');
@@ -125,6 +140,42 @@ export function checkReel(reelDir, args = {}, now = Date.now()) {
     if (caption || p !== 'instagram') problems.push(...checkText(p, text[p]).map((m) => (p !== 'instagram' && !own(p) ? `${m} (it uses out/caption.txt; write out/platforms/${p}.txt for ${p}, or /reel-repurpose)` : m)));
   }
 
+  // Every field a platform takes must be filled (docs/platform-fields.md is the list). The table is always built and shown in
+  // the summary; a missing field stops the real scheduling run (args._fields, set by the command line, not by the unit tests).
+  const hashCount = (t) => (String(t).match(/(^|\s)#[\p{L}\p{N}_]+/gu) || []).length;
+  const fields = {};
+  const need = (p, name, ok, value, fix) => {
+    (fields[p] ||= []).push({ name, ok: !!ok, value: String(value) });
+    if (!ok && args._fields) problems.push(`${p}: ${name} is not filled (${fix})`);
+  };
+  for (const p of platforms.filter((x) => PLATFORMS.includes(x))) {
+    const t = text[p] || '';
+    const h = hashCount(t);
+    if (p === 'instagram') {
+      need(p, 'caption', t.trim(), `${[...t].length} characters`, 'write out/caption.txt');
+      need(p, 'hashtags', h >= 1 && h <= 5, `${h} (1 to 5)`, 'Instagram allows up to 5 hashtags in the caption; use at least 1');
+      need(p, 'cover', cover, cover ? 'approved cover' : 'none', 'make the cover (kit cover) and record Gate C with it');
+    } else if (p === 'facebook') {
+      need(p, 'description', t.trim(), `${[...t].length} characters`, 'write out/caption.txt');
+      need(p, 'cover', cover, cover ? 'approved cover (preferred thumbnail)' : 'none', 'make the cover (kit cover) and record Gate C with it');
+    } else if (p === 'youtube') {
+      const { title, description } = youtubeParts(t);
+      const tags = youtubeTags(t);
+      need(p, 'title', title, title.slice(0, 40), 'first line of out/platforms/youtube.txt');
+      need(p, 'description', description && description !== title, `${[...description].length} characters`, 'text after the title line in out/platforms/youtube.txt');
+      need(p, 'tags', tags.length >= 3, `${tags.length} (at least 3)`, 'add a "Tags: a, b, c" line or #hashtags to out/platforms/youtube.txt');
+      need(p, 'thumbnail', cover, cover ? 'approved cover' : 'none', 'make the cover (kit cover) and record Gate C with it');
+    } else if (p === 'tiktok') {
+      need(p, 'caption', t.trim(), `${t.length} characters`, 'write out/caption.txt or out/platforms/tiktok.txt');
+      need(p, 'hashtags', h >= 1, `${h}`, 'add at least 1 hashtag');
+    } else if (p === 'threads') {
+      need(p, 'text', t.trim(), `${[...t].length} characters`, 'write out/platforms/threads.txt');
+      need(p, 'topic (first hashtag)', h >= 1, `${h}`, 'Threads takes the first hashtag as the topic: start with #AI or another');
+    } else if (p === 'x') {
+      need(p, 'text', t.trim(), `${[...t].length} characters`, 'write out/platforms/x.txt');
+    }
+  }
+
   // The first comment (out/first-comment.txt), posted on the Instagram reel right after it is up
   const firstComment = platforms.includes('instagram') && args['no-first-comment'] !== true ? read(path.join(reel, 'out', 'first-comment.txt')).trim() : '';
 
@@ -152,7 +203,7 @@ export function checkReel(reelDir, args = {}, now = Date.now()) {
 
   return {
     problems: [...new Set(problems)], reel, root, brand, slug: brandSlug(root, brand), handle, postAllowed, gate, video, sha, cover, coverSha, seconds,
-    text, platforms, platformsFrom, skipped, fromPlan, at, atStr,
+    text, fields, platforms, platformsFrom, skipped, skippedNoXText, fromPlan, at, atStr,
     options: {
       trial: args.trial === true, story: args.story === true, share_to_feed: args['no-feed'] !== true, threads_mode: threadsMode,
       ...(collaborators.length ? { collaborators } : {}), ...(args.location ? { location_id: String(args.location) } : {}),
@@ -182,7 +233,7 @@ export function checkPublisher(info, c) {
 // What the TikTok post will be, in words: a draft the owner posts from the app, or a direct post and who can see it.
 export function tiktokLine(c, info) {
   const direct = (c.options.tiktok_mode || info?.tiktok_post_mode || 'draft') === 'direct';
-  if (!direct) return 'a draft in the TikTok inbox: you tap the notification in the TikTok app to post it';
+  if (!direct) return 'a draft in the TikTok inbox: you tap the notification in the TikTok app to post it. TikTok takes no caption, cover or privacy with a draft, so paste the caption in the app yourself (direct posting would send it, but stays private until TikTok audits the app)';
   const audited = info?.tiktok_audited === true;
   return `a direct post, ${c.options.tiktok_privacy || (audited ? 'PUBLIC_TO_EVERYONE' : 'SELF_ONLY (private until TikTok has audited the app)')}`;
 }
@@ -208,8 +259,12 @@ export function summary(c, info, mode) {
   if (c.skipped?.length) lines.push(`  not connected  ${c.skipped.join(', ')} (left out: connect them in docs/connect.md to post there too)`);
   if (c.platforms.includes('youtube')) lines.push(`  youtube     a Short, ${c.options.youtube_privacy || 'public'}; title: ${String(c.text.youtube || '').split('\n')[0].slice(0, 70)}`);
   if (c.platforms.includes('tiktok')) lines.push(`  tiktok      ${tiktokLine(c, info)}`);
+  if (c.platforms.includes('x')) lines.push('  x           a post with the video (X charges about $0.015 for it, drawn from the X developer credits)');
+  if (c.skippedNoXText?.length) lines.push('  x left out  there is no out/platforms/x.txt (X takes 280 characters, no link): write it to post on X too');
   if (c.platforms.includes('threads')) lines.push(`  threads     ${c.options.threads_mode === 'text' ? 'a text post with the Instagram link' : 'the video'}`);
   for (const p of c.platforms) lines.push(`  ${(p + ' text').padEnd(11)} ${c.text[p].split('\n')[0].slice(0, 90)}`);
+  lines.push('  fields      every field filled? (the list is docs/platform-fields.md)');
+  for (const [p, rows] of Object.entries(c.fields || {})) lines.push(`    ${p.padEnd(10)} ${rows.map((r) => `${r.ok ? 'OK' : 'EMPTY'} ${r.name}: ${r.value}`).join('; ')}`);
   return lines.join('\n');
 }
 
@@ -306,6 +361,89 @@ export async function scheduleReel(reelDir, args, { fetchImpl = fetch, configDir
   return { id: s.id, mode, line };
 }
 
+// ---------- text threads (X and Threads) ----------
+// out/platforms/x-text.txt and threads-text.txt hold one post per paragraph (posts separated by a blank line), as many as the
+// story needs. Nothing is uploaded: the posts go to the publisher as text, and it posts the first, then each next one as a reply.
+export const threadParts = (text) => String(text || '').replace(/\r\n/g, '\n').split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean);
+
+export function checkThreadPlan(reelDir, args = {}, now = Date.now()) {
+  const problems = [];
+  const reel = resolveReelArg(reelDir);
+  const root = findBrand(reel);
+  if (!root) return { problems: [`no brand/brand.json above ${reel}: run this inside the brand folder`] };
+  const brand = readJSON(path.join(root, 'brand', 'brand.json'), {});
+  const handle = atHandle(brand.handle);
+  if (!handle) problems.push('brand.json has no handle');
+  const given = list(args.platforms).map((x) => x.toLowerCase());
+  const wanted = given.length ? given : ['x', 'threads'];
+  const platforms = wanted.filter((p) => ['x', 'threads'].includes(p));
+  for (const p of wanted) if (!['x', 'threads'].includes(p)) problems.push(`a text thread goes to x and threads only (not ${p})`);
+  const files = { x: 'x-text.txt', threads: 'threads-text.txt' };
+  const thread = {};
+  const skipped = [];
+  for (const p of [...platforms]) {
+    const parts = threadParts(read(path.join(reel, 'out', 'platforms', files[p])));
+    if (!parts.length) {
+      if (given.includes(p)) problems.push(`out/platforms/${files[p]} is missing or empty (one post per paragraph)`);
+      else skipped.push(p);
+      platforms.splice(platforms.indexOf(p), 1);
+      continue;
+    }
+    thread[p] = parts;
+    problems.push(...checkThread(p, parts));
+  }
+  if (!platforms.length && !problems.length) problems.push('no X or Threads text to post: write out/platforms/x-text.txt and/or threads-text.txt');
+  const atStr = typeof args.at === 'string' ? args.at.trim() : '';
+  const at = new Date(atStr);
+  if (!atStr || Number.isNaN(at.getTime()) || !/(Z|[+-]\d\d:?\d\d)$/.test(atStr)) problems.push('--at needs a date, time and timezone, e.g. 2026-12-07T16:32:00-05:00');
+  else if (at.getTime() <= now) problems.push('--at is in the past');
+  return { problems: [...new Set(problems)], reel, root, brand, slug: brandSlug(root, brand), handle, postAllowed: brand?.autopilot?.post === true, platforms, thread, skipped, at, atStr };
+}
+
+export function threadSummary(c, mode) {
+  const tz = c.brand.posting?.timezone;
+  let local = c.at.toString();
+  try { if (tz) local = `${c.at.toLocaleString('en-CA', { timeZone: tz, dateStyle: 'full', timeStyle: 'short' })} (${tz})`; } catch {}
+  const lines = [
+    `About to schedule a TEXT thread on ${c.handle} (${c.slug}), no video:`,
+    `  reel        ${path.basename(c.reel)}`,
+    `  time        ${local}  (${c.at.toISOString()})`,
+    `  platforms   ${c.platforms.join(', ')}`,
+    `  mode        ${mode === 'live' ? 'LIVE: this really posts' : 'dry run: nothing is posted'}`,
+  ];
+  if (c.skipped?.length) lines.push(`  left out    ${c.skipped.join(', ')} (no text file)`);
+  for (const p of c.platforms) {
+    lines.push(`  ${p}: ${c.thread[p].length} posts${p === 'x' ? ` (X charges about $${(c.thread[p].length * 0.015).toFixed(3)} for them)` : ''}`);
+    c.thread[p].forEach((t, i) => lines.push(`    ${i + 1}/${c.thread[p].length} (${[...t].length} chars) ${t.replace(/\s+/g, ' ').slice(0, 80)}${t.length > 80 ? '...' : ''}`));
+  }
+  return lines.join('\n');
+}
+
+export async function scheduleThread(reelDir, args, { fetchImpl = fetch, configDir = CONFIG_DIR, confirm = askHandle, log = console.log, now = Date.now() } = {}) {
+  const c = checkThreadPlan(reelDir, args, now);
+  if (c.problems.length) throw new Plain('Not scheduled:\n- ' + c.problems.join('\n- '));
+  const conn = connection(c.slug, configDir);
+  const info = await admin(conn, 'GET', '/admin', { fetchImpl });
+  const pc = checkPublisher(info, { platforms: c.platforms, options: {}, postAllowed: c.postAllowed });
+  if (pc.problems.length) throw new Plain('Not scheduled:\n- ' + pc.problems.join('\n- '));
+  log(threadSummary(c, pc.mode));
+  if (args.preview === true) { log('Preview only: nothing was scheduled. Run the same command with --yes once the owner says yes to these posts and this time.'); return { preview: true, mode: pc.mode }; }
+  if (args.yes !== true) {
+    const typed = String(await confirm(c.handle)).trim();
+    if (typed.replace(/^@/, '').toLowerCase() !== c.handle.replace(/^@/, '').toLowerCase()) throw new Plain('Not confirmed. Nothing scheduled.');
+  }
+  const s = await admin(conn, 'POST', '/admin/schedule', {
+    body: JSON.stringify({ kind: 'text', platforms: c.platforms, thread: c.thread, at: c.atStr, reel: path.basename(c.reel) }),
+    headers: { 'Content-Type': 'application/json' }, fetchImpl,
+  });
+  const mode = s.mode === 'live' ? 'live' : 'dry_run';
+  const counts = c.platforms.map((p) => `${p} ${c.thread[p].length} posts`).join(', ');
+  const line = `- ${stamp(new Date(now))} Scheduled a text thread on ${c.handle} for ${c.atStr}: post ${s.id}, ${counts}, publisher in ${mode} mode`;
+  appendUnder(path.join(c.reel, 'approvals.md'), 'Posting', line);
+  log(`Scheduled: post ${s.id} (${mode === 'live' ? 'live' : 'dry run'}). Recorded in approvals.md.`);
+  return { id: s.id, mode, line };
+}
+
 export async function status({ root, fetchImpl = fetch, configDir = CONFIG_DIR, log = console.log } = {}) {
   const conn = connection(brandSlug(root), configDir);
   const a = await admin(conn, 'GET', '/admin', { fetchImpl });
@@ -349,6 +487,8 @@ async function main() {
     if (!root) throw new Plain('run this inside the brand folder (where brand/brand.json is)');
     return cmd === 'status' ? status({ root }) : cancel(arg, { root });
   }
+  if (args['text-thread'] === true) return scheduleThread(cmd, args);
+  args._fields = true;                             // the real run: a field left empty stops it
   return scheduleReel(cmd, args);
 }
 

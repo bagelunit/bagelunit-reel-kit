@@ -99,6 +99,17 @@ export function youtubeApi(env, fetchImpl = fetch, budget = null) {
       if (res.status === 200 || res.status === 201) return data;
       throw ytError(res, data, [uri, ...secrets()], 'PUT video');
     },
+    // Sets the video's custom thumbnail from the cover image (thumbnails.set, image up to 2 MB, JPEG or PNG).
+    async setThumbnail(videoId, body, size, type = 'image/jpeg') {
+      const tok = await token();
+      const { res, data } = await http(fetchImpl, budget, `https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${encodeURIComponent(videoId)}&uploadType=media`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${tok}`, 'Content-Type': type, 'Content-Length': String(size) },
+        body,
+      }, [tok, ...secrets()], timeoutMs(env), 'YouTube');
+      if (!res.ok) throw ytError(res, data, [tok, ...secrets()], 'POST thumbnails/set');
+      return data;
+    },
     // Asks how far an upload got: { complete: true, resource } when YouTube has the whole video, else { received }.
     async queryUpload(uri, size) {
       const { res, data } = await http(fetchImpl, budget, uri, { method: 'PUT', headers: { 'Content-Length': '0', 'Content-Range': `bytes */${size}` } }, [uri, ...secrets()], timeoutMs(env), 'YouTube');
@@ -159,6 +170,72 @@ export function tiktokApi(env, fetchImpl = fetch, budget = null) {
       }, [url, ...secrets()], uploadMs(env), 'TikTok');
       if ([200, 201, 206].includes(res.status)) return true;
       throw new GraphError(`PUT video chunk ${res.status}: ${hide(data?.error?.message || `HTTP ${res.status}`, [url, ...secrets()])}`, { code: data?.error?.code || null, status: res.status, passing: res.status >= 500 || res.status === 429 });
+    },
+  };
+}
+
+// ---------- X ----------
+// X API v2 (docs.x.com, read 2026-12-06): OAuth 2.0 with PKCE, a confidential client, so the Worker trades a refresh
+// token for an access token (about 2 hours) with the app's Client ID and Secret (HTTP Basic). A refresh returns a NEW
+// refresh token, so the newest one is kept in KV before anything else happens (the same rule as TikTok above).
+// Posting a video: POST /2/media/upload/initialize (media_category tweet_video, media_type, total_bytes), POST
+// /2/media/upload/{id}/append once per segment (multipart: segment_index and the raw bytes; a segment up to 8 MB),
+// POST /2/media/upload/{id}/finalize, GET /2/media/upload?media_id=..&command=STATUS until processing_info.state is
+// "succeeded", then POST /2/tweets with media.media_ids. X charges per post created ($0.015, or $0.20 with a link).
+export const X_HOST = 'https://api.x.com';
+
+async function xAccessToken(env, fetchImpl, budget) {
+  const src = await secretHash(env.X_REFRESH_TOKEN);
+  let st = null; try { st = JSON.parse((await env.KV.get('x_token')) || 'null'); } catch {}
+  const mine = st && st.src === src;
+  if (mine && st.access && st.exp > Date.now() + 120000) return st.access;
+  const refresh = mine && st.refresh ? st.refresh : env.X_REFRESH_TOKEN;
+  const secrets = [env.X_CLIENT_SECRET, env.X_REFRESH_TOKEN, refresh];
+  const basic = btoa(`${env.X_CLIENT_ID}:${env.X_CLIENT_SECRET}`);
+  const form = new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refresh, client_id: env.X_CLIENT_ID });
+  const { res, data } = await http(fetchImpl, budget, `${X_HOST}/2/oauth2/token`, {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Authorization: `Basic ${basic}` }, body: form.toString(),
+  }, [...secrets, basic], timeoutMs(env), 'X');
+  if (!res.ok || !data.access_token) {
+    const why = hide(data.error_description || (typeof data.error === 'string' ? data.error : data.error?.message) || data.detail || `HTTP ${res.status}`, [...secrets, basic]);
+    const grant = /invalid_grant|invalid_request|expired|revoked/i.test(String(data.error || '') + why) ? ' The X sign-in has run out or was taken back: run the X sign-in again (node publisher/scripts/x-login.mjs <handle>).' : '';
+    throw new GraphError(`X refused the sign-in: ${why}.${grant}`, { status: res.status, passing: res.status >= 500 || res.status === 429 });
+  }
+  await env.KV.put('x_token', JSON.stringify({ access: data.access_token, exp: Date.now() + (Number(data.expires_in) || 7200) * 1000, refresh: data.refresh_token || refresh, src }));
+  return data.access_token;
+}
+
+export function xApi(env, fetchImpl = fetch, budget = null) {
+  let tokP = null;
+  const token = () => (tokP ||= xAccessToken(env, fetchImpl, budget));
+  const secrets = () => [env.X_CLIENT_SECRET, env.X_REFRESH_TOKEN];
+  const refusal = async (method, path, res, data, tok) => {
+    if (res.status === 401) await env.KV.delete('x_token');
+    const detail = data?.detail || data?.title || data?.error_description || (typeof data?.error === 'string' ? data.error : data?.error?.message) || data?.errors?.[0]?.message || `HTTP ${res.status}`;
+    return new GraphError(`${method} ${path} ${res.status}: ${hide(detail, [tok, ...secrets()])}`, {
+      code: data?.type || data?.title || null, status: res.status, passing: res.status >= 500 || res.status === 429 || res.status === 401,
+    });
+  };
+  return {
+    // A JSON call: POST (with a body), GET or DELETE.
+    async call(method, path, body) {
+      const tok = await token();
+      const init = { method, headers: { Authorization: `Bearer ${tok}`, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) };
+      const { res, data } = await http(fetchImpl, budget, `${X_HOST}${path}`, init, [tok, ...secrets()], timeoutMs(env), 'X');
+      if (!res.ok) throw await refusal(method, path.split('?')[0], res, data, tok);
+      return data;
+    },
+    post(path, body = {}) { return this.call('POST', path, body); },
+    get(path) { return this.call('GET', path); },
+    // One segment of the video: multipart with its position and the raw bytes.
+    async append(mediaId, index, bytes) {
+      const tok = await token();
+      const fd = new FormData();
+      fd.append('segment_index', String(index));
+      fd.append('media', new Blob([bytes], { type: 'application/octet-stream' }), 'segment');
+      const { res, data } = await http(fetchImpl, budget, `${X_HOST}/2/media/upload/${mediaId}/append`, { method: 'POST', headers: { Authorization: `Bearer ${tok}` }, body: fd }, [tok, ...secrets()], uploadMs(env), 'X');
+      if (!res.ok) throw await refusal('POST', '/2/media/upload/<id>/append', res, data, tok);
+      return true;
     },
   };
 }

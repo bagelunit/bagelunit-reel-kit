@@ -87,3 +87,9 @@ Order: script (Gate A) and voice, then `init`, fill the creative fields, `check`
 ## Scaffold
 
 `kit plan <reel> scaffold` writes the code skeleton from the plan so the build follows it: for a shot style the timeline cuts and a shot file per shot with each beat as a word cue (`wordAt`, `at`) and the plan's actions as comments; for a scenes style the `scenes.json` entries and a shot file per scene with `V.at` cues. It never overwrites an existing file. `kit start` already writes a starter `timeline.js`, `cuts.js` and `scenes.json`, so scaffold writes the plan's version beside it (`timeline.plan.js`, `cuts.plan.js`, `scenes.plan.json`) and prints the `mv` command that swaps it in. It refuses a plan that has errors in its coverage or its beat words. A style that has no scaffold yet (talking) says so.
+
+## Hook devices (optional, information only)
+Add a `devices` list to `visual-plan.json` for what the reel uses. `kit plan check` reports on them and never blocks.
+- `proof-card`: the standard shot for news, repo, demo and warning reels. Use `k.ui.proofCard(g, w, h, t - shot.t0, { host, path, heading, quote, at })` to show the official page, the exact line highlighted and a SOURCE badge. The quote and URL must match `sources.json`.
+- `open-loop-bar`: a progress bar with flags that fills as the reel plays and teases open questions. List `devices.open_loops: [{ label, opens_shot, closes_shot }]` and set `reel.json` `progress: { flags: [word, ...], loops: [{ label, open, close }], name }`. Every loop must be closed by a later shot.
+- `loop-ending`: the last shot's visual says how the final frame leads back to the first.

@@ -92,9 +92,15 @@ All actor methods return the actor (chainable). `at` is a start time in seconds.
 ## Your own characters
 `S.defineCharacter(id, cd)` registers a character from scene code; `S.character(id, ...)` then works like the cast.
 `id`: lowercase letters, digits or `-`; built-in ids cannot be replaced. `cd` fields: `skin, hair, shirt, pants, shoe`
-(colours), `hairStyle` (`bun|quiff|long|flattop|spiky|curly`), `top` (`tee|hoodie|blouse|polo|stripe`), `sleeve`
-(`short|long`), `beard`, `glasses` (`true`/`"round"` or `"square"`), `broad`, `kid`, `shorts`, `hairTop`. Missing
-fields come from maya. Call it before `S.character`.
+(colours), `hairStyle` (`bun|quiff|long|flattop|spiky|curly|messy`), `top` (`tee|hoodie|blouse|polo|stripe`), `sleeve`
+(`short|long`), `beard`, `beardColor`, `beardFade` (a beard that fades in from the cheeks, like stubble), `thickBrows`,
+`glasses` (`true`/`"round"` or `"square"`), `broad`, `kid`, `shorts`, `hairTop`. Missing fields come from maya. Call it
+before `S.character`.
+- `logo`: an image (a data URI) drawn across the chest, for a brand mascot in its own shirt; `logoRatio` is its
+  height divided by its width (default 0.224).
+- `hairPath`: a hair shape of your own, used instead of `hairStyle`. One SVG path string in head-radius units (`"-0.5r"`
+  is half the head radius), or a list: the filled shape first, then light highlight strokes. Keep a brand's own shapes in
+  its brand folder (for example `brand/library/mascot/toon-world/`), never in the engine.
 
 ## Lettering (all text the viewer must read is 44 px or more on the 1080 canvas)
 - `S.bubble(actor, text, from, to, { kind: "speech"|"thought"|"shout", side, size, maxWidth, maxLines, icon, karaoke,

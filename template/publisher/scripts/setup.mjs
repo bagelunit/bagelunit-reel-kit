@@ -35,6 +35,8 @@
 //                             ~/.config/bagelunit-video/youtube-<slug>.json is used, but only when its "scope" is
 //                             youtube.upload alone. A file (either folder) that holds youtube.force-ssl or any other
 //                             scope beyond upload is never sent: Cloudflare only ever holds a token that can upload.
+//   X_CLIENT_ID, X_CLIENT_SECRET, X_REFRESH_TOKEN   x-app.json "client_id", "client_secret"; x-<slug>.json "refresh_token"
+//                             (x-login.mjs <handle> writes the last)
 //   TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET, TIKTOK_REFRESH_TOKEN   tiktok-<slug>.json "client_key", "client_secret",
 //                             "refresh_token" (video-login.mjs tiktok writes the last)
 // Each value goes to `npx wrangler secret put <NAME>` on its standard input; wrangler's output is shown with the
@@ -47,7 +49,7 @@ import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseArgs, readJSON, findBrand, brandSlug, connection, admin, Plain, isMain, CONFIG_DIR, videoConfigFor, youtubeCredentials } from './lib.mjs';
+import { parseArgs, readJSON, findBrand, brandSlug, connection, admin, Plain, isMain, CONFIG_DIR, videoConfigFor, youtubeCredentials, xAppFile } from './lib.mjs';
 
 const writePrivate = (file, data) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n', { mode: 0o600 }); try { fs.chmodSync(file, 0o600); } catch {} };
 
@@ -142,6 +144,9 @@ export function secretPlan({ slug, configDir = CONFIG_DIR, videoDir = videoConfi
   // YouTube: the brand's own file, or the Video Kit's when it is upload-only (lib.mjs youtubeCredentials)
   const ytc = youtubeCredentials(slug, configDir, videoDir); const yt = ytc.cfg || {};
   const tt = readJSON(f('tiktok'), {}) || {};
+  // X: one developer app (x-app.json) signs in many accounts; each brand's own file holds its refresh token
+  const xAppPath = xAppFile(configDir), xApp = readJSON(xAppPath, {}) || {};
+  const xAcc = readJSON(f('x'), {}) || {};
   // a value still holding the PASTE-... placeholder is not a token: it is skipped and named, never sent
   const row = (name, value, from, why) => (isPlaceholder(value)
     ? { name, value: '', from, why: `it still holds the PASTE-... placeholder: paste the real value in ${from} first` }
@@ -168,6 +173,9 @@ export function secretPlan({ slug, configDir = CONFIG_DIR, videoDir = videoConfi
       row('TIKTOK_CLIENT_KEY', tt.client_key, f('tiktok'), 'only for TikTok; docs/connect.md step 6C'),
       row('TIKTOK_CLIENT_SECRET', tt.client_secret, f('tiktok'), 'only for TikTok; docs/connect.md step 6C'),
       row('TIKTOK_REFRESH_TOKEN', tt.refresh_token, f('tiktok'), 'only for TikTok; run  node publisher/scripts/video-login.mjs tiktok  first'),
+      row('X_CLIENT_ID', xApp.client_id, xAppPath, 'only for X; the X developer app'),
+      row('X_CLIENT_SECRET', xApp.client_secret, xAppPath, 'only for X; the X developer app'),
+      row('X_REFRESH_TOKEN', xAcc.refresh_token, f('x'), 'only for X; run  node publisher/scripts/x-login.mjs <handle>  first'),
     ],
   };
 }

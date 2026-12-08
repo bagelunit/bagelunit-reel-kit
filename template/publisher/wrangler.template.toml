@@ -10,6 +10,9 @@
 #   PUBLISH_MODE_THREADS    posting on Threads: "dry_run" or "live"
 #   PUBLISH_MODE_YOUTUBE    posting YouTube Shorts: "dry_run" or "live"
 #   PUBLISH_MODE_TIKTOK     posting on TikTok: "dry_run" or "live"
+#   PUBLISH_MODE_X          posting on X: "dry_run" or "live" (X_HANDLE is the account, without @, used for the post link)
+#   YT_CATEGORY_ID          the YouTube category of every Short: "22" People & Blogs (default), "28" Science & Technology, "27" Education
+#   YT_LANGUAGE             the language of the YouTube title and audio, default "en"
 # TikTok also has TIKTOK_POST_MODE ("draft": the video lands in the TikTok inbox and the owner taps Post in the app;
 # "direct": posts by itself, but private until TikTok has audited the app) and TIKTOK_AUDITED ("yes" only once TikTok
 # has passed the audit; without it a public direct post is refused when it is scheduled).
@@ -39,6 +42,10 @@ PUBLISH_MODE_FACEBOOK = "dry_run"
 PUBLISH_MODE_THREADS = "dry_run"
 PUBLISH_MODE_YOUTUBE = "dry_run"
 PUBLISH_MODE_TIKTOK = "dry_run"
+PUBLISH_MODE_X = "dry_run"
+X_HANDLE = ""                        # the X account, without @ (only for X)
+YT_CATEGORY_ID = "22"
+YT_LANGUAGE = "en"
 TIKTOK_POST_MODE = "draft"           # "draft" (the owner posts from the TikTok inbox) or "direct"
 TIKTOK_AUDITED = "no"                # "yes" only after TikTok's audit passed
 INSTAGRAM_AI_LABEL = "false"        # "true" puts Meta's AI info label on every reel (required for realistic AI narration)

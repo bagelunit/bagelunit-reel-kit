@@ -68,3 +68,7 @@ This skill is the one place that writes them; `/reel-posting` and the log row re
 Inputs: the idea or reel folder. Outputs: `script-brief.md`, `script-plan.json`, the Goal and Angle lines in `approvals.md`, and the slug in the plan row's Reel (folder) cell.
 Next: `/viral-hook-writer` writes 10 hooks that open the loop this outline closes, then `/reel-scripter` (draft stage) writes the
 script from this plan.
+
+## Peak map and novelty (optional fields in script-plan.json)
+- `peaks`: the beats that re-hook, each `{ "sentence": n, "kind": "reveal|contrast|urgency|proof" }`. Aim for the first peak by about 5 to 10 seconds, no flat stretch over about 10 seconds, and a re-hook before the middle sags. `scriptlint` warns on a flat run and checks the list.
+- `novelty`: what is new at each peak: a new reveal, a contrast, urgency, or proof. A proof item names its source (an official page) and the source goes in `sources.json`.

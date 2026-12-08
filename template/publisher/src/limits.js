@@ -22,12 +22,16 @@
 //     through the API can be up to 10 minutes (Media Transfer Guide); the creator's own limit (3, 5 or 10 minutes) is
 //     read from TikTok when the post goes out (tiktok.js).
 
+// A text thread (X and Threads, no video): any number of posts, up to this many. Each post is checked on its own.
+export const THREAD_MAX = 25;
+
 export const LIMITS = {
   instagram: { chars: 2200, hashtags: 5, mentions: 20, collaborators: 3, carouselMax: 20, carouselMin: 2, coverBytes: 8 * 1024 * 1024 },
   facebook: { chars: 2200 },
   threads: { chars: 500 },
   youtube: { title: 100, descriptionBytes: 5000 },
   tiktok: { chars: 2200 },
+  x: { chars: 280 },
 };
 
 // Seconds allowed for a video on each target. instagram_story is a reel shared to the story (--story) or a story post.
@@ -38,6 +42,7 @@ export const LENGTHS = {
   threads: { min: 0, max: 300, label: 'a Threads video', range: 'up to 5 minutes' },
   youtube: { min: 1, max: 180, label: 'a YouTube Short', range: 'up to 3 minutes' },
   tiktok: { min: 3, max: 600, label: 'a TikTok', range: '3 seconds to 10 minutes' },
+  x: { min: 1, max: 140, label: 'an X video', range: '1 second to 2 minutes 20 seconds (the limit for an account without X Premium)' },
 };
 
 // The video targets of a post: which length rules its video has to meet.
@@ -48,6 +53,16 @@ export function videoTargets({ kind = 'reel', platforms = ['instagram'], story =
   for (const p of platforms) if (p !== 'threads' || threadsMode !== 'text') out.push(p);
   if (story) out.push('instagram_story');
   return out;
+}
+
+// How X counts a post: most characters are 1, characters outside X's "light" ranges (emoji, CJK and so on) are 2.
+export function xLength(text) {
+  let n = 0;
+  for (const ch of String(text)) {
+    const cp = ch.codePointAt(0);
+    n += (cp <= 0x10ff || (cp >= 0x2000 && cp <= 0x200d) || (cp >= 0x2010 && cp <= 0x201f) || (cp >= 0x2032 && cp <= 0x2037)) ? 1 : 2;
+  }
+  return n;
 }
 
 // Plain-words problems with a video's length (seconds, or null when it could not be read).
@@ -77,13 +92,31 @@ export function threadsLength(text) {
 
 // A YouTube text file is the title on its first line and the description after it. A description with no #Shorts gets
 // it added, so the video is shelved as a Short whatever the aspect ratio check says.
+const TAGS_LINE = /^\s*tags\s*:/i;
 export function youtubeParts(text) {
   const lines = String(text || '').replace(/\r\n/g, '\n').split('\n');
   const i = lines.findIndex((l) => l.trim());
   const title = i < 0 ? '' : lines[i].trim();
-  let description = i < 0 ? '' : lines.slice(i + 1).join('\n').trim() || title;
+  let description = i < 0 ? '' : lines.slice(i + 1).filter((l) => !TAGS_LINE.test(l)).join('\n').trim() || title;
   if (!/#shorts\b/i.test(`${title}\n${description}`)) description = `${description}\n\n#Shorts`.trim();
   return { title, description };
+}
+
+// YouTube tags: the words after "Tags:" (comma separated) plus the #hashtags of the text, #Shorts left out, no repeats.
+// YouTube allows 500 characters in all (a tag with a space counts with quotes), so the list stops before that.
+export function youtubeTags(text) {
+  const t = String(text || '').replace(/\r\n/g, '\n');
+  const out = []; let used = 0;
+  const add = (raw) => {
+    const tag = String(raw).replace(/[<>]/g, '').replace(/\s+/g, ' ').trim();
+    if (!tag || /^shorts$/i.test(tag) || out.some((x) => x.toLowerCase() === tag.toLowerCase())) return;
+    const cost = tag.length + (tag.includes(' ') ? 2 : 0) + 1;
+    if (tag.length > 30 || used + cost > 480) return;
+    out.push(tag); used += cost;
+  };
+  for (const l of t.split('\n')) if (TAGS_LINE.test(l)) l.replace(TAGS_LINE, '').split(',').forEach(add);
+  for (const m of t.matchAll(/#([A-Za-z0-9_]+)/g)) add(m[1]);
+  return out;
 }
 
 const count = (re, text) => (String(text || '').match(re) || []).length;
@@ -113,10 +146,24 @@ export function checkText(platform, text, { story = false } = {}) {
   } else if (platform === 'tiktok') {
     if (!t.trim()) out.push('the TikTok caption is empty');
     if (t.length > LIMITS.tiktok.chars) out.push(`the TikTok caption is ${t.length} characters; TikTok allows ${LIMITS.tiktok.chars.toLocaleString('en-US')}`);
+  } else if (platform === 'x') {
+    if (!t.trim()) out.push('the X post is empty');
+    const n = xLength(t);
+    if (n > LIMITS.x.chars) out.push(`the X post counts as ${n} characters; X allows ${LIMITS.x.chars} (write out/platforms/x.txt: one short line, no link)`);
+    if (/https?:\/\/|www\./i.test(t)) out.push('the X post has a link: X charges $0.20 for a post with a link (13 times the normal $0.015), so put the link in the profile, not the post');
   } else if (platform === 'threads') {
     if (!t.trim()) out.push('the Threads text is empty');
     const n = threadsLength(t);
     if (n > LIMITS.threads.chars) out.push(`the Threads text counts as ${n} characters (emojis count as several); Threads allows ${LIMITS.threads.chars}`);
   }
+  return out;
+}
+
+// Problems with a text thread: a list of posts for one platform (x or threads). Each post meets the platform's own rules.
+export function checkThread(platform, parts) {
+  const out = [];
+  if (!Array.isArray(parts) || !parts.length) return [`the ${platform} thread has no posts`];
+  if (parts.length > THREAD_MAX) out.push(`the ${platform} thread has ${parts.length} posts; the most this publisher sends is ${THREAD_MAX}`);
+  parts.forEach((t, i) => { for (const m of checkText(platform, t)) out.push(`${platform} post ${i + 1} of ${parts.length}: ${m}`); });
   return out;
 }

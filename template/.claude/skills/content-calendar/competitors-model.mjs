@@ -16,6 +16,7 @@ export const MIN_VIEWS = 5000;                    // a winner must also clear th
 export const PER_ACCOUNT = 2;                     // at most this many rows from one account in the shown list
 export const PATTERN_DAYS = 90;                   // the shape and day patterns need more posts, so they look further back, and say so                         // posts used for the median
 const DAY = 864e5;
+const SETTLE_DAYS = 3;                            // a post counts toward its account's median only from this age
 const STALE_DAYS = 14;
 export const USERNAME = /^[A-Za-z0-9._]{1,30}$/;  // Instagram's own rule for a username
 
@@ -42,7 +43,10 @@ export function rankPosts(rows, { window = WINDOW } = {}) {
     caption: String(r.caption || ''), type: r.type || '',
   })).filter((p) => Number.isFinite(p.at)).sort((a, b) => b.at - a.at);
   const withViews = posts.filter((p) => p.views != null);
-  const base = withViews.slice(0, window).map((p) => p.views);
+  // the median comes from posts old enough to have their views (owner fix 2026-12-07): an account that posts many times a day
+  // otherwise gets a median from posts a few hours old, and every older post looks like a 1,000x hit
+  const settled = withViews.filter((p) => Date.now() - p.at >= SETTLE_DAYS * DAY);
+  const base = (settled.length >= MIN_POSTS ? settled : withViews).slice(0, window).map((p) => p.views);
   const med = withViews.length >= MIN_POSTS ? median(base) : null;
   for (const p of posts) {
     p.ratio = med && p.views != null ? p.views / med : null;

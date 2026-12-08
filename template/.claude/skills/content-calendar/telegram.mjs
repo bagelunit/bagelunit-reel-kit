@@ -14,6 +14,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brandRoot, brandSlug, readJSON, secretFile, writeSecret, writeStatus, load, fmt, pct, signed, clip, stageName, CONFIG_DIR, slotsByDay } from './lib.mjs';
+import { firstLine } from './competitors-model.mjs';
 
 class Plain extends Error {}
 const esc = (s) => String(s ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -75,6 +76,9 @@ export function digest(M) {
   if (open.length) out.push(`Open slots: ${M.postTimes.length > 1 ? `${open.length} in the next 7 days (${slotsByDay(open).map(([k, t]) => `${esc(M.pretty(k))}: ${t.length}`).join('; ')})` : open.map((x) => esc(M.pretty(x.key))).join('; ')}. Type /content-calendar plan in Claude Code to fill them.`);
   const best = M.top.find((p) => p.at && M.now - p.at <= 7 * 864e5) || null;
   if (best) out.push(`Best this week: ${esc(clip(best.title, 50))}, ${fmt(best.nums.views)} views`);
+  // competitor breakouts from the last 2 days (owner 2026-12-07: "I need to be updated about this"), at most 3
+  const wins = (M.competitors?.top || []).filter((p) => p.tier === 'STUDY' && p.at && M.now - p.at <= 2 * 864e5).slice(0, 3);
+  if (wins.length) out.push(['<b>Competitor breakouts</b>', ...wins.map((p) => `• @${esc(p.handle)} ${p.ratio >= 10 ? Math.round(p.ratio) : p.ratio.toFixed(1)}x their normal (${fmt(p.views)} views): ${esc(clip(firstLine(p.caption), 70))}${p.url ? ` ${esc(p.url)}` : ''}`)]);
   const idea = M.agents.find((a) => a.key === 'ideator')?.output[0];
   if (idea) out.push(`Next idea: ${esc(clip(idea.text, 70))}`);
   const d = M.brand.dashboard || {};

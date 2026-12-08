@@ -252,6 +252,12 @@ the section and never reads the web. Nothing in it is a cleared fact (house rule
   gives), `title` (its own headline), `url` (the item's own page), `status` `new`, and a one-line `note` of what it says,
   marked as unchecked. Never change an item's words to make it sound bigger. Update each source's `checked` and the file's
   `updated`, then redraw (`calendar.mjs`) and say in chat what is new, newest first, with a reel idea where one fits.
+- **`watch scan`**: the same read done by a script, `node scripts/watch-scan.mjs [--dry] [--only <group id>]`. It reads every
+  source once (plain web requests, or Susanoo Crawl when installed), adds the new headlines as `new` items marked "title only
+  (unchecked)", reads GitHub sources as repos (a `github` source with `api`: a GitHub search such as `topic:self-hosted`
+  lists the new repos with the most stars; github.com/trending is read row by row; spam and cracked-software repos are
+  dropped), and writes `brand/research/watch/<date>.md` with the sources that failed. Replace a failed source the same day:
+  no dead links in the watch list. It can run once a day from the computer's scheduler; it never posts and spends nothing.
 - **Statuses:** `new` (seen), `checked` (Claude read the item's own page), `cleared` (the owner added the claim to
   `brand/facts.md`), `planned` (a row in `brand/plan.md`), `used` (in a reel; set `reel` to its slug), `skip`. Only a
   `cleared` item's claim may go in a script, and only as `facts.md` words it.

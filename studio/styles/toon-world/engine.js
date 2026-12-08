@@ -1086,10 +1086,13 @@
     function p(pts) { return pts.replace(/(-?\d+(\.\d+)?)r/g, function (m, v) { return f2(+v * r); }); }
     if (cd.robot) return part === "front" ? L(0, -r * 0.95, 0, -r * 1.55, INK, 1.6) + C(0, -r * 1.62, r * 0.2, cd.accent || ACC, o) : "";
     var st_ = cd.hairStyle;
+    // hairPath: a brand's own hair shape in head-radius units ("0.5r"): one path string, or [filled shape, highlight strokes...]
+    if (cd.hairPath) { if (part !== "front") return ""; var hp = [].concat(cd.hairPath), hl = SK(shade(h, 1.9), 1.1); return P(p(hp[0]), h, o) + hp.slice(1).map(function (d) { return P(p(d), "none", hl); }).join(""); }
     if (part === "back") {
       if (st_ === "bun") return C(-r * 0.12, -r * 1.1, r * 0.5, h, o) + E(-r * 0.04, -r * 0.3, r * 1.12, r * 0.94, h, o);
       if (st_ === "long") return P(p("M-1.1r -0.3r C-1.28r -1.36r 1.28r -1.36r 1.1r -0.3r L1.22r 2.25r Q0 2.6r -1.22r 2.25r Z"), h, o);
       if (st_ === "quiff" || st_ === "spiky") return E(0, -r * 0.34, r * 1.05, r * 0.8, h, o);
+      if (st_ === "messy") return "";
       if (st_ === "curly") return E(0, -r * 0.4, r * 1.14, r * 0.9, h, o);
       return "";
     }
@@ -1097,6 +1100,10 @@
       var d = p("M-1.0r 0.05r C-1.12r -1.12r 1.06r -1.22r 1.02r -0.18r C0.8r -0.5r 0.4r -0.64r 0r -0.6r C-0.42r -0.58r -0.8r -0.38r -1.0r 0.05r Z"), curls = "";
       [[-0.92, -0.08], [-0.72, -0.4], [-0.4, -0.58], [0, -0.62], [0.4, -0.6], [0.74, -0.44], [0.98, -0.2]].forEach(function (q) { curls += C(q[0] * r, q[1] * r, r * 0.17, h); });
       return P(d, h, o) + curls;
+    }
+    if (st_ === "messy") {
+      var mm = p("M-1.0r -0.22r C-1.2r -0.85r -1.0r -1.22r -0.6r -1.36r C-0.5r -1.78r -0.05r -1.84r 0.18r -1.56r C0.4r -1.88r 0.9r -1.7r 0.92r -1.22r C1.24r -1.1r 1.2r -0.55r 1.02r -0.22r C0.96r -0.58r 0.8r -0.86r 0.46r -0.96r C0.2r -1.06r -0.2r -1.06r -0.46r -0.96r C-0.72r -0.86r -0.9r -0.58r -1.0r -0.22r Z"), lt = SK(shade(h, 1.9), 1.1);
+      return P(mm, h, o) + P(p("M-0.7r -1.2r C-0.45r -1.5r -0.1r -1.55r 0.12r -1.3r"), "none", lt) + P(p("M0.2r -1.25r C0.45r -1.5r 0.75r -1.4r 0.85r -1.1r"), "none", lt) + P(p("M-0.3r -0.98r C-0.05r -1.12r 0.3r -1.1r 0.55r -0.92r"), "none", lt) + P(p("M-0.95r -0.62r C-0.9r -0.95r -0.78r -1.15r -0.55r -1.28r"), "none", lt) + P(p("M0.95r -0.62r C0.95r -0.9r 0.9r -1.05r 0.78r -1.2r"), "none", lt) + P(p("M-0.15r -1.5r C0r -1.62r 0.1r -1.66r 0.16r -1.7r"), "none", lt) + P(p("M0.5r -1.45r C0.62r -1.52r 0.72r -1.5r 0.8r -1.42r"), "none", lt);
     }
     if (st_ === "quiff") return P(p("M-1.02r -0.08r C-1.0r -1.05r 0.95r -1.15r 1.02r -0.25r C0.7r -0.6r 0.2r -0.7r -0.3r -0.62r C-0.65r -0.55r -0.9r -0.4r -1.02r -0.08r Z"), h, o) + P(p("M-0.55r -0.82r C-0.45r -1.52r 0.75r -1.62r 1.0r -1.02r C0.72r -1.18r 0.32r -1.12r 0.1r -0.86r Z"), h, o) + P(p("M-0.2r -1.0r Q0.3r -1.4r 0.8r -1.15r"), "none", SK(shade(h, 0.8), 1.1));
     if (st_ === "curly") {
@@ -1125,6 +1132,7 @@
     if (cd.top === "hoodie") m += L(-2.6, -T + 3, -3.2, -T + 12, "#FFFFFF", 1.3) + L(2.6, -T + 3, 3.2, -T + 12, "#FFFFFF", 1.3) + R(-8, -12, 16, 8, dk, 3, SK(INK, 1));
     if (cd.top === "blouse") m += P("M-4.8 " + (-T + 0.2) + "L0 " + (-T + 8) + "L4.8 " + (-T + 0.2) + "Z", cd.skin, SK(INK, 1)) + R(-hw, -2.5, hw * 2, 3, dk);
     if (cd.top === "polo") m += P("M-5.5 " + -T + "L0 " + (-T + 5) + "L-2.5 " + (-T + 8.5) + "L-7.5 " + (-T + 2.5) + "Z", tint(sh, 0.35), SK(INK, 1)) + P("M5.5 " + -T + "L0 " + (-T + 5) + "L2.5 " + (-T + 8.5) + "L7.5 " + (-T + 2.5) + "Z", tint(sh, 0.35), SK(INK, 1)) + L(0, -T + 5, 0, -T + 12, dk, 1) + C(0, -T + 8.5, 0.8, "#FFFFFF") + C(0, -T + 11.5, 0.8, "#FFFFFF");
+    if (cd.logo) m += '<image href="' + cd.logo + '" x="' + f2(-sw * 0.62) + '" y="' + f2(-T * 0.53) + '" width="' + f2(sw * 1.24) + '" height="' + f2(sw * 1.24 * (cd.logoRatio || 0.224)) + '" preserveAspectRatio="xMidYMid meet"/>';
     return m;
   }
 
@@ -1232,7 +1240,9 @@
     el.earS = svg("g", null, el.head);
     el.earS.innerHTML = robot ? R(-R0 * 0.25, -R0 * 0.3, R0 * 0.5, R0 * 0.6, cd.pants, 2, o13) : C(0, 0, R0 * 0.2, cd.skin, o13) + P("M" + f2(-R0 * 0.06) + " " + f2(-R0 * 0.1) + "Q" + f2(R0 * 0.1) + " 0 " + f2(-R0 * 0.06) + " " + f2(R0 * 0.1), "none", SK(shade(cd.skin, 0.75), 1));
     el.beard = svg("g", null, el.head);
-    if (cd.beard) el.beard.innerHTML = P("M" + f2(-R0 * 0.94) + " " + f2(-R0 * 0.05) + "Q" + f2(-R0 * 0.98) + " " + f2(R0 * 0.8) + " 0 " + f2(R0 * 1.08) + "Q" + f2(R0 * 0.98) + " " + f2(R0 * 0.8) + " " + f2(R0 * 0.94) + " " + f2(-R0 * 0.05) + "L" + f2(R0 * 0.72) + " " + f2(R0 * 0.16) + "Q" + f2(R0 * 0.56) + " " + f2(R0 * 0.7) + " 0 " + f2(R0 * 0.74) + "Q" + f2(-R0 * 0.56) + " " + f2(R0 * 0.7) + " " + f2(-R0 * 0.72) + " " + f2(R0 * 0.16) + "Z", cd.hair, o13);
+    var beardCol = cd.beardColor || cd.hair, beardFill = beardCol;
+    if (cd.beard && cd.beardFade) { var bgr = svg("linearGradient", { id: id + "bg", x1: 0, y1: 0, x2: 0, y2: 1 }, s.defsF); svg("stop", { offset: "0", "stop-color": beardCol, "stop-opacity": 0.12 }, bgr); svg("stop", { offset: "0.35", "stop-color": beardCol, "stop-opacity": 0.4 }, bgr); svg("stop", { offset: "0.7", "stop-color": beardCol, "stop-opacity": 0.8 }, bgr); svg("stop", { offset: "1", "stop-color": beardCol, "stop-opacity": 1 }, bgr); beardFill = "url(#" + id + "bg)"; }
+    if (cd.beard) el.beard.innerHTML = P("M" + f2(-R0 * 0.94) + " " + f2(-R0 * 0.05) + "Q" + f2(-R0 * 0.98) + " " + f2(R0 * 0.8) + " 0 " + f2(R0 * 1.08) + "Q" + f2(R0 * 0.98) + " " + f2(R0 * 0.8) + " " + f2(R0 * 0.94) + " " + f2(-R0 * 0.05) + "L" + f2(R0 * 0.72) + " " + f2(R0 * 0.16) + "Q" + f2(R0 * 0.56) + " " + f2(R0 * 0.7) + " 0 " + f2(R0 * 0.74) + "Q" + f2(-R0 * 0.56) + " " + f2(R0 * 0.7) + " " + f2(-R0 * 0.72) + " " + f2(R0 * 0.16) + "Z", beardFill, cd.beardFade ? SK(beardCol, 0.7) : o13);
     el.face = svg("g", null, el.head);
     el.blush = [svg("ellipse", { rx: f2(R0 * 0.17), ry: f2(R0 * 0.1), fill: robot ? "#FF8FB0" : "#FF7F7F" }, el.face), svg("ellipse", { rx: f2(R0 * 0.17), ry: f2(R0 * 0.1), fill: robot ? "#FF8FB0" : "#FF7F7F" }, el.face)];
     el.nose = robot ? null : svg("path", { d: "M-1.5 0Q0 1.7 1.5 0", fill: "none", stroke: shade(cd.skin, 0.72), "stroke-width": 1.2, "stroke-linecap": "round" }, el.face);
@@ -1254,14 +1264,14 @@
       return e;
     });
     if (cd.glasses) el.bridge = svg("path", { fill: "none", stroke: INK, "stroke-width": 1.4 }, el.face);
-    el.brows = [0, 1].map(function () { return svg("path", { d: robot ? "M-2.6 0L2.6 0" : "M-3.2 0.4Q0 -1.2 3.2 0.4", fill: "none", stroke: robot ? cd.glow : cd.hair, "stroke-width": robot ? 1.8 : 1.9, "stroke-linecap": "round" }, el.face); });
+    el.brows = [0, 1].map(function () { return svg("path", { d: robot ? "M-2.6 0L2.6 0" : "M-3.2 0.4Q0 -1.2 3.2 0.4", fill: "none", stroke: robot ? cd.glow : cd.hair, "stroke-width": robot ? 1.8 : (cd.thickBrows ? 3.1 : 1.9), "stroke-linecap": "round" }, el.face); });
     el.mouthG = svg("g", null, el.face);
     var mid_ = id + "m", mcp = svg("clipPath", { id: mid_ }, s.defsF);
     el.mclip = svg("path", null, mcp);
     el.mouth = svg("path", { fill: robot ? "rgba(92,225,230,0.35)" : "#5A2333", stroke: robot ? cd.glow : INK, "stroke-width": robot ? 1.5 : 1.25, "stroke-linejoin": "round", "stroke-linecap": "round" }, el.mouthG);
     el.teeth = robot ? null : svg("rect", { x: -R0, width: R0 * 2, fill: "#FFFFFF", "clip-path": "url(#" + mid_ + ")" }, el.mouthG);
     el.tongue = robot ? null : svg("ellipse", { fill: "#FF8A8A", "clip-path": "url(#" + mid_ + ")" }, el.mouthG);
-    if (cd.beard) el.stache = svg("path", { d: "M" + f2(-R0 * 0.34) + " " + f2(R0 * 0.4) + "Q0 " + f2(R0 * 0.22) + " " + f2(R0 * 0.34) + " " + f2(R0 * 0.4) + "Q0 " + f2(R0 * 0.34) + " " + f2(-R0 * 0.34) + " " + f2(R0 * 0.4) + "Z", fill: cd.hair, stroke: INK, "stroke-width": 1 }, el.face);
+    if (cd.beard) el.stache = svg("path", { d: "M" + f2(-R0 * 0.34) + " " + f2(R0 * 0.4) + "Q0 " + f2(R0 * 0.22) + " " + f2(R0 * 0.34) + " " + f2(R0 * 0.4) + "Q0 " + f2(R0 * 0.34) + " " + f2(-R0 * 0.34) + " " + f2(R0 * 0.4) + "Z", fill: beardCol, stroke: INK, "stroke-width": 1 }, el.face);
     el.hair = svg("g", null, el.head);
     el.hair.innerHTML = hairMarkup(cd, R0, "front");
     el.armL = mkLimb(el.body, armO);
@@ -2711,8 +2721,9 @@
   S.cartoonEase = CE;
   S.cast = CAST_IDS.slice();
   // Register a character from scene code (e.g. a brand's own narrator). cd uses the same fields as the built-in cast:
-  // skin, hair, shirt, pants, shoe (colours); hairStyle bun|quiff|long|flattop|spiky|curly; top tee|hoodie|blouse|polo|stripe;
-  // sleeve short|long; beard; glasses (true/"round" or "square"); broad; kid; shorts; hairTop. Missing fields come from maya.
+  // skin, hair, shirt, pants, shoe (colours); hairStyle bun|quiff|long|flattop|spiky|curly|messy; hairPath (own shape, see docs);
+  // top tee|hoodie|blouse|polo|stripe; sleeve short|long; beard; beardColor; beardFade; thickBrows; logo (data URI on the chest)
+  // and logoRatio; glasses (true/"round" or "square"); broad; kid; shorts; hairTop. Missing fields come from maya.
   // Returns the id; S.character(id, ...) then works with every pose, expression and the lip-sync. Built-in ids cannot be replaced.
   S.defineCharacter = function (id, cd) {
     id = str(id).toLowerCase();

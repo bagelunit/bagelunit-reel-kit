@@ -61,3 +61,13 @@ brand/licensed/*/*
 
 # the kit's tip memory (which optional-tool tip was shown when)
 brand/.tips.json
+
+# Copies inside a reel folder that must not go into git: the sticker host's poses and photos (a person's likeness, like
+# brand/host), the reel's link to the pose folder, profile pictures and font copies made for cover pages
+reels/**/host
+reels/**/cover-host.jpg
+reels/**/ig-profile-*.jpg
+reels/**/*.ttf
+
+# the watch scan's copy of the list before it wrote it
+brand/watch.before-scan.json

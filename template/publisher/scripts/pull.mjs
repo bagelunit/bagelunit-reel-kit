@@ -57,7 +57,7 @@ export async function pull({ root, fetchImpl = fetch, configDir = CONFIG_DIR, lo
     const reelDir = p.reel ? findReel(root, p.reel) : null;
     const ap = reelDir ? path.join(reelDir, 'approvals.md') : null;
     if (!ap || !fs.existsSync(ap)) continue;
-    for (const [name, label] of [['instagram', `Posted on ${handle}`], ['facebook', 'Posted on Facebook'], ['threads', 'Posted on Threads'], ['youtube', 'Posted on YouTube'], ['tiktok', 'Posted on TikTok']]) {
+    for (const [name, label] of [['instagram', `Posted on ${handle}`], ['facebook', 'Posted on Facebook'], ['threads', 'Posted on Threads'], ['youtube', 'Posted on YouTube'], ['tiktok', 'Posted on TikTok'], ['x', 'Posted on X']]) {
       const t = p.targets[name];
       if (name === 'tiktok' && t?.status === 'published' && t.draft && !read(ap).includes('TikTok inbox')) {
         appendUnder(ap, 'Posting', `- ${stamp(t.published_at ? new Date(t.published_at) : new Date())} Sent to the TikTok inbox as a draft: waiting for the owner to post it from the TikTok app`);

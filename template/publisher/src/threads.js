@@ -13,6 +13,7 @@
 import { OutOfBudget } from './graph.js';
 
 const STALE_MS = 30 * 60 * 1000;
+const save = (c) => (c.save ? c.save() : null);
 export const LINK_TRIES = 6;
 const metaTime = (x) => Date.parse(String(x || '').replace(/([+-]\d\d)(\d\d)$/, '$1:$2'));
 
@@ -47,10 +48,48 @@ export function containerBody(post, url, link) {
 }
 
 export function describe(post, name, url) {
+  if (post.kind === 'text') return { mode: `a text thread of ${post.thread?.threads?.length || 0} posts on Threads (no video, no link)`, posts: post.thread?.threads || [] };
   return { container: containerBody(post, url, post.options?.link) };
 }
 
+// A text thread: the first post, then each next post as a reply to the one before it (reply_to_id). Each post is a
+// container that is published once Threads says it is FINISHED; the id of each is saved the moment it is up.
+async function threadStep(c) {
+  const { api, post, t, env } = c;
+  const uid = env.THREADS_USER_ID;
+  const parts = post.thread?.threads || [];
+  if (!parts.length) return c.fail('there are no posts in this Threads thread');
+  t.ids ||= [];
+  while (t.ids.length < parts.length) {
+    const i = t.ids.length;
+    if (!t.container_id) {
+      const body = { media_type: 'TEXT', text: parts[i], ...(i ? { reply_to_id: t.ids[i - 1] } : {}) };
+      const r = await api.post(`${uid}/threads`, body);
+      t.container_id = r.id; t.started = t.started || c.stamp; t.post_started = c.stamp; await save(c);
+      c.log(`container ${i + 1} of ${parts.length} created`, { container_id: r.id });
+    }
+    const s = await api.get(`${t.container_id}?fields=status,error_message`);
+    if (s.status === 'ERROR' || s.status === 'EXPIRED') return c.fail(`post ${i + 1} container ${s.status}${s.error_message ? ` (${s.error_message})` : ''}`);
+    if (s.status === 'PUBLISHED') return c.fail(`post ${i + 1} of the thread was published but its id was lost, so the rest cannot be chained: check the account on Threads before posting again`);
+    if (s.status !== 'FINISHED') {
+      if (c.now - Date.parse(t.post_started || t.started) > STALE_MS) return c.fail(`post ${i + 1} was not ready after 30 minutes (${s.status || 'no status'})`);
+      return c.wait(`waiting for Threads to get post ${i + 1} ready`);
+    }
+    const lim = await api.get(`${uid}/threads_publishing_limit?fields=quota_usage,config`).catch(() => null);
+    const used = lim?.data?.[0]?.quota_usage; const total = lim?.data?.[0]?.config?.quota_total;
+    if (used != null && total != null && used >= total) return c.wait(`Threads' 24-hour posting limit is used up (${used}/${total}); trying again next run`);
+    const r = await api.post(`${uid}/threads_publish`, { creation_id: t.container_id });
+    t.ids.push(String(r.id)); delete t.container_id; delete t.post_started; await save(c);
+    c.log(`post ${i + 1} of ${parts.length} published`, { media_id: r.id });
+  }
+  t.status = 'published'; t.published_at = c.stamp; t.media_id = t.ids[0];
+  const m = await api.get(`${t.ids[0]}?fields=permalink`).catch((e) => { if (e instanceof OutOfBudget) throw e; return null; });
+  if (m?.permalink) t.permalink = m.permalink;
+  return c.log('thread published', { posts: t.ids.length, permalink: t.permalink || null });
+}
+
 export async function step(c) {
+  if (c.post.kind === 'text') return threadStep(c);
   const { api, post, t, env } = c;
   const uid = env.THREADS_USER_ID;
   if (t.status === 'published' && t.link_pending) return findLink(c);

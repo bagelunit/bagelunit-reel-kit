@@ -323,7 +323,7 @@ test('setup secrets: read from the token files, sent on stdin, never printed, ap
   assert.deepEqual(dry.skipped.filter((n) => ['ADMIN_KEY', 'VERIFY_TOKEN'].includes(n)), []);
   const r = sendSecrets({ slug: 'sb', configDir: cfg, run, log: (l) => out.push(l), pubDir: '/pub' });
   assert.deepEqual(r.sent, ['ADMIN_KEY', 'VERIFY_TOKEN', 'APP_SECRET', 'IG_USER_ID', 'IG_TOKEN', 'THREADS_USER_ID', 'THREADS_TOKEN']);
-  assert.deepEqual(r.skipped, ['FB_PAGE_ID', 'FB_PAGE_TOKEN', 'YT_CLIENT_ID', 'YT_CLIENT_SECRET', 'YT_REFRESH_TOKEN', 'TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET', 'TIKTOK_REFRESH_TOKEN']);   // the Facebook check has not swapped the token yet; YouTube and TikTok are not connected
+  assert.deepEqual(r.skipped, ['FB_PAGE_ID', 'FB_PAGE_TOKEN', 'YT_CLIENT_ID', 'YT_CLIENT_SECRET', 'YT_REFRESH_TOKEN', 'TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET', 'TIKTOK_REFRESH_TOKEN', 'X_CLIENT_ID', 'X_CLIENT_SECRET', 'X_REFRESH_TOKEN']);   // the Facebook check has not swapped the token yet; YouTube and TikTok are not connected
   assert.equal(calls.find((c) => c.name === 'IG_TOKEN').value, 'IGSECRETTOKEN1'); assert.equal(calls[0].cwd, '/pub');
   const pub = JSON.parse(fs.readFileSync(path.join(cfg, 'publisher-sb.json'), 'utf8'));
   assert.match(pub.admin_key, /^[0-9a-f]{64}$/); assert.match(pub.verify_token, /^[0-9a-f]{64}$/);
@@ -338,7 +338,7 @@ test('setup secrets: read from the token files, sent on stdin, never printed, ap
   // a wrangler failure is reported without the value
   const bad = []; sendSecrets({ slug: 'sb', configDir: cfg, only: ['IG_TOKEN'], run: (n, v) => ({ status: 1, stdout: '', stderr: `not logged in, value ${v}` }), log: (l) => bad.push(l), pubDir: '/pub' });
   assert.match(bad.join(), /IG_TOKEN\s+NOT sent: not logged in, value \*\*\*/);
-  assert.equal(secretPlan({ slug: 'sb', configDir: cfg, make: false }).rows.length, 15);
+  assert.equal(secretPlan({ slug: 'sb', configDir: cfg, make: false }).rows.length, 18);
 });
 
 test('setup --url saves the address next to the admin key', () => {
@@ -505,7 +505,7 @@ test('posting.platforms is the default, --platforms overrides it, and a bad name
   assert.deepEqual(checkReel(reel, { at: future() }).platforms, all);                                  // no setting: every platform
   assert.equal(checkReel(reel, { at: future() }).platformsFrom, 'all');
   const narrowed = checkReel(reel, { at: future(), _connected: ['instagram', 'tiktok'] });              // ...that the publisher has connected
-  assert.deepEqual(narrowed.platforms, ['instagram', 'tiktok']); assert.deepEqual(narrowed.skipped, ['facebook', 'threads', 'youtube']);
+  assert.deepEqual(narrowed.platforms, ['instagram', 'tiktok']); assert.deepEqual(narrowed.skipped, ['facebook', 'threads', 'youtube', 'x']);
   assert.match(checkReel(reel, { at: future(), _connected: [] }).problems.join(), /no platform connected/);
   withBrand(ws, { posting: { platforms: ['instagram', 'facebook', 'threads'] } });
   const c = checkReel(reel, { at: future() });
@@ -582,7 +582,7 @@ test('schedule with no platforms goes to every connected platform, and says what
   const out2 = [];
   const r2 = await scheduleReel(w2.reel, { at: future(), yes: true }, { fetchImpl: workerFetch(e2), configDir: w2.cfg, log: (s) => out2.push(s) });
   assert.deepEqual(JSON.parse(await e2.KV.get(`post:${r2.id}`)).platforms, ['instagram', 'facebook', 'threads']);
-  assert.match(out2.join('\n'), /not connected  youtube, tiktok \(left out/);
+  assert.match(out2.join('\n'), /not connected  youtube, tiktok, x \(left out/);
   // asking for one that is not connected still stops
   await assert.rejects(scheduleReel(w2.reel, { at: future(), platforms: 'youtube', yes: true }, { fetchImpl: workerFetch(e2), configDir: w2.cfg, log: quiet }), /youtube is not connected on the publisher/);
 });
@@ -812,4 +812,23 @@ test('placeholder-site: makes the two pages for a brand, escapes the text, refus
   assert.throws(() => makeSite({ out, name: 'X', email: 'a@b.co' }), /is not empty/);
   assert.throws(() => makeSite({ out: path.join(tmp('site-'), 'a'), name: 'X', email: 'not-an-email' }), /--email takes/);
   assert.throws(() => makeSite({ out: path.join(tmp('site-'), 'b'), name: ' ', email: 'a@b.co' }), /needs a name/);
+});
+
+test('every field filled: the real run stops on an empty field per platform, and the summary lists them', () => {
+  const at = future();
+  // the unit-test path does not enforce it, but the table is always built
+  const loose = checkReel(workspace().reel, { at, platforms: 'instagram,youtube' });
+  assert.equal(loose.fields.instagram.find((f) => f.name === 'cover').ok, true);
+  assert.equal(loose.fields.youtube.find((f) => f.name === 'tags').ok, false);
+  // the command line sets _fields: YouTube needs 3 tags, the cover, a title and a description
+  const strict = checkReel(workspace().reel, { at, platforms: 'youtube', _fields: true }).problems.join();
+  assert.match(strict, /youtube: tags is not filled/);
+  const good = workspace({ platformTexts: { youtube: 'A title\n\nA body of text\nTags: AI news, Claude, ChatGPT' } });
+  assert.deepEqual(checkReel(good.reel, { at, platforms: 'youtube', _fields: true }).problems, []);
+  // no cover: Instagram, Facebook and YouTube each say so
+  const noCover = checkReel(workspace({ cover: false, platformTexts: { youtube: 'A title\n\nBody\nTags: a, b, c' } }).reel, { at, platforms: 'instagram,facebook,youtube', _fields: true }).problems.join();
+  assert.match(noCover, /instagram: cover is not filled/); assert.match(noCover, /facebook: cover is not filled/); assert.match(noCover, /youtube: thumbnail is not filled/);
+  // Instagram takes 1 to 5 hashtags
+  assert.match(checkReel(workspace({ caption: 'No tags here' }).reel, { at, platforms: 'instagram', _fields: true }).problems.join(), /instagram: hashtags is not filled/);
+  assert.match(checkReel(workspace({ caption: '#a #b #c #d #e #f' }).reel, { at, platforms: 'instagram', _fields: true }).problems.join(), /instagram: hashtags is not filled/);
 });

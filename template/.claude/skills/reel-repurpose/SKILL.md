@@ -25,7 +25,7 @@ Ask every choice with a question block (AskUserQuestion), the recommended option
 ## Before you start
 
 1. The reel passed Gate C and `kit gate <reel> check` prints MATCH. If not, stop: repurpose the approved file only.
-2. Ask which versions (multi-select): "TikTok", "YouTube Shorts", "Instagram carousel", "Blog post". Default: all four.
+2. Ask which versions (multi-select): "TikTok", "X", "YouTube Shorts", "Instagram carousel", "Blog post". Default: all five.
 3. Read `reels/<slug>/script.txt`, `out/caption.txt`, `brand/voice.md` and `brand.json` (handle, CTA, banned words).
 
 Write each version to `reels/<slug>/out/platforms/` (the reel's card on the dashboard lists them).
@@ -36,6 +36,12 @@ Write each version to `reels/<slug>/out/platforms/` (the reel's card on the dash
   the end (niche first, no generic ones like #fyp unless the owner asks).
 - A suggested on-screen text for TikTok's own text box only if the reel's first second has none.
 - With TikTok connected on the brand's publisher (`docs/connect.md` step 6C), `/reel-posting` sends this file's caption with the approved mp4 (as a draft in the owner's TikTok inbox unless the brand uses direct posts). Without it, the owner uploads the same mp4 from `out/`.
+
+## X (`x.txt`)
+
+- One post, 280 characters at most (X counts links as 23 and emoji as 2, but write none: X charges $0.20 instead of $0.015 for a post with a link, so the publisher refuses links). The hook line, one line of value, no hashtags unless one is the topic. Facts only from `brand/facts.md` or the reel's cleared `sources.json`.
+- With X connected on the publisher, `/reel-posting` sends this file's text with the approved mp4. Without `x.txt`, the reel goes everywhere else and X is named as left out.
+- **A text thread instead of the video** (for a brand that lists `x` or `threads` in `brand.json` -> `posting.text_only`, or whenever the story reads better as text): write `x-text.txt` and `threads-text.txt`, one post per paragraph (a blank line between posts), as many posts as the story needs. Write them as a person posting (first person, a take, the key facts and their limits), not as a re-cut of the voiceover, and make the X and Threads versions differ. `node publisher/scripts/schedule.mjs reels/<slug> --text-thread --at <time> --preview` shows them; the owner says yes before `--yes`.
 
 ## YouTube Shorts (`youtube.txt`)
 

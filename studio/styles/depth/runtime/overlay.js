@@ -35,30 +35,58 @@ const CSS = (accent, ink) => `
 #ov .hearts i{position:absolute;top:640px;font:800 60px/1 'Inter',sans-serif;font-style:normal;color:#e5484d;text-shadow:0 4px 0 rgba(0,0,0,.25);opacity:0}
 #ov .hearts i:nth-child(3n+2){color:#f2c14e}
 #ov .band{position:absolute;left:0;right:0;top:1360px;height:250px;pointer-events:none;background:linear-gradient(180deg,rgba(14,11,16,0) 0%,rgba(14,11,16,.5) 38%,rgba(14,11,16,.5) 70%,rgba(14,11,16,0) 100%)}
+#ov .pb{}
+#ov .pb{position:absolute;left:72px;right:130px;top:1344px;height:70px;display:none}
+#ov .pb .tr{position:absolute;left:0;right:0;top:44px;height:8px;border-radius:4px;background:rgba(255,255,255,.3)}
+#ov .pb .fl{position:absolute;left:0;top:44px;height:8px;width:0;border-radius:4px;background:${accent}}
+#ov .pb .fg{position:absolute;top:34px;width:12px;height:12px;border-radius:3px;background:#FBF7EE;border:3px solid #17161A;transform:translateX(-50%) rotate(45deg)}
+#ov .pb .fg.on{background:${accent}}
+#ov .pb .lp{position:absolute;top:-50px;transform:translateX(-50%);padding:2px 8px 0;border-radius:8px;font:800 38px/1.25 'Inter','Fallback',sans-serif;background:#FBF7EE;color:#17161A;border:3px solid #17161A;white-space:nowrap;opacity:0}
+#ov .pb .lp.done{background:${accent};color:#FFF3DF}
+#ov .pb .tk{position:absolute;top:36px;width:10px;height:10px;border-radius:50%;background:#17161A;border:3px solid #FBF7EE;transform:translateX(-50%)}
+#ov .pb .nm{position:absolute;right:0;top:-16px;font:800 30px/1 'Inter','Fallback',sans-serif;color:#FFF3DF;text-shadow:0 2px 6px rgba(0,0,0,.5);letter-spacing:.06em}
 #ov .tiles{position:absolute;left:36px;right:36px;top:1420px;text-align:center;white-space:nowrap}
 #ov .tiles span{display:inline-block;margin:0 8px;padding:16px 30px 22px;border-radius:9px;background:${accent};color:#FFF3DF;
  font:800 94px/1 'Playfair Display','Fallback',serif;box-shadow:0 6px 0 rgba(0,0,0,.32),0 14px 22px rgba(0,0,0,.35);text-shadow:0 3px 0 rgba(0,0,0,.25)}
 #ov .tiles span.key{background:#FFF3DF;color:${accent};box-shadow:0 6px 0 #b9a98c,0 14px 22px rgba(0,0,0,.35);text-shadow:none}`;
 
 export class Overlay {
-  constructor(host, words, { accent = '#D9653B', ink = '#17161A', keys = [], tiles = {}, tape = true } = {}) {
+  constructor(host, words, { accent = '#D9653B', ink = '#17161A', keys = [], tiles = {}, tape = true, progress = null, length = 0 } = {}) {
     const st = document.createElement('style'); st.textContent = CSS(accent, ink); document.head.appendChild(st);
     host.id = 'ov';
     host.insertAdjacentHTML('beforeend', `<div class="tape"></div><i class="strip L"></i><i class="strip R"></i>
 <div class="badge"><i class="dot"></i><div class="l"></div><div><span class="n">0</span></div></div><div class="chip"></div>
 <div class="cta"><i class="av"></i><div class="tx"></div><div class="post">Post</div></div><div class="sub"></div>
-<div class="hearts">${'<i>♥</i><i>★</i><i>♥</i><i>♥</i><i>★</i><i>♥</i><i>♥</i><i>★</i>'}</div><div class="band"></div><div class="tiles"></div>`);
+<div class="hearts">${'<i>♥</i><i>★</i><i>♥</i><i>♥</i><i>★</i><i>♥</i><i>♥</i><i>★</i>'}</div><div class="band"></div><div class="pb"><div class="tr"></div><div class="fl"></div></div><div class="tiles"></div>`);
     const q = (s) => host.querySelector(s);
     Object.assign(this, { host, tapeEl: q('.tape'), L: q('.strip.L'), R: q('.strip.R'), badge: q('.badge'), blab: q('.badge .l'), num: q('.badge .n'), chip: q('.chip'),
       cta: q('.cta'), ctx: q('.cta .tx'), post: q('.cta .post'), sub: q('.sub'), hearts: [...host.querySelectorAll('.hearts i')], tilesEl: q('.tiles'), bandEl: q('.band'), tape, last: {} });
     [...this.hearts].forEach((h, i) => { h.style.left = `${790 + (i % 4) * 34}px`; });
     this.groups = groupWords(words, new Set([...keys, ...(tiles.keys || [])].map(plain)), tiles.perTile || 3, tiles.chars || 14);
     this.tilesOff = tiles.off === true;
+    // optional open-loop progress bar (reel.json "progress": { flags: ['word'...], loops: [{ label, open: 'word', close: 'word' }], name: 'TEXT' }):
+    // a track that fills with time, a flag on each beat word, and tease labels that stay up until the reel answers them, then tick over
+    this.pb = null;
+    if (progress && length > 0) {
+      const bar = host.querySelector('.pb'); bar.style.display = 'block';
+      const when = (tok, after = 0) => { if (typeof tok === 'number') return words[tok] ? words[tok].s : null; const want = plain(String(tok)); const w = words.find((x) => x.s >= after && plain(x.text) === want); return w ? w.s : null; };
+      const pct = (tt) => `${(Math.min(Math.max(tt / length, 0), 1) * 100).toFixed(2)}%`;
+      const flags = (progress.flags || []).map((f) => when(f)).filter((x) => x != null).map((tt) => { const e = document.createElement('i'); e.className = 'fg'; e.style.left = pct(tt); bar.appendChild(e); return { tt, e }; });
+      const loops = (progress.loops || []).map((l) => { const a = when(l.open), b = when(l.close, a ?? 0); if (a == null || b == null) return null; const e = document.createElement('div'); e.className = 'lp'; e.textContent = l.label; e.style.left = pct(b);
+        const tk = document.createElement('i'); tk.className = 'tk'; tk.style.left = pct(b); bar.appendChild(tk); bar.appendChild(e); return { a, b, e, tk, label: l.label }; }).filter(Boolean);
+      if (progress.name) { const n = document.createElement('div'); n.className = 'nm'; n.textContent = progress.name; bar.appendChild(n); }
+      this.pb = { bar, fl: bar.querySelector('.fl'), flags, loops, length };
+    }
   }
 
   // one frame: shot = the live shot (title/badge/chip/cta), u = seconds since its cut
   frame(t, shot, fps = 30) {
     const u = t - shot.t0, L = this.last;
+    if (this.pb) {
+      const P = this.pb; P.fl.style.width = `${(Math.min(Math.max(t / P.length, 0), 1) * 100).toFixed(2)}%`;
+      P.flags.forEach((f) => f.e.classList.toggle('on', t >= f.tt));
+      P.loops.forEach((l) => { const open = t >= l.a, done = t >= l.b; l.e.style.opacity = open ? 1 : 0; l.e.classList.toggle('done', done); const txt = done ? `✓ ${l.label}` : l.label; if (l.e.textContent !== txt) l.e.textContent = txt; });
+    }
     // taped title: drops in on every cut with a little swing
     const title = this.tape ? (shot.title ?? shot.cut.title ?? shot.cut.label ?? '') : '';
     this.tapeEl.style.display = this.L.style.display = this.R.style.display = title ? '' : 'none';

@@ -224,6 +224,91 @@ export function makeUi(swatch = {}) {
     if (o.sub) { g.fillStyle = o.dark ? '#9aa3b2' : '#6f6a62'; fit(g, o.sub, bw - 150, Math.round(size * 0.82), 700); g.fillText(o.sub, x + 116, y + size * 2.35); }
   }
 
+  // PROOF CARD: the official page behind a claim. A browser window with an address bar (host + path), a heading, the quoted
+  // line with a highlighter that sweeps across it from `at`, and a SOURCE badge that stamps in. Show it for news, repo,
+  // demo and warning reels when the claim lands. o: { host, path, heading, quote, at, label, dark }
+  function proofCard(g, w, h, t, o = {}) {
+    const p = pal(o), at = o.at ?? 0.3, head = 150;
+    g.fillStyle = p.bg; g.fillRect(0, 0, w, h);
+    g.fillStyle = p.head; g.fillRect(0, 0, w, head); g.fillStyle = p.line; g.fillRect(0, head - 3, w, 3);
+    [['#ff5f56', 0], ['#ffbd2e', 1], ['#27c93f', 2]].forEach(([c, i]) => { g.fillStyle = c; g.beginPath(); g.arc(38 + i * 34, 44, 11, 0, TAU); g.fill(); });
+    g.fillStyle = p.panel; rr(g, 28, 70, w - 56, 62, 31); g.fill();
+    g.fillStyle = GOOD(); g.beginPath(); g.arc(70, 101, 10, 0, TAU); g.fill();
+    g.textBaseline = 'middle'; fit(g, `${o.host || ''}${o.path || ''}`, w - 150, 36, 700, 'mono', 22);
+    g.fillStyle = p.ink; g.fillText(`${o.host || ''}`, 96, 103);
+    const hw = g.measureText(o.host || '').width; g.fillStyle = p.soft; g.fillText(o.path || '', 96 + hw, 103); g.textBaseline = 'alphabetic';
+    let y = head + 80;
+    if (o.heading) { g.fillStyle = p.soft; fit(g, o.heading, w - 90, 40, 800, 'sans', 24); wrap(g, o.heading, w - 90).slice(0, 2).forEach((ln) => { g.fillText(ln, 45, y); y += 52; }); y += 24; }
+    const size = o.size || 56; font(g, size, 800, 'serif'); const lines = wrap(g, o.quote || '', w - 130), lh = Math.round(size * 1.32);
+    const v = ease.out(clamp((t - at) / 0.9)), total = lines.length;
+    lines.forEach((ln, i) => {
+      const lw = g.measureText(ln).width, f = clamp(v * total - i);
+      if (f > 0) { g.fillStyle = hexA(o.hi || '#FFE066', 0.85); g.fillRect(40, y + i * lh - size * 0.86, (lw + 20) * f, size * 1.12); }
+      g.fillStyle = p.ink; g.fillText(ln, 50, y + i * lh);
+    });
+    const sv = clamp((t - at - 0.7) / 0.35), tag = o.label || 'OFFICIAL SOURCE';
+    if (sv > 0) {
+      font(g, 38, 800); const tw = g.measureText(tag).width + 56, sc = 1 + (1 - ease.out(sv)) * 0.6;
+      g.save(); g.translate(w - tw / 2 - 36, h - 120); g.rotate(-0.05); g.scale(sc, sc); g.globalAlpha = sv;
+      g.fillStyle = GOOD(); rr(g, -tw / 2, -34, tw, 68, 14); g.fill(); g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('\u2713 ' + tag, 0, 3); g.restore(); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    }
+  }
+
+  // AI CHAT: a believable messaging screen (not the generic bubbles): a header with a back arrow, an avatar and the assistant's name
+  // with an online dot, user bubbles on the right in the accent, assistant bubbles on the left with a small avatar, typing dots
+  // before each assistant reply, and an input bar with a send button at the bottom. msgs: [{ from: 'me'|'ai', text, at, think }]
+  // o: { name, size, dark, status, placeholder }
+  function aiChat(g, w, h, t, msgs, o = {}) {
+    const p = pal(o), size = o.size || Math.round(w * 0.055), pad = Math.round(w * 0.05), head = Math.round(w * 0.2), foot = Math.round(w * 0.2);
+    g.fillStyle = p.bg; g.fillRect(0, 0, w, h);
+    g.fillStyle = p.head; g.fillRect(0, 0, w, head); g.fillStyle = p.line; g.fillRect(0, head - 2, w, 2);
+    const ay = head / 2, ar = head * 0.3;
+    g.strokeStyle = p.ink; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(pad + 16, ay - 18); g.lineTo(pad, ay); g.lineTo(pad + 16, ay + 18); g.stroke();
+    const avatar = (cx, cy, r) => { const gr = g.createLinearGradient(cx - r, cy - r, cx + r, cy + r); gr.addColorStop(0, ACC()); gr.addColorStop(1, '#5b2bd1'); g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.fill(); g.fillStyle = '#ffffff'; font(g, Math.round(r * 1.15)); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('\u2726', cx, cy + r * 0.06); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; };
+    avatar(pad + 56 + ar, ay, ar);
+    const nx = pad + 56 + ar * 2 + 18; g.fillStyle = p.ink; font(g, Math.round(size * 0.95)); g.fillText(o.name || 'AI Assistant', nx, ay - 2);
+    g.fillStyle = GOOD(); g.beginPath(); g.arc(nx + 8, ay + size * 0.52, 8, 0, TAU); g.fill(); g.fillStyle = p.soft; font(g, Math.round(size * 0.62), 700); g.fillText(o.status || 'online', nx + 26, ay + size * 0.7);
+    // messages, laid out top to bottom, then scrolled up if they overflow
+    const maxW = w * 0.74, gap = Math.round(size * 0.55), padX = Math.round(size * 0.62), padY = Math.round(size * 0.5), lh = Math.round(size * 1.28);
+    font(g, size, 600);
+    const items = msgs.map((m) => { const lines = wrap(g, m.text, maxW - padX * 2); const bw = Math.min(maxW, Math.max(...lines.map((l) => g.measureText(l).width)) + padX * 2); return { m, lines, bw, bh: lines.length * lh + padY * 2 - (lh - size) * 0.2 }; });
+    const live = items.filter((it) => t >= it.m.at - (it.m.from === 'ai' ? (it.m.think ?? 0.55) : 0));
+    const total = live.reduce((n, it) => n + it.bh + gap, 0), areaH = h - head - foot - gap * 2;
+    let y = head + gap * 1.4 - Math.max(0, total - areaH);
+    g.save(); g.beginPath(); g.rect(0, head, w, h - head - foot); g.clip();
+    live.forEach((it) => {
+      const { m, lines, bw, bh } = it, me = m.from === 'me', think = m.from === 'ai' ? (m.think ?? 0.55) : 0, typing = m.from === 'ai' && t < m.at;
+      const v = clamp((t - (m.at - think)) / (me ? 0.08 : 0.22)), x = me ? w - pad - bw : pad + (m.from === 'ai' ? ar * 1.5 + 14 : 0);
+      g.globalAlpha = v;
+      if (typing) {
+        const dw = padX * 2 + size * 1.7; g.fillStyle = p.panel; rr(g, x, y, dw, size * 1.9, size * 0.95); g.fill(); g.strokeStyle = p.line; g.lineWidth = 3; g.stroke();
+        for (let i = 0; i < 3; i++) { g.fillStyle = hexA(p.soft, 0.45 + 0.55 * Math.max(0, Math.sin(t * 8 - i * 0.9))); g.beginPath(); g.arc(x + padX + size * 0.35 + i * size * 0.55, y + size * 0.95, size * 0.16, 0, TAU); g.fill(); }
+        avatar(pad + ar * 0.75, y + size * 0.95, ar * 0.75); y += size * 1.9 + gap;
+      } else {
+        const pop = 0.92 + 0.08 * ease.out(clamp((t - m.at) / 0.2)); g.save(); g.translate(x + (me ? bw : 0), y + bh); g.scale(pop, pop); g.translate(-(x + (me ? bw : 0)), -(y + bh));
+        g.fillStyle = me ? ACC() : p.panel; rr(g, x, y, bw, bh, size * 0.8); g.fill(); if (!me) { g.strokeStyle = p.line; g.lineWidth = 3; g.stroke(); }
+        g.fillStyle = me ? '#ffffff' : p.ink; font(g, size, 600);
+        let shown = Infinity; if (m.from === 'ai' && m.stream !== false) shown = Math.floor((t - m.at) / (m.wordGap || 0.07)) + 1;
+        let used = 0; lines.forEach((ln, i) => { const ws = ln.split(' '); const take = Math.max(0, Math.min(ws.length, shown - used)); used += ws.length; if (take > 0) g.fillText(ws.slice(0, take).join(' '), x + padX, y + padY + size * 0.88 + i * lh); }); g.restore();
+        if (m.from === 'ai') avatar(pad + ar * 0.75, y + bh - ar * 0.75, ar * 0.75);
+        y += bh + gap;
+      }
+      g.globalAlpha = 1;
+    });
+    g.restore();
+    // input bar
+    const iy = h - foot + (foot - size * 1.9) / 2, iw = w - pad * 2 - size * 2.0;
+    g.fillStyle = p.head; g.fillRect(0, h - foot, w, foot); g.fillStyle = p.line; g.fillRect(0, h - foot, w, 2);
+    g.fillStyle = p.panel; rr(g, pad, iy, iw, size * 1.9, size * 0.95); g.fill(); g.strokeStyle = p.line; g.lineWidth = 3; g.stroke();
+    const typing = msgs.find((m) => m.from === 'me' && m.typeFrom != null && t >= m.typeFrom && t < m.at);
+    font(g, Math.round(size * 0.9), 600);
+    if (typing) { const u = clamp((t - typing.typeFrom) / Math.max(0.2, typing.at - 0.12 - typing.typeFrom)), n = Math.ceil(typing.text.length * u); let shown = typing.text.slice(0, n); const maxTw = iw - size * 1.4; while (shown.length > 1 && g.measureText(shown).width > maxTw) shown = shown.slice(1); g.fillStyle = p.ink; g.fillText(shown, pad + size * 0.7, iy + size * 1.25); if (Math.floor(t * 3.2) % 2 === 0) { g.fillRect(pad + size * 0.7 + g.measureText(shown).width + 4, iy + size * 0.5, 4, size * 0.9); } }
+    else { g.fillStyle = p.soft; g.fillText(o.placeholder || 'Message', pad + size * 0.7, iy + size * 1.25); }
+    const sendAt = msgs.filter((m) => m.from === 'me' && m.typeFrom != null).map((m) => m.at).find((a) => t >= a && t < a + 0.3), pulse = sendAt != null ? 1 + 0.25 * Math.sin(Math.PI * (t - sendAt) / 0.3) : 1;
+    g.fillStyle = ACC(); g.beginPath(); g.arc(w - pad - size * 0.9, iy + size * 0.95, size * 0.95 * pulse, 0, TAU); g.fill();
+    g.strokeStyle = '#ffffff'; g.lineWidth = 6; g.beginPath(); g.moveTo(w - pad - size * 0.9, iy + size * 1.4); g.lineTo(w - pad - size * 0.9, iy + size * 0.5); g.moveTo(w - pad - size * 1.25, iy + size * 0.82); g.lineTo(w - pad - size * 0.9, iy + size * 0.48); g.lineTo(w - pad - size * 0.55, iy + size * 0.82); g.stroke();
+  }
+
   // a pointer arrow at (x, y); press 0..1 squashes it and rings a click ripple
   function cursor(g, x, y, press = 0, o = {}) {
     if (press > 0) { g.strokeStyle = hexA(o.color || ACC(), 1 - press); g.lineWidth = 6; g.beginPath(); g.arc(x, y, 20 + 60 * press, 0, TAU); g.stroke(); }
@@ -256,7 +341,7 @@ export function makeUi(swatch = {}) {
     };
   }
 
-  return { THEMES, wrap, fit, count, paint, window, feed, chat, terminal, code, bars, line, stat, toast, cursor, progress, panel, rr, hexA, blend: blendHex };
+  return { THEMES, wrap, fit, count, paint, window, feed, chat, terminal, code, bars, line, stat, toast, cursor, progress, proofCard, aiChat, panel, rr, hexA, blend: blendHex };
 }
 
 // small helpers
