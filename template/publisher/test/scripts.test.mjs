@@ -194,7 +194,7 @@ test('pull: brand/publisher.json, Posted on lines once per link, automatic repli
   const NOW = Date.parse('2026-11-10T00:00:00.000Z');
   const r1 = await pull({ root: ws, fetchImpl: workerFetch(e), configDir: cfg, log: quiet, now: NOW });
   assert.equal(r1.added, 3); assert.equal(r1.logged, 1);
-  assert.equal(fs.statSync(path.join(ws, 'brand', 'publisher.json')).mode & 0o777, 0o600);
+  if (process.platform !== 'win32') assert.equal(fs.statSync(path.join(ws, 'brand', 'publisher.json')).mode & 0o777, 0o600);   // Windows has no Unix file modes
   const pj = JSON.parse(fs.readFileSync(path.join(ws, 'brand', 'publisher.json'), 'utf8'));
   const p = pj.posts.find((x) => x.id === id);
   assert.equal(p.status, 'published');
