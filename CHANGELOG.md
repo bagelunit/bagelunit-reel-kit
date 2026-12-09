@@ -19,6 +19,9 @@ Newest first. To update a brand workspace to the latest kit, see "Updating" in `
 
 **Each brand sees only its own connections.** Posting tokens live in files named for the brand (`instagram-<slug>.json` and the others), and a brand never sees another brand's on the same computer.
 
+**Newer build (2026-12-09): privacy.**
+- **The local inbox copy keeps 90 days.** `publisher/scripts/pull.mjs` leaves comments, mentions and messages older than 90 days out of `brand/publisher.json`, the same as the publisher keeps them online, and writes the file so only your user account can read it. Run a pull once after updating to tighten a file written by an older build.
+
 **Newer build (2026-12-08): improvements found while making reels for a live brand.**
 - **Scripts keep a question open.** A new story-loop check before Gate A (`docs/story-loop.md`): stakes in the first line, one big question by 5 seconds, a head fake, a re-hook about every 8 seconds, and an ask that follows from the answer. `kit script` now warns when about 10 seconds pass with nothing new, and checks the optional `peaks` and `novelty` in `script-plan.json`.
 - **Hook devices in 3D (Depth).** An open-loop progress bar (`reel.json` `progress`) that fills as the reel plays and ticks off the questions it teased; `k.ui.proofCard`, the official page behind a claim with the line highlighted and a SOURCE badge; `k.ui.aiChat`, a realistic assistant chat screen. `kit plan check` notes a news, repo, demo or warning reel without a proof card, an open loop that never closes, and a loop ending that does not say how it returns to the start. Information only, never a gate.

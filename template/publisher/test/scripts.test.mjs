@@ -190,14 +190,18 @@ test('pull: brand/publisher.json, Posted on lines once per link, automatic repli
   await e.KV.put('lead:c77', JSON.stringify({ kind: 'lead', comment_id: 'c77', username: 'fan', at: '2026-11-09T15:30:00.000Z', rule: 'guide', reply: 'sent', dm: 'sent' }));
   await e.KV.put('dry:c78', JSON.stringify({ kind: 'dry', comment_id: 'c78', username: 'x', at: '2026-11-09T15:31:00.000Z', rule: 'guide' }));
   await e.KV.put('mention:mc1', JSON.stringify({ kind: 'mention', comment_id: 'mc1', media_id: 'mm1', at: '2026-11-09T15:00:00.000Z' }));
-  const r1 = await pull({ root: ws, fetchImpl: workerFetch(e), configDir: cfg, log: quiet });
+  await e.KV.put('mention:mc0', JSON.stringify({ kind: 'mention', comment_id: 'mc0', media_id: 'mm0', at: '2026-08-01T15:00:00.000Z' }));   // older than 90 days
+  const NOW = Date.parse('2026-11-10T00:00:00.000Z');
+  const r1 = await pull({ root: ws, fetchImpl: workerFetch(e), configDir: cfg, log: quiet, now: NOW });
   assert.equal(r1.added, 3); assert.equal(r1.logged, 1);
+  assert.equal(fs.statSync(path.join(ws, 'brand', 'publisher.json')).mode & 0o777, 0o600);
   const pj = JSON.parse(fs.readFileSync(path.join(ws, 'brand', 'publisher.json'), 'utf8'));
   const p = pj.posts.find((x) => x.id === id);
   assert.equal(p.status, 'published');
   assert.equal(p.targets.instagram.permalink, 'https://www.instagram.com/reel/ABC123/');
   assert.equal(p.targets.facebook.media_id, 'V1');
-  assert.equal(pj.inbox.mentions[0].comment_id, 'mc1');
+  assert.deepEqual(pj.inbox.mentions.map((m) => m.comment_id), ['mc1']);   // mc0 is past the 90 days
+  assert.equal(pj.keep_days, 90);
   assert.ok(!JSON.stringify(pj).includes(KEY) && !JSON.stringify(pj).includes('/media/'));
   const ap = fs.readFileSync(path.join(reel, 'approvals.md'), 'utf8');
   assert.match(ap, /\n- \d{4}-\d\d-\d\d \d\d:\d\d Posted on @testbrand: https:\/\/www\.instagram\.com\/reel\/ABC123\/\n/);
@@ -205,7 +209,7 @@ test('pull: brand/publisher.json, Posted on lines once per link, automatic repli
   assert.match(ap, /Posted on Threads: https:\/\/www\.threads\.com\/@testbrand\/post\/xyz/);
   const log = fs.readFileSync(path.join(ws, 'brand', 'inbox-log.md'), 'utf8');
   assert.match(log, /\n- \d{4}-\d\d-\d\d \d\d:\d\d Automatic reply to @fan on comment c77 \(rule guide\): public reply and DM sent by the publisher\n/);
-  const r2 = await pull({ root: ws, fetchImpl: workerFetch(e), configDir: cfg, log: quiet });
+  const r2 = await pull({ root: ws, fetchImpl: workerFetch(e), configDir: cfg, log: quiet, now: NOW });
   assert.equal(r2.added, 0); assert.equal(r2.logged, 0);
   assert.equal(fs.readFileSync(path.join(reel, 'approvals.md'), 'utf8'), ap);
 });

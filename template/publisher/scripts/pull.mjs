@@ -5,7 +5,8 @@
 //
 // It reads GET /admin (posts, their status per platform, media ids, links, errors) and GET /admin/inbox (mentions,
 // messages, automatic replies) and writes:
-//   - brand/publisher.json: all of that, without any secret address or key;
+//   - brand/publisher.json: all of that, without any secret address or key. Comments, mentions and messages older than KEEP_DAYS
+//     (90, the same as the Worker keeps them) are left out, and the file is written so only this user account can read it (0600);
 //   - for each post that went out with a link, one line under "## Posting" in that reel's approvals.md, written once:
 //       - <YYYY-MM-DD HH:MM> Posted on @<handle>: <instagram link>
 //       - <YYYY-MM-DD HH:MM> Posted on Facebook: <link>
@@ -27,7 +28,9 @@ function inboxLog(root, line, mark) {
   return true;
 }
 
-export async function pull({ root, fetchImpl = fetch, configDir = CONFIG_DIR, log = console.log } = {}) {
+export const KEEP_DAYS = 90;   // the privacy page promises 90 days for the local copy too
+
+export async function pull({ root, fetchImpl = fetch, configDir = CONFIG_DIR, log = console.log, now = Date.now() } = {}) {
   const brand = readJSON(path.join(root, 'brand', 'brand.json'), {});
   const handle = atHandle(brand.handle) || '@(no handle)';
   const conn = connection(brandSlug(root, brand), configDir);
@@ -44,12 +47,17 @@ export async function pull({ root, fetchImpl = fetch, configDir = CONFIG_DIR, lo
     }])),
     last_event: p.history?.at(-1)?.event || null,
   }));
+  const cutoff = new Date(now - KEEP_DAYS * 864e5).toISOString();
+  const recent = (xs) => (Array.isArray(xs) ? xs.filter((x) => String(x?.at || '') >= cutoff) : xs);
+  const replies = Object.fromEntries(Object.entries(inbox.replies || {}).map(([k, v]) => [k, recent(v)]));
   const out = {
-    pulled_at: new Date().toISOString(), brand: a.brand, api_setup: a.api_setup, comment_replies: a.mode,
-    platforms: a.platforms, posts,
-    inbox: { mentions: inbox.mentions || [], messages: inbox.messages || [], replies: inbox.replies || {} },
+    pulled_at: new Date(now).toISOString(), brand: a.brand, api_setup: a.api_setup, comment_replies: a.mode,
+    platforms: a.platforms, posts, keep_days: KEEP_DAYS,
+    inbox: { mentions: recent(inbox.mentions || []), messages: recent(inbox.messages || []), replies },
   };
-  fs.writeFileSync(path.join(root, 'brand', 'publisher.json'), JSON.stringify(out, null, 2) + '\n');
+  const pjFile = path.join(root, 'brand', 'publisher.json');
+  fs.writeFileSync(pjFile, JSON.stringify(out, null, 2) + '\n', { mode: 0o600 });
+  fs.chmodSync(pjFile, 0o600);   // also tightens a file written by an older version
 
   // "Posted on" lines, once per link
   let added = 0;
@@ -74,7 +82,7 @@ export async function pull({ root, fetchImpl = fetch, configDir = CONFIG_DIR, lo
 
   // automatic replies the Worker sent (a public reply, a DM, or both)
   let logged = 0;
-  for (const r of [...(inbox.replies?.sent || []), ...(inbox.replies?.errors || [])].sort((x, y) => (x.at < y.at ? -1 : 1))) {
+  for (const r of [...(replies.sent || []), ...(replies.errors || [])].sort((x, y) => (x.at < y.at ? -1 : 1))) {
     const sent = [r.reply === 'sent' && 'public reply', r.dm === 'sent' && 'DM'].filter(Boolean);
     if (!sent.length) continue;
     const mark = `comment ${r.comment_id}`;
