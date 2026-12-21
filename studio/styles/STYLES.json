@@ -80,6 +80,35 @@
       }
     },
     {
+      "id": "custom",
+      "name": "Custom look",
+      "kind": "shots",
+      "description": "Your own look on a blank stage: the world, the light, the type and the parts are written for this reel from its plan's direction, in a look file and one file per shot. The stage gives the light (one pool, the rest falling to the dark), layers that move at different speeds, the directed moves, captions and a still grain. For a reel that should look like no other, or a look borrowed from a reference.",
+      "formats": [
+        "tall"
+      ],
+      "fit": {
+        "domains": {
+          "tech": 2,
+          "business": 2,
+          "tips": 2,
+          "how_it_works": 2,
+          "news": 1,
+          "ai": 2
+        },
+        "shapes": [
+          "story",
+          "explain",
+          "how-it-works",
+          "take",
+          "list"
+        ],
+        "energy": "medium",
+        "presenter": "none",
+        "best_for": "a look made for this one reel: a new world, its own light and type"
+      }
+    },
+    {
       "id": "anime",
       "name": "Anime",
       "description": "An original cel-shaded anime episode: a recurring cast with big sparkling eyes, hard two-tone shading and lip-sync, cut together with shot / reverse-shot, eye cut-ins, focus and speed lines, impact frames, power-up auras, sakura and painted cumulus skies, slanted title cards and eyecatch wipes. For hype explainers, stories, lessons and anything that deserves a dramatic reveal.",
@@ -799,5 +828,5 @@
       }
     }
   ],
-  "_note": "The one registry of every bagelunit style. Every reel in every style is custom shot code. kind 'shots': one page draws the whole reel (print, depth, talking). kind 'scenes': the reel is a scenes.json of scenes, each running one shot file (the other 20). Each style has a \"fit\" block (domains with weights 1 to 3, script shapes, energy, presenter need) that `kit pick` reads to recommend a style; edit it there."
+  "_note": "The one registry of every bagelunit style. Every reel in every style is custom shot code. kind 'shots': one page draws the whole reel (print, depth, talking, custom). kind 'scenes': the reel is a scenes.json of scenes, each running one shot file (the other 20). Each style has a \"fit\" block (domains with weights 1 to 3, script shapes, energy, presenter need) that `kit pick` reads to recommend a style; edit it there."
 }

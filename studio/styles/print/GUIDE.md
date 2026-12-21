@@ -454,6 +454,13 @@ overshoot (`dt = t - start`; `pop(dt, 2.6, 0.42)` is the snappy default, `2.0, 0
 `ring(dt, f, k)` a decaying wobble (add it to a scale: `1 + ring(t - T, 3, 8) * 0.1`) · `win(t, t0, t1, in, out)` an on/off window ·
 `enterY(t, t0, dist)` spring up from below · `exitY(t, t0, dur, dist)` fly up and out · `pulses(t, times, dur)` · `Track` keyframes.
 
+**Directed moves (`playbook/directing.md`).** A plan's beat names its wind-up, its follow-through and its ease; the shared moves build
+them, as `MV.*` in scene code: `MV.act(t, T_WORD, seconds, { ease: 'drop', lead: 0.28 })` is progress 0 to 1 that pulls back during the
+`lead` before the word and then runs the ease (`settle`, `snap`, `glide`, `drop`, `drift`, `step`, `linear`); `land: true` puts the
+contact on the word. `MV.follow(t, T_LAND, { swings: 3, life: 1.1 })` is a swing that starts when the thing lands and dies away;
+`MV.squash(t, T_LAND)` is `{ x, y }` scale for the contact; `MV.lag(i)` delays part `i`; `MV.idle(t, seed)` is -1 to 1 and never
+still. Print is flat ink on purpose, so its light is contrast: the accent ink and the heaviest black belong to the hero alone.
+
 **Placing things:** `X([T, K], x, y, scale, rotDeg, () => { /* draw in local coords */ })` moves both layers together.
 
 **Camera:** a slow push on the hero, `cam: t => ({ z: 1 + 0.03 * win(t, a, b, 0.8, 0.3) })` · `driftCam(t, S0, S1, { lean })`, a

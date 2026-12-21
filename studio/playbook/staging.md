@@ -52,11 +52,19 @@ A big beat hits **on** the word that carries the sentence (usually its noun or i
 
 ## The platform's chrome
 
+**The safe area is for words, not for the picture.** The place carries on to every edge of the 1080x1920 frame: a floor, a foreground, a far wall, all lit by the plan's one light. A subject in the middle with an empty band above and below it is the most common cheap frame (`playbook/directing.md`).
+
 Instagram and TikTok lay their own buttons and text over the bottom ~300 px and the right ~120 px, so keep anything important out of them: clear of the bottom 300 px and the right 120 px, and also of the top 250 px and the left 60 px (x 60 to 960, y 250 to 1620). The single source is `docs/craft-playbook.md`, "Safe zones and text size"; `kit qa`, `kit scene check` and the brand's `scripts/qa/gate_qa.py` use the same numbers.
 
 ## Sound
 
 The voice is in front. The real-sound step (`KIT.md` section G, step 6) keeps at most one cue per 0.45 s, mixes hits louder than the rest by default, and keeps the voice on top. One effect per event that deserves it: a swoosh for a transition, a pop when something appears, a tick on a counter, a thud or stamp on a slam. No bells or dings, and no bursts of effects stacked on top of each other. Music is optional; many creators add a track inside the app.
+
+Sound is directed like the picture (`playbook/directing.md`):
+- **Every contact that is seen is heard.** Each beat names its own sound in the plan, so four hooves are four hits, not one pop for the whole jump.
+- **The hits belong to the place.** Decide what a contact sounds like in this world (wood on wood, a soft paper tap) and pick the cues that fit, so every hit is not the same pop.
+- **A quiet before the biggest hit.** Name the word in the plan's `direction.sound.silence`: for the half second before it no effect plays and the music dips, and the hit on the word lands in a clear space. A riser belongs just before that quiet.
+- **Music that changes.** A bed that loops one chord with no change reads as stock. Pick one that moves, or cut and vary it.
 
 ## The last seconds
 

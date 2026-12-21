@@ -1,0 +1,13 @@
+/* Profile badge: the brand's avatar plus its handle in one pill, like a profile chip.
+   Use it everywhere the handle shows (covers, end cards, any on-screen handle), never the bare handle text.
+   Markup: <div class="pb"><img src="assets/profile.png" alt=""><span>@yourhandle</span></div>
+   Add class "pb--light" on light backgrounds. Position it with top/left on the element (default: centred).
+   Change the three variables to match the brand. */
+.pb{--pb-bg:rgba(22,18,31,.66);--pb-border:rgba(255,255,255,.16);--pb-ink:#fff;
+  position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:20px;
+  padding:12px 36px 12px 12px;border-radius:999px;white-space:nowrap;
+  background:var(--pb-bg);border:2px solid var(--pb-border);
+  box-shadow:0 12px 34px rgba(0,0,0,.38);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.pb img{width:88px;height:88px;border-radius:50%;display:block;flex:none;object-fit:cover}
+.pb span{color:var(--pb-ink);font:700 44px/1 Inter,"Noto Sans",system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:-.5px}
+.pb--light{--pb-bg:rgba(255,255,255,.82);--pb-border:rgba(22,18,31,.10);--pb-ink:#16121f;box-shadow:0 10px 28px rgba(22,18,31,.18)}

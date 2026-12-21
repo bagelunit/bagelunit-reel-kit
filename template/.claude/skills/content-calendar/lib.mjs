@@ -286,6 +286,7 @@ export function load(root, { today: todayArg, days = 28 } = {}) {
     const it = { slug: name, rel, name: str(cfg.name) || name, dir, titleFromName: !str(cfg.title), title: clip(str(cfg.title) || name.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase())),
       hook: clip(firstLine(script)), caption: read(path.join(dir, 'out', 'caption.txt')), scriptAt: mtime(path.join(dir, 'script.txt')) };
     const gc = [...approvals.matchAll(/^- File: (.+?) \| sha256: ([0-9a-f]{12})/gm)].pop();
+    it.postingNotes = sec.Posting || '';                              // a failed target the owner confirmed by hand ("Posted on X ... confirmed") stops counting as failed
     const postedAlready = /^\s*-.*\bposted\b/im.test(sec.Posting || '') || log.some((r) => r.folder === name);
     if (gc) {
       const file = path.join(dir, 'out', gc[1].trim());
@@ -545,7 +546,7 @@ export function load(root, { today: todayArg, days = 28 } = {}) {
     if (it.fileState === 'changed' && it.stage !== 'posted') need(1, it, 'the final mp4 changed after Gate C: it needs Gate C again before posting');
     if (it.fileState === 'missing' && it.stage === 'c') need(1, it, `the approved file out/${it.file} is missing`);
     const PN = { instagram: 'Instagram', facebook: 'Facebook', threads: 'Threads' };
-    const failed = it.pub ? Object.entries(it.pub.targets).filter(([, t]) => t.status === 'failed') : [];
+    const failed = it.pub ? Object.entries(it.pub.targets).filter(([k, t]) => t.status === 'failed' && !new RegExp(`Posted on ${k === 'x' ? 'X' : (PN[k] || k)}\\b.*confirmed`, 'i').test(it.postingNotes || '')) : [];
     if (failed.length) need(1, it, `the publisher could not post it on ${failed.map(([k, t]) => `${PN[k] || k}${t.error ? ` (${clip(t.error, 90)})` : ''}`).join(', ')}: /reel-posting to try again or post it by hand`);
     else if (it.stage === 'scheduled' && it.pub?.status === 'dry_run') need(2, it, 'the dry run went through at its time and nothing was posted: switch the publisher to live (docs/connect.md step 6), then schedule it again');
     else if (it.stage === 'scheduled' && it.scheduledAt < now) need(1, it, `was scheduled for ${pretty(dayKey(it.scheduledAt))} ${timeOf(it.scheduledAt)}: check it went out, then record it with /reel-posting`);

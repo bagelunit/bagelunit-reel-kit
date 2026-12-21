@@ -1,8 +1,8 @@
 # Sample clips
 
-One 10-second sample of each of the 23 looks, so you can see what a reel in each one looks like before you pick. Every clip is silent, made-up content (a bakery tip, a growing town, an invented company), with no real people or brands. Click a picture to open its video.
+One sample of about 10 seconds for each of the 24 looks, so you can see what a reel in each one looks like before you pick. Every clip is silent, made-up content (a bakery tip, a growing town, an invented company), with no real people or brands. Click a picture to open its video.
 
-To make a reel in any of them: `/brand-setup` once, then `/bagelunit-reels`, and pick the look when it asks. For a scene style, `kit scene list` shows its scene templates and `kit start reels/<slug> --style <id>` starts one.
+To make a reel in any of them: `/brand-setup` once, then `/bagelunit-reels`, and pick the look when it asks. `kit styles` lists them, and `kit start reels/<slug> --style <id>` starts a reel in one. Every shot in every look is written for the reel; there are no ready-made scenes to pick.
 
 | Look | Id | Sample | What it is |
 |---|---|---|---|
@@ -29,5 +29,8 @@ To make a reel in any of them: `/brand-setup` once, then `/bagelunit-reels`, and
 | **Bedtime Story** | `bedtime-story` | [![Bedtime Story](21-bedtime-story.jpg)](21-bedtime-story.mp4) | A painted picture-book look with page turns. |
 | **Marker Board** | `marker-board` | [![Marker Board](22-marker-board.jpg)](22-marker-board.mp4) | A whiteboard drawn live with markers, before and after (here a paper plane). |
 | **Deep Zoom** | `deep-zoom` | [![Deep Zoom](23-deep-zoom.jpg)](23-deep-zoom.mp4) | Cinematic 3D science documentary: glossy objects in a dark studio and dives from an ice cube down to crystals, molecules and atoms. |
+| **Custom look** | `custom` | [![Custom look](24-custom-look.jpg)](24-custom-look.mp4) | Your own look on a blank stage, written for the reel from its plan's direction. Here the starter's example: a post office counter at night under one lamp, in six shots. |
 
-The Print, 3D and Talking head clips are built with the kit's own starter reels. The other 20 are each one scene from that look's own templates (Deep Zoom's scale dive is played at about 1.5 times its speed to fit in 10 seconds).
+**Directed, next to not directed.** [directed-vs-default.mp4](directed-vs-default.mp4) plays the same scene twice, side by side: on the left every choice was left to its default (even light, one flat layer, a still lens, moves at one speed), on the right each one was decided in the plan (one light and a real dark, three layers, a wind-up before each move and a follow-through after it, six shots that change distance). `studio/playbook/directing.md` is the page that asks for those decisions, and `kit director` measures them on a render.
+
+The Print, 3D, Talking head and Custom look clips are built with the kit's own starter reels. The other 20 are each one scene from that look's own templates (Deep Zoom's scale dive is played at about 1.5 times its speed to fit in 10 seconds).

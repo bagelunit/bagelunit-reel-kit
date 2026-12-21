@@ -6,6 +6,8 @@
 //  3. check: fails on the empty skeleton with a finding for every unfilled field, passes on a filled plan, writes
 //     build/plan-check.json with the plan's SHA-256; every rule of the contract's table has a fixture that trips it
 //  4. --refresh-times after a re-voice keeps everything the author wrote
+//  3b. the direction (version 2, studio/playbook/directing.md, tools/director.py): init leaves it empty, check names every missing
+//     decision, every direction rule has a fixture that trips it, a version 1 plan still passes with a note and `direct` upgrades it
 //  5. scaffold: print (timeline.js and scenes/<id>.js), stick-figure-folk (scenes.json and scenes/<id>.js), depth (cuts.js and
 //     shots/<id>.js); never over an existing file; the stubs load (kit scene plan; with a browser, kit frames and kit scene check);
 //     talking says it has no scaffold yet
@@ -93,6 +95,34 @@ function fill(p) {
     s.alive = ['the rings breathe'];
     s.beats.forEach((b) => { b.action = `${b.word} lands`; });
   });
+  return direct(f);
+}
+// the direction of a filled plan: every decision written, none of them a default
+function direct(f) {
+  f.direction = {
+    place: 'a carnival stall at night, one string of bulbs, the keyboard laid on the counter like a game',
+    palette: { dark: '#15101f', light: '#f7ead0', accent: '#ff5a36' },
+    light: { key: 'the string of bulbs over the stall, top of the frame', falloff: 'the fairground behind falls to deep violet' },
+    lens: 'close over the counter, slightly low, the far stalls soft',
+    texture: 'painted plywood, chipped enamel keys, paper tickets with grain',
+    type: 'fat carnival caps on ticket stubs, the key word in the orange accent',
+    motion: 'chunky wooden parts that drop and settle; the lens only glides',
+    sound: { world: 'a far crowd and a slow organ, very low', contact: 'wood on wood, short and hollow', silence: 'swells' },
+    peak: `${f.shots[2].id}: the U balloon swollen over the keys`,
+  };
+  const sizes = ['wide', 'medium', 'close', 'macro'], angles = ['eye', 'low', 'high'];
+  const eases = ['settle', 'drop', 'snap', 'glide'], sounds = ['thud', 'click -3: a key', 'silent: the voice carries it'];
+  f.shots.forEach((s, k) => {
+    s.direct = { feel: `the trick gets clearer, part ${k + 1}`, size: sizes[k % 4], angle: angles[k % 3],
+      layers: { front: 'a row of ticket stubs near the lens', subject: `prop ${k + 1} on the counter`, back: 'the lit stall and the dark fairground' },
+      eye: `prop ${k + 1}, the one thing under the bulbs`, light: 'the bulbs fall on the keys, the counter edge stays dark' };
+    s.beats.forEach((b, j) => {
+      b.before = `a hand lifts a few frames early, beat ${k + 1}.${j + 1}`;
+      b.after = `the key rocks twice and stops, beat ${k + 1}.${j + 1}`;
+      b.ease = eases[(k + j) % 4];
+      b.sound = sounds[(k + j) % 3];
+    });
+  });
   return f;
 }
 const findings = (r) => { try { return JSON.parse(r.stdout); } catch { return { errors: [], warnings: [], parseError: out(r) }; } };
@@ -107,7 +137,11 @@ const PF = path.join(P, 'visual-plan.json');
   const p = readJSON(PF);
   const s = p.shots;
   const lens = s.map((x) => x.t1 - x.t0);
-  check(p.version === 1 && p.style === 'print' && typeof p._note === 'string' && p._note.length > 40, 'the plan has version 1, the reel\'s style and a _note explaining the fields');
+  check(p.version === 2 && p.style === 'print' && typeof p._note === 'string' && p._note.length > 40, 'the plan has version 2 (directed), the reel\'s style and a _note explaining the fields');
+  const blank = (o) => Object.values(o).every((v) => (typeof v === 'object' ? blank(v) : v === ''));
+  check(p.direction && blank(p.direction) && ['place', 'palette', 'light', 'lens', 'texture', 'type', 'motion', 'sound', 'peak'].every((k) => k in p.direction)
+    && s.every((x) => x.direct && blank(x.direct) && x.beats.every((b) => b.before === '' && b.after === '' && b.ease === '' && b.sound === '')),
+  'init leaves the direction empty too: the reel\'s direction, each shot\'s direct, each beat\'s before, after, ease and sound');
   check(s[0].words[0] === 0 && s.at(-1).words[1] === WORDS.length - 1 && s.every((x, k) => !k || x.words[0] === s[k - 1].words[1] + 1),
     `the shots cover every word in order with no gap or overlap (${s.length} shots over ${WORDS.length} words)`);
   check(s[0].t0 === 0 && s.every((x, k) => !k || x.t0 === s[k - 1].t1) && lens.every((d) => d >= 1.5 - 1e-6 && d <= 5 + 1e-6),
@@ -132,7 +166,7 @@ const PF = path.join(P, 'visual-plan.json');
     && x.tool === 'code' && x.beats.every((b) => b.action === '')) && !p.concept.world && !p.concept.props.length && !p.concept.wow.length && !p.concept.test;
   check(empty, 'init leaves concept, hero, zone, camera, alive, on_stage, new_props, sound and every action empty, tool "code"');
   check(s.every((x) => x.idea && x.name), 'name and idea start as drafts from the shot\'s words');
-  check(fs.readFileSync(PF, 'utf8').replace(/\r\n/g, '\n').startsWith('{\n  "version": 1,'), 'written with a 2-space indent');
+  check(fs.readFileSync(PF, 'utf8').replace(/\r\n/g, '\n').startsWith('{\n  "version": 2,'), 'written with a 2-space indent');
   const before = fs.readFileSync(PF, 'utf8');
   const again = plan(P, 'init');
   check(again.status !== 0 && /already exists/.test(out(again)) && /--force/.test(out(again)) && fs.readFileSync(PF, 'utf8') === before,
@@ -160,6 +194,9 @@ const runCheck = (p, dir = P) => { writeJSON(path.join(dir, 'visual-plan.json'),
     && per('shot-card', 'no "camera"') && per('shot-card', 'no "alive"') && per('beats', 'no "action"'),
   'a finding for every unfilled field of every shot (idea, hero, zone, camera, alive, each beat\'s action)');
   check(has(res, 'ERROR', 'concept'), 'and for the empty concept');
+  check(has(res, 'ERROR', 'direction') && has(res, 'ERROR', 'palette') && has(res, 'ERROR', 'sound-direction')
+    && DRAFT.shots.every((x) => has(res, 'ERROR', 'direct', x.id) && has(res, 'ERROR', 'beat-direction', x.id)),
+  'and for the empty direction: the reel\'s, every shot\'s, every beat\'s');
   const ck = readJSON(CK);
   check(ck.ok === false && ck.plan_sha256 === sha(PF) && ck.shots === DRAFT.shots.length && Array.isArray(ck.errors) && ck.checked_at,
     'build/plan-check.json has ok, plan_sha256, shots, errors, warnings, summary, checked_at');
@@ -294,6 +331,63 @@ trip('a reel that changes less than 0.8 times a second', (p) => {
   p.shots[2].words[1] = p.shots[3].words[1];
   p.shots.splice(3, 1);
 }, 'WARN', 'change-rate');
+
+// -- 3b. the direction ---------------------------------------------------------------------------------------------------
+trip('no key light', (p) => { p.direction.light.key = ''; }, 'ERROR', 'direction');
+trip('a place made of filler words', (p) => { p.direction.place = 'a cinematic, modern, clean scene'; }, 'ERROR', 'says-nothing');
+trip('filler words in a decision that is otherwise fine', (p) => { p.direction.lens = 'a cinematic low angle over the counter'; }, 'WARN', 'says-nothing');
+trip('a palette with no real dark and light', (p) => { p.direction.palette = { dark: '#777777', light: '#8a8a8a', accent: '#ff5a36' }; }, 'ERROR', 'palette');
+trip('an accent that is almost the light colour', (p) => { p.direction.palette.accent = '#f4e6cc'; }, 'WARN', 'palette');
+trip('a silence before a word nobody says', (p) => { p.direction.sound.silence = 'banana'; }, 'ERROR', 'sound-direction');
+trip('no silence decided', (p) => { p.direction.sound.silence = ''; }, 'ERROR', 'sound-direction');
+{
+  const p = clone(FILLED);
+  p.direction.sound.silence = 'none: a list reel with no single payoff';
+  const res = findings(runCheck(p));
+  check(res.ok === true, 'a silence of "none" with its reason is a decision and passes');
+}
+trip('a peak that names no shot', (p) => { p.direction.peak = 'the best moment of the reel'; }, 'ERROR', 'direction');
+trip('a shot with no direct block', (p) => { delete p.shots[1].direct; return p.shots[1].id; }, 'ERROR', 'direct');
+trip('a size that is not a size', (p) => { p.shots[1].direct.size = 'big'; return p.shots[1].id; }, 'ERROR', 'direct');
+trip('an angle that is not an angle', (p) => { p.shots[1].direct.angle = 'nice'; return p.shots[1].id; }, 'ERROR', 'direct');
+trip('one layer only (a flat frame)', (p) => { p.shots[1].direct.layers = { front: '', subject: 'the keys', back: 'none: a plain wall' }; return p.shots[1].id; }, 'ERROR', 'direct');
+trip('an eye line that decides nothing', (p) => { p.shots[1].direct.eye = 'the hero'; return p.shots[1].id; }, 'ERROR', 'says-nothing');
+trip('a beat with no ease', (p) => { p.shots[1].beats[0].ease = ''; return p.shots[1].id; }, 'ERROR', 'beat-direction');
+trip('a linear beat with no reason', (p) => { p.shots[1].beats[0].ease = 'linear'; return p.shots[1].id; }, 'ERROR', 'beat-direction');
+trip('a wind-up of "none" with no reason', (p) => { p.shots[1].beats[0].before = 'none'; return p.shots[1].id; }, 'ERROR', 'beat-direction');
+trip('a beat sound the mixers do not know', (p) => { p.shots[1].beats[0].sound = 'kaboom'; return p.shots[1].id; }, 'ERROR', 'beat-direction');
+trip('the entrance nobody chose', (p) => { p.shots[1].beats[0].action = 'The card fades in'; return p.shots[1].id; }, 'WARN', 'default-move');
+trip('every shot the same size', (p) => { p.shots.forEach((x) => { x.direct.size = 'medium'; }); }, 'WARN', 'shot-variety');
+trip('the same wind-up copied to every beat', (p) => { p.shots.forEach((x) => x.beats.forEach((b) => { b.before = 'it pulls back a little first'; })); }, 'WARN', 'beat-direction');
+trip('every beat the same ease', (p) => { p.shots.forEach((x) => x.beats.forEach((b) => { b.ease = 'settle'; })); }, 'WARN', 'beat-direction');
+{
+  // a version 1 plan (made before the direction existed) still passes, with one note; `direct` adds the fields and keeps the rest
+  const old = clone(FILLED);
+  old.version = 1;
+  delete old.direction;
+  old.shots.forEach((x) => { delete x.direct; x.beats.forEach((b) => { delete b.before; delete b.after; delete b.ease; delete b.sound; }); });
+  const res = findings(runCheck(old));
+  check(res.ok === true && has(res, 'WARN', 'direction'), 'a version 1 plan (no direction) still passes, with a note that says how to add it');
+  const d = plan(P, 'direct');
+  const up = readJSON(PF);
+  check(d.status === 0 && /version 2/.test(out(d)) && up.version === 2 && up.shots[0].hero === old.shots[0].hero && up.concept.world === old.concept.world
+    && up.direction.place === '' && up.shots[0].direct.size === '' && up.shots[0].beats[0].ease === '' && up.shots[0].beats[0].action === old.shots[0].beats[0].action,
+  'plan direct adds the empty direction fields, marks the plan version 2 and keeps everything that was written');
+  const keys = Object.keys(up);
+  check(keys.indexOf('direction') > keys.indexOf('concept') && keys.indexOf('direction') < keys.indexOf('shots'), 'the direction sits between the concept and the shots');
+  const res2 = findings(plan(P, 'check', '--json'));
+  check(res2.ok === false && has(res2, 'ERROR', 'direction') && has(res2, 'ERROR', 'beat-direction'), 'and check then names every decision still missing');
+  const again = plan(P, 'direct');
+  check(again.status === 0 && /nothing was changed/.test(out(again)), 'a second direct changes nothing');
+  runCheck(FILLED);
+}
+{
+  // the brief hands the direction to the builder
+  const b = plan(P, 'brief', '--shots', FILLED.shots[1].id);
+  check(b.status === 0 && /## The direction/.test(out(b)) && /the string of bulbs over the stall/.test(out(b)) && /- Layers: front: a row of ticket stubs/.test(out(b))
+    && /before: a hand lifts a few frames early/.test(out(b)) && /ease: /.test(out(b)) && /directing\.md/.test(out(b)),
+  'the builder brief carries the reel\'s direction, the shot\'s lens, layers, eye and light, and every beat\'s before, after, ease and sound');
+}
 
 // -- 4. --refresh-times after a re-voice ---------------------------------------------------------------------------------
 {

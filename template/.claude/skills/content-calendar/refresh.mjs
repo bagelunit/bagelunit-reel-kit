@@ -80,6 +80,13 @@ export async function refresh(root, { instagram = true, telegram = true } = {}) 
         const failed = res.filter((r) => !r.source), why = mainReason(failed);
         writeStatus(root, 'competitors', { ok: ok === res.length, error: ok === res.length ? undefined : `${failed.length} account${failed.length === 1 ? '' : 's'} could not be read${why ? `: ${why}` : ''}` });
         say(`Competitors: ${ok} of ${res.length} account${res.length === 1 ? '' : 's'} read${ok < res.length ? ` (${res.filter((r) => !r.source).map((r) => '@' + r.handle).join(', ')} need an export, /content-calendar competitors)${why ? `. Why: ${why}` : ''}` : ''}.`);
+        // optional: a brand that has scripts/competitor-patterns.py gets every new competitor post scored against its account's normal -> brand/research/patterns.md
+        const pat = path.join(root, 'scripts', 'competitor-patterns.py');
+        if (fs.existsSync(pat)) {
+          const { spawnSync } = await import('node:child_process');
+          const r = spawnSync(process.platform === 'win32' ? 'python' : 'python3', ['-I', pat], { cwd: root, encoding: 'utf8', timeout: 120000 });
+          say(r.status === 0 ? `Patterns: ${(r.stdout || '').trim()}` : 'Patterns: could not be worked out this time.');
+        }
       }
     } catch (e) { const msg = e instanceof IgError ? e.message : 'unexpected error (details hidden so no token can show)'; writeStatus(root, 'competitors', { ok: false, error: msg }); say(`Competitors: ${msg}`); }
   }

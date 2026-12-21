@@ -36,6 +36,8 @@ if (!a.out || (!a.code && !a.template)) {
 const read = (p) => (p && existsSync(p) ? readFileSync(p, 'utf8') : '');
 const here = dirname(fileURLToPath(import.meta.url));
 const runtime = readFileSync(join(here, 'runtime.js'), 'utf8').replaceAll('__RUNTIME_VERSION__', '1');
+// directed motion (moves.js, an ES module shared with the shot styles): embedded here as V.moves, since a scene page loads no files
+const moves = `(function () {\n${readFileSync(join(here, 'moves.js'), 'utf8').replace(/^export /gm, '')}\nwindow.V.moves = { act, follow, squash, shape, lag, idle, SHAPES };\n})();`;
 const css = a.style ? read(join(a.style, 'engine.css')) : '';
 const engine = a.style ? read(join(a.style, 'engine.js')) : '';
 
@@ -141,6 +143,7 @@ writeFileSync(
 ${fontLoad}
 <script>window.__SCENE_INPUT__ = ${json(input)};</script>
 <script>${safe(runtime)}</script>
+<script>${safe(moves)}</script>
 <script>window.SceneStyle = window.SceneStyle || {};</script>
 <script>${safe(engine)}</script>
 </head>

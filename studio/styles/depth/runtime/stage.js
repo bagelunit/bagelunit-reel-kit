@@ -17,6 +17,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import * as M from './maths.js';
+import * as MOVES from '/studio/styles/_core/moves.js';   // directed motion: wind-up, the plan's eases, follow-through (playbook/directing.md)
 import { swatch, pickTheme } from './swatch.js';
 import { readCuts, guessWords } from './cutlist.js';
 import { Overlay } from './overlay.js';
@@ -123,6 +124,8 @@ async function start() {
   const overlay = new Overlay(document.getElementById('ovl'), WT.list, { accent: swatch.accent, keys: [...keys, ...((reel.tiles || {}).keys || [])], tiles: reel.tiles || {}, tape: reel.tape !== false, progress: reel.progress || null, length });
   const k = {
     THREE, scene, camera, renderer, swatch, kit, rooms, rig, gear, charts, ui: makeUi(swatch), ...M,
+    // a move with a wind-up before its word and the plan's ease after it, what keeps swinging once it lands, the squash on contact
+    moves: MOVES, act: MOVES.act, follow: MOVES.follow, squash: MOVES.squash, shape: MOVES.shape, lag: MOVES.lag, idle: MOVES.idle,
     // false when reel.json says "presenter": false (or "host": false): a no-face reel, so leave Bix out and let the objects act
     presenter: reel.presenter !== false && reel.host !== false,
     buddy: (o, parent) => buddy(o, parent), mascot: (o, parent) => brandMascot(k, o, parent), crowd: (n, parent, s) => crowd(n, parent, s), LOOK,

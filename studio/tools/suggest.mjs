@@ -75,9 +75,16 @@ export function onPath(cmd, env = process.env) {
   return false;
 }
 
+// HOME is the account's own home folder. A test or a sandbox points HOME somewhere else; `claude` has no sign-in there and asks
+// the system for a keychain to make one, which on a Mac opens a "Keychain Not Found" dialog. Its list would be empty anyway, so
+// `claude` is not run then (BAGELUNIT_SUGGEST_ANY_HOME=1 runs it all the same: the kit's own test uses a stand-in `claude`).
+export function homeIsOwn() {
+  try { return path.resolve(os.homedir()) === path.resolve(os.userInfo().homedir); } catch { return true; }
+}
+
 // the MCP server names `claude mcp list` prints, as { name, ok }, or null when the command is missing or fails (skipped quietly)
 export function mcpServers(timeoutMs = 8000) {
-  if (!onPath('claude')) return null;
+  if (!onPath('claude') || (!homeIsOwn() && process.env.BAGELUNIT_SUGGEST_ANY_HOME !== '1')) return null;
   const r = spawnSync('claude', ['mcp', 'list'], { encoding: 'utf8', timeout: timeoutMs, shell: process.platform === 'win32', stdio: ['ignore', 'pipe', 'ignore'] });
   if (r.error || r.status !== 0) return null;
   const out = [];

@@ -2,7 +2,7 @@
 
 A style is one look the kit can produce, and every look is a style. There are two kinds, and both live in `styles/`, are registered in `styles/STYLES.json` and are listed by `kit styles`:
 
-- **shots** (`print`, `depth`, `talking`): one page draws the whole reel from hand-written shot code cued on the voice's words.
+- **shots** (`print`, `depth`, `talking`, `custom`): one page draws the whole reel from hand-written shot code cued on the voice's words.
 - **scenes** (the other 20): the reel is a `scenes.json`, an ordered list of scenes, and each scene is its own page that runs one custom shot file.
 
 Every shot in every style is custom code that Claude writes for that reel. No style has a list of ready-made scenes to pick from, and a `scenes.json` that names a template is refused.
@@ -16,6 +16,7 @@ This page is the agreement between a style and the rest of the kit: the tools in
 | `print` | Canvas 2D (two layers: ink + a WebGL print compositor) | the canvas | a riso print on warm stock: engraved line shading, one accent ink, paper-white cards with hard shadows, big condensed caps captions with a marker underline on the key word, a sticker host in the corner who points at the focus and acts every phrase, blind wipes (`styles/print/GUIDE.md`) |
 | `depth` | three.js (WebGL) | the screen | warm plaster rooms, Bix the boxy host, machines and glowing dashboards, taped titles and big caption tiles, a film finish (`styles/depth/GUIDE.md`) |
 | `talking` | HTML over the user's own video frames | the screen | the user's face take, edited (`styles/talking/GUIDE.md`) |
+| `custom` | Canvas 2D (the reel's own `look.js` and `shots/<id>.js` on a blank stage) | the canvas | none of its own: the look is written for the reel from its plan's direction; the stage gives the one light, layers, the directed moves, captions and a still grain (`styles/custom/GUIDE.md`) |
 
 Palette, type, captions and finish belong to each mode's guide. Theme and brand handle come from `reel.json` and every mode honours them.
 
@@ -76,6 +77,7 @@ Every page understands three query switches: `?t=3.5` for a single frame, `?play
 - **Nothing from outside the kit:** no absolute paths, no tools except the ones the installer sets up (the real-sound step uses the earshot and sound libraries it installs), no personal handles, and no other company's brands, logos, footage, music or sound files, except Uppbeat assets the brand recorded with `kit licensed add` (never shipped in the kit).
 - **Output** is deterministic, 1080×1920, and respects the platform chrome: the bottom ~300 px and right ~120 px are covered by Instagram's and TikTok's own interface, so keep anything important inside the safe zone: x 60 to 960, y 250 to 1620. The single source is `docs/craft-playbook.md`, "Safe zones and text size".
 - **Readability:** one hero per beat, on-screen text of 40 px or more, and every state the viewer must read held for at least 0.4 s.
+- **Directed motion and light** (`playbook/directing.md`): every style serves the shared moves of `styles/_core/moves.js` (`act` for a move with its wind-up and the plan's ease, `follow`, `squash`, `shape`, `lag`, `idle`) to its shot code: depth as `k.act` and the rest on `k`, print as `MV.*`, a scenes style as `V.moves.*` (`_core/build-scene.mjs` embeds them in every scene page). A page drawn on a 2D canvas can also import `styles/_core/light.js` (`pool`, `haze`, `contact`, `vignette`, `grain`). A new style serves both the same way.
 
 ## Scenes styles
 

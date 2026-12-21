@@ -62,8 +62,10 @@ export function ownPosts(root, now = Date.now()) {
 }
 
 // the suggestion. `own` = ownPosts(), `online` = 24 numbers (audience online by local hour) or null, `winners` = [{ at }] or [].
-export function suggest({ own = [], online = null, winners = [], current = [], tz = 'UTC', now = Date.now() } = {}) {
+export function suggest({ own = [], online = null, winners = [], current = [], tz = 'UTC', now = Date.now(), latest = '' } = {}) {
   const cur = timeList(current);
+  const cap = normTime(latest);                                   // posting.latest: the owner's latest posting time
+  const lastHour = cap ? Math.min(LAST_HOUR, hourOf(cap)) : LAST_HOUR;
   const out = { at: new Date(now).toISOString(), timezone: tz, current: cur, suggested: cur, moves: [], reasons: [], evidence: {}, weekdays: null };
 
   // 1. your own posts, as a multiple of the platform's median
@@ -100,13 +102,13 @@ export function suggest({ own = [], online = null, winners = [], current = [], t
     const w = s.reduce((a, [x]) => a + x, 0);
     return s.reduce((a, [x, v]) => a + x * v, 0) / w;
   };
-  const score = Array.from({ length: 24 }, (_, h) => (h >= FIRST_HOUR && h <= LAST_HOUR ? part(h) : -1));
+  const score = Array.from({ length: 24 }, (_, h) => (h >= FIRST_HOUR && h <= lastHour ? part(h) : -1));
   out.byHour = byHour.map((b, h) => ({ hour: h, posts: b.n, ratio: b.ratio == null ? null : Math.round(b.ratio * 100) / 100, online: onlineOk ? Math.round(online[h] / maxOn * 100) / 100 : null, winners: wHours[h], score: Math.round(score[h] * 100) / 100 })).filter((x) => x.posts || x.winners || (x.online ?? 0) > 0);
 
   // keep today's hours; swap one only for an hour that scores clearly better and fits the spacing
   const keep = cur.length ? cur.map(hourOf) : [];
   const fits = (h, others) => others.every((o) => Math.abs(o - h) >= SPACING);
-  let hours = [...keep];
+  let hours = cap ? [...new Set(keep.map((h) => Math.min(h, lastHour)))] : [...keep];   // a time past the cap comes back to it
   if (!hours.length) {                                            // no times yet: start from the three best that fit
     const order = [...score.keys()].filter((h) => score[h] >= 0).sort((a, b) => score[b] - score[a]);
     for (const h of order) { if (hours.length < 3 && fits(h, hours)) hours.push(h); }
@@ -130,7 +132,8 @@ export function suggest({ own = [], online = null, winners = [], current = [], t
   ].filter(Boolean);
   const gone = cur.filter((t) => !hours.includes(hourOf(t))), added = sug.filter((t) => !cur.includes(t));
   out.suggested = sug;
-  out.moves = gone.map((from, i) => ({ from, to: added[i], reasons: why(hourOf(added[i])).length ? why(hourOf(added[i])) : ['it scores higher than ' + from + ' on the evidence there is'] })).filter((m) => m.to);
+  out.moves = gone.map((from, i) => ({ from, to: added[i] || (cap && from > cap ? sug[sug.length - 1] : undefined) })).filter((m) => m.to)
+    .map((m) => ({ ...m, reasons: cap && m.from > cap ? [`${m.from} is later than your latest posting time (${cap})`] : why(hourOf(m.to)).length ? why(hourOf(m.to)) : ['it scores higher than ' + m.from + ' on the evidence there is'] }));
   if (!out.moves.length) { out.status = 'same'; out.reasons = [`Your posting times (${cur.join(', ') || 'none set'}) already match what your numbers say. Nothing to change.`]; }
   else {
     out.status = 'suggested';
@@ -155,7 +158,7 @@ export function inputs(root, { now = Date.now() } = {}) {
     const c = loadCompetitors(root, { now });
     winners = c.accounts.flatMap((a) => a.posts.filter((p) => p.ratio != null && p.ratio >= 1.5 && p.at > now - 90 * DAY));
   } catch { winners = []; }
-  return { own: ownPosts(root, now), online, winners, current, tz, now, brand };
+  return { own: ownPosts(root, now), online, winners, current, tz, now, brand, latest: normTime(posting.latest) };
 }
 
 export function run(root, { now = Date.now() } = {}) {
@@ -205,6 +208,8 @@ export function apply(root, { yes = false, now = Date.now() } = {}) {
   if (!s || s.status !== 'suggested' || !s.moves?.length) return { changed: false, reason: 'There is no suggestion to apply: run suggest first (or the times already match).' };
   const brand = readJSON(path.join(root, 'brand', 'brand.json'), {});
   const tz = s.timezone || brand.posting?.timezone || 'UTC';
+  const cap = normTime(brand.posting?.latest);
+  if (cap && timeList(s.suggested).some((t) => t > cap)) return { changed: false, reason: `The saved suggestion goes past posting.latest (${cap}): nothing changed. Run suggest again.` };
   const rows = planMoves(root, s.moves, { now, tz });
   if (!yes) return { changed: false, preview: true, times: s.suggested, was: s.current, rows };
   // posting.times

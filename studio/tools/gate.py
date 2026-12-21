@@ -292,8 +292,17 @@ def auto_gate(project, gate, flags, text, note):
                    'and, when the owner says yes, record it with  kit gate <reel> record --gate C')
     cfg = autopilot_flags(project)
     if recorded(text, gate):
-        print(f'Gate {gate} ({NAMES[gate]}) is already recorded in approvals.md')
-        return
+        # A Gate A whose words changed since (its "[script <fingerprint>]" no longer matches script.txt) is recorded again:
+        # voice.py asks for exactly that (kitcore.gate_a_problem), so the autopilot must not stop at the stale line.
+        stale = False
+        if gate == 'A':
+            lines = re.findall(r'^.*Gate A \(script\) approved.*$', text, re.M)
+            m = re.search(r'\[script ([0-9a-f]{12})\]', lines[-1]) if lines else None
+            stale = bool(m and m.group(1) != spoken_hash(project / 'script.txt'))
+        if not stale:
+            print(f'Gate {gate} ({NAMES[gate]}) is already recorded in approvals.md')
+            return
+        print('Gate A (script): the words changed since the last Gate A; recording it again for the new words')
     if not cfg['gates']:
         probe = AutoFlags(project, grant=False)
         problems = record_gate(project, gate, probe, text, note, auto=True, dry=True)

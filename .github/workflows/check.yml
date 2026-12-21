@@ -163,6 +163,14 @@ jobs:
       - name: Voice direction works (markers parsed, per-provider text, clean words and timings, the Gate A fingerprint unchanged, no paid call)
         run: node setup/test-direction.mjs
 
+      - name: The director's pass works (the plan's direction rules, the shared moves, beat sounds and the silence, the measures on real clips, the custom look style)
+        run: node setup/test-director.mjs
+
+      - name: A brand's own styles work (new, check, frames, approve, a reel started in one, the look seeded into its plan, Blender plates on the custom stage)
+        run: |
+          python3 studio/tools/stylebook.py --selftest
+          node setup/test-own-styles.mjs
+
       - name: Research sources work (sources.json, every claim mapped, stale volatile claims, promote never edits facts.md, evidence pack)
         run: |
           python3 studio/tools/sources.py --selftest

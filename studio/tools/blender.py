@@ -429,7 +429,8 @@ def cmd_plan(reel, args):
             say(f'  scenes.json: give the scene "overlay": {{"file": "build/3d/{job["id"]}/clip.mov", "at": 0}} (ProRes 4444 keeps its alpha in the overlay)')
         else:
             say(f'  in the {reel.style} shot: blenderLayer(T, K, t, {{ shot: \'{job["id"]}\', x: {job["place"][0]}, y: {job["place"][1]}, w: {job["place"][2]}, h: {job["place"][3]} }})'
-                if reel.style == 'print' else f'  in the depth shot: await blenderPlane(k, shot, {{ id: \'{job["id"]}\' }}) in build()')
+                if reel.style == 'print' else f'  in the custom shot: const clip = await S.plate(\'{job["id"]}\') in build(), then clip.draw(t) inside a layer in draw()'
+                if reel.style == 'custom' else f'  in the depth shot: await blenderPlane(k, shot, {{ id: \'{job["id"]}\' }}) in build()')
     if not bl:
         say(f'note: ' + MISSING_MSG.format(why=why))
     return 0

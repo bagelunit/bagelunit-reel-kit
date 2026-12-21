@@ -25,6 +25,18 @@ import * as aspects from './aspects.mjs';
 const STYLES = styleLib.ids(), SCENE_STYLES = STYLES.filter((id) => styleLib.kindOf(id) === 'scenes');
 const isScene = (reel) => SCENE_STYLES.includes(reel.cfg.style);
 const styleList = () => `${STYLES.join(', ')} (kit styles lists them with what each is for)`;
+// a brand's own styles (brand/styles/<id>/style.json, tools/stylebook.py): the kit's styles are a starting set, not a limit
+function brandWith(dir) {                            // the brand folder a path is in, or is (holds brand/brand.json)
+  for (let d = path.resolve(dir); ; d = path.dirname(d)) {
+    if (fs.existsSync(path.join(d, 'brand', 'brand.json'))) return d;
+    if (path.dirname(d) === d) return null;
+  }
+}
+function ownStyles(brand) {
+  const root = brand ? path.join(brand, 'brand', 'styles') : null;
+  if (!root || !fs.existsSync(root)) return [];
+  return fs.readdirSync(root).sort().map((id) => ({ id, ...(readJSON(path.join(root, id, 'style.json'), null) || {}) })).filter((s) => s.base);
+}
 const PY = os.platform() === 'win32' ? 'python' : 'python3';
 const NUMBER = /^-?\d+(\.\d+)?$/;
 
@@ -139,8 +151,10 @@ function pickStyleFor(topic, dirHint) {
 }
 function start() {
   const style = text('style') ?? (text('topic') ? pickStyleFor(text('topic'), target) : null) ?? 'print';
-  if (!STYLES.includes(style)) die(`--style takes one of: ${styleList()}`);
   if (!target) die('usage: kit start <dir> --style <style>');
+  // a style of the brand's own (kit style list) starts the reel with that look already decided
+  const own = STYLES.includes(style) ? null : ownStyles(brandWith(target)).find((s) => s.id === style);
+  if (!STYLES.includes(style) && !own) die(`--style takes one of the kit's styles: ${styleList()}, or one of this brand's own (kit style list; make one with /style-maker)`);
   let dir = path.resolve(target);
   // a reel named reels/<slug> goes where the brand's layout says (brand.json "reels": {"layout": "dated"} files it under its post
   // date: reels/2026/11 November/November 12/<slug>); a reel already filed somewhere under reels/ is carried on there
@@ -164,6 +178,7 @@ function start() {
     if (!readJSON(path.join(home, 'brand', 'brand.json'), {}).name) die(`the brand in ${home} is not set up yet (brand.json has no name). Run /brand-setup in that folder first.`);
     if (!/-reels$/i.test(path.basename(home))) console.log(`note: brand folders are named <brand>-reels; this one is ${path.basename(home)}.`);
   }
+  if (own) { runPython('stylebook.py', ['use', style, dir, '--brand', brandWith(target)], true); return; }
   if (SCENE_STYLES.includes(style)) { startScene(dir, style); return; }
   // local addition: never overwrite a file already in the folder (a script written before Gate A must survive)
   const starter = path.join(styleLib.dirOf(style), 'starter');
@@ -480,9 +495,16 @@ async function stylesVerb() {
     console.log(`${st.id} · ${st.name}\n${st.description}\nread: ${guide}\nstart: kit start reels/<slug> --style ${st.id}`);
     return;
   }
+  const mine = ownStyles(brandWith(process.cwd()));
+  if (mine.length) {
+    console.log(`your styles (${mine.length}), made for this brand:`);
+    for (const st of mine) console.log(`  ${st.id.padEnd(17)} ${st.name || st.id}${st.status === 'approved' ? '' : ' (draft, not approved yet)'}: ${String(st.for || '').slice(0, 110)}`);
+    console.log('');
+  }
   console.log(`bagelunit styles (${STYLES.length}), each written as custom shot code:`);
   for (const st of styleLib.all()) console.log(`  ${st.id.padEnd(17)} ${st.name}: ${String(st.description).split('. ')[0].slice(0, 120)}`);
   console.log('\nstart one:  kit start reels/<slug> --style <id>      details:  kit styles <id>');
+  console.log('These are a starting set, not a limit: a brand keeps as many styles of its own as it wants (kit style list, /style-maker).');
 }
 
 // kit scene list [<style>] · kit scene <dir> plan|check|stand-in (tools/scenes.mjs)
@@ -511,8 +533,10 @@ const COMMANDS = {
   verify: [() => runPython('verify.py', [reelAt(target).dir, ...rest.filter((a) => a !== '--anywhere')]), '<dir> [--final | --draft | <video.mp4>] [--json] [--no-write] [--verbose]', 'one table, one verdict for a built reel: render freshness, plan check, pace, effort, lint, scene check, trace, picture checks (+ spec, loudness, sync on a final); writes build/verify.json, never build/qa.json'],
   soundplan: [() => runPython('soundplan.py', [reelAt(target).dir, ...rest.filter((a) => a !== '--anywhere')]), '<dir> [--json] [--no-write]', 'the sound plan: turns the visual plan\'s sound lines ("pop @ten", "whoosh @cut") into cues on those words, checks them, writes build/sfx.plan.json that the mixers add to the engine\'s cues'],
   trace: [() => runPython('tracecheck.py', [reelAt(target).dir, ...rest.filter((a) => a !== '--anywhere')]), '<dir> [video.mp4] [--json] [--no-write]', 'plan vs render: after a build, does the picture change on every beat word, at every cut and in the hook, is any shot still, is the action in its zone, and does it beat what random moments would score; writes build/trace.json, exit 1 on FAIL'],
-  plan: [() => runPython('plan.py', [reelAt(target).dir, ...rest]), '<dir> init [--force] [--refresh-times] | <dir> check [--json] | <dir> scaffold | <dir> brief [--shots 01-hook,02-x] [--solo] [--out file]', 'the visual plan (Gate B): init drafts visual-plan.json from the script, the words and script-plan.json (structure only); check runs every rule and writes build/plan-check.json; scaffold writes code stubs for the style, never over a file; brief writes a builder brief per shot (or --solo for all)'],
+  plan: [() => runPython('plan.py', [reelAt(target).dir, ...rest]), '<dir> init [--force] [--refresh-times] | <dir> direct | <dir> check [--json] | <dir> scaffold | <dir> brief [--shots 01-hook,02-x] [--solo] [--out file]', 'the visual plan (Gate B): init drafts visual-plan.json from the script, the words and script-plan.json (structure only); direct adds the empty direction fields (light, lens, layers, each beat\'s wind-up, follow-through, ease and sound) to an older plan; check runs every rule and writes build/plan-check.json; scaffold writes code stubs for the style, never over a file; brief writes a builder brief per shot (or --solo for all)'],
   animatic: [async () => { try { await animaticRun(reelAt(target), flags); } catch (e) { die(e.message); } }, '<dir> [--scale 0.5] [--out build/animatic.mp4] [--no-audio] [--fps 30]', 'the visual plan as a wireframe video with the voice, for Gate B: build/animatic.mp4, build/animatic-sheet.jpg and build/animatic.json; only for a plan that passed kit plan check'],
+  style: [() => runPython('stylebook.py', argv.slice(1).filter((a) => a !== '--anywhere')), 'new <id> [--name N] [--base custom|depth] [--from-reel reels/<slug>] [--made-by owner|ai|reference] [--from "..."] [--for "..."]  |  list [--json]  |  show <id>  |  check <id> [--json]  |  frames <id>  |  approve <id> [--note "..."]', 'a brand\'s own styles (brand/styles/<id>/): a saved look (palette, the one light, lens, texture, type, motion, sound) with the code that draws it and a test reel that shows it. new makes one (from the kit\'s blank stage, or from a reel that exists); check lists what it still needs; frames renders its sheet and says what the render shows; approve records the owner\'s yes; kit start <reel> --style <id> starts a reel in it. No limit on how many'],
+  director: [() => runPython('director.py', [reelAt(target).dir, ...rest.filter((a) => a !== '--anywhere')]), '<dir> [video.mp4] [--plan] [--json] [--no-write]', 'the director\'s pass on a render: is the plan\'s direction on screen? Per shot how far the brightest and darkest areas are apart (an evenly lit frame is flat), the parts of the frame where nothing ever changes, whether each planned wind-up and follow-through can be seen around its word, the still seconds, and moves in the shot code that run at one constant speed. --plan reads only the plan\'s direction. Information only: no score, nothing blocks a gate'],
   direct: [() => runPython('direction.py', [reelAt(target).dir, ...rest]), '<dir> [--check] [--json]', 'voice direction: lists every marker in the script (*stress*, {pause 0.3}, {slow}..{/slow}, {say "BAY-gul"}Bagel{/say}), flags problems and prints the text each voice provider gets'],
   hook: [() => runPython('hook.py', target && !target.startsWith('--') ? [folders.resolveReelArg(target), ...rest] : argv.slice(1)), '<hooks.txt | reel folder> [--topic "words"] [--pace 3] [--facts file] [--out file] [--json]  |  --hook "line" ...', 'take a batch of hooks apart and rank them: the ladder (steps, problem, outcome, time frame), the 5 s window, tension, the viewer, weak openers, claims not in the facts; says the next rung to add'],
   script: [() => runPython('scriptlint.py', [reelAt(target).dir, ...rest]), '<dir> [--seconds 45] [--sync-plan]', 'does the script make sense heard once? count vs items, loops, long sentences, jargon, spoken menu paths, seconds; writes build/script-lint.md'],
