@@ -35,6 +35,9 @@ const v1 = {
 };
 for (const [k, v] of Object.entries(v1)) w(T, k, v);
 fs.writeFileSync(path.join(T, 'publisher', 'img.bin'), Buffer.from([0, 1, 2, 3, 0, 9]));
+// Python's cache from running a kit script in a kit clone: never part of the kit, never copied into a brand folder
+fs.mkdirSync(path.join(T, 'scripts', '__pycache__'), { recursive: true });
+fs.writeFileSync(path.join(T, 'scripts', '__pycache__', 's.cpython-312.pyc'), Buffer.from([0, 7, 7, 0]));
 w(kit, 'VERSION', '1.0.0\n');
 
 // ---- a workspace from new-brand.mjs: the base is written ----
@@ -46,6 +49,9 @@ assert.equal(r(ws, '.kit-base/CLAUDE.md'), v1['CLAUDE.md']);
 assert.ok(!fs.existsSync(path.join(ws, '.kit-base', '.gitignore')), 'no .gitignore inside .kit-base (it would act as ignore rules there)');
 assert.ok(!fs.existsSync(path.join(ws, '.kit-base', 'publisher', 'img.bin')), 'a binary file is not kept in the base');
 console.log('ok   new-brand.mjs saves the base (text files only, no .gitignore, no binaries)');
+assert.ok(!fs.existsSync(path.join(ws, 'scripts', '__pycache__')) && fs.existsSync(path.join(ws, 'scripts', 's.py')), 'new-brand.mjs leaves Python cache folders out');
+assert.ok(!/__pycache__|\.pyc/.test(sync(ws)), 'the update plan never lists a Python cache file');
+console.log('ok   Python cache files in a kit clone are never copied into a brand folder, by new-brand or by an update');
 
 // ---- local edits in the workspace ----
 w(ws, 'CLAUDE.md', r(ws, 'CLAUDE.md') + 'my brand rule\n');                                     // clean merge (kit edits the top)

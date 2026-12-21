@@ -15,7 +15,7 @@ import { writeBase } from './lib/kit-merge.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(REPO, 'template');
-const SKIP = new Set(['.DS_Store', 'node_modules', 'build', 'audio']);   // never copy junk or render output
+const SKIP = new Set(['.DS_Store', 'node_modules', 'build', 'audio', '__pycache__']);   // never copy junk or render output
 
 const arg = process.argv[2];
 if (!arg || arg.startsWith('--')) {

@@ -22,10 +22,13 @@ export const BASE_DIR = '.kit-base';
 export const MAX_TEXT = 300 * 1024;
 
 export const posix = (r) => r.split(path.sep).join('/');
+// what a computer leaves in a folder that is never part of the kit: a Finder file, and Python's caches from running a kit script
+// (a kit clone where scripts or tests ran has them; copying them into a brand folder is noise, and a .pyc is tied to one Python)
+export const isJunk = (name) => name === '.DS_Store' || name === '__pycache__' || name.endsWith('.pyc');
 export function* walk(root) {
   if (fs.statSync(root).isFile()) { yield root; return; }
   for (const e of fs.readdirSync(root, { withFileTypes: true })) {
-    if (e.name === '.DS_Store') continue;
+    if (isJunk(e.name)) continue;
     const p = path.join(root, e.name);
     if (e.isDirectory()) yield* walk(p); else yield p;
   }
