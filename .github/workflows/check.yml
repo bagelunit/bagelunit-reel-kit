@@ -236,6 +236,9 @@ jobs:
       - name: Scene styles are intact and a reel starts in each (fingerprints, kit scene, kit start --style)
         run: node setup/test-scene-styles.mjs
 
+      - name: Renders keep their colours (BT.709 conversion and tags; skipped where there is no browser)
+        run: node setup/test-color.mjs
+
       - name: New brand folder script works (copy, refuse existing, refuse inside the kit)
         shell: bash
         run: |

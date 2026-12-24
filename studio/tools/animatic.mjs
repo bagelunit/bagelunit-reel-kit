@@ -216,7 +216,8 @@ function ffmpeg(args) {
 // the same JPEG-pipe encoder kit render uses for a draft
 function encoder({ fps, w, h, out }) {
   return spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(fps), '-i', '-',
-    '-vf', `scale=${w}:${h}:flags=lanczos,format=yuv420p`, '-r', String(fps), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22',
+    '-vf', `scale=${w}:${h}:flags=lanczos+accurate_rnd+full_chroma_int:in_color_matrix=bt601:in_range=pc:out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709`, '-r', String(fps), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22',
+    '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
     '-movflags', '+faststart', out], { stdio: ['pipe', 'inherit', 'inherit'] });
 }
 

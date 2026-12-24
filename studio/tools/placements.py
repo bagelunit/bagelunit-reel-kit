@@ -272,8 +272,8 @@ def crop_one(project, pid, source, force=False):
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_name(dest.stem + '.tmp.mp4')
     done = subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-i', str(source), '-map', '0:v:0', '-map', '0:a?',
-                           '-vf', f'crop={c["w"]}:{c["h"]}:{c["x"]}:{c["y"]},setsar=1', '-c:v', 'libx264', '-preset', 'slow', '-crf', '18',
-                           '-maxrate', '12M', '-bufsize', '24M', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-c:a', 'copy',
+                           '-vf', f'crop={c["w"]}:{c["h"]}:{c["x"]}:{c["y"]},setsar=1,scale=out_color_matrix=bt709:out_range=tv', '-c:v', 'libx264', '-preset', 'slow', '-crf', '18',
+                           '-maxrate', '12M', '-bufsize', '24M', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-c:a', 'copy',
                            '-movflags', '+faststart', str(tmp)], capture_output=True, text=True)
     if done.returncode != 0 or not tmp.is_file():
         tmp.unlink(missing_ok=True)

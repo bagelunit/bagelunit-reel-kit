@@ -33,6 +33,10 @@ if (!a.html || !a.out || !a.duration) {
   process.exit(1);
 }
 
+// colour: browser frames are BT.601 full range (JPEG); HD players read BT.709, so convert and tag, or brand colours shift
+const BT709_FROM_JPEG = 'scale=in_color_matrix=bt601:in_range=pc:out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709';
+const BT709_TAGS = ['-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709'];
+
 const fps = Number(a.fps);
 // The page knows its own size (build-scene writes data-width / data-height); flags override it.
 const page0 = readFileSync(a.html, 'utf8');
@@ -53,9 +57,9 @@ const ffmpeg = spawn('ffmpeg', [
   '-hide_banner', '-loglevel', 'error', '-y',
   '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(fps), '-i', 'pipe:0',
   ...audioIn,
-  '-filter_complex', audioFilter,
-  '-map', '0:v', '-map', '[a]',
-  '-c:v', 'libx264', '-preset', a.preset, '-crf', a.crf, '-profile:v', 'high', '-pix_fmt', 'yuv420p',
+  '-filter_complex', `[0:v]${BT709_FROM_JPEG}[v];${audioFilter}`,
+  '-map', '[v]', '-map', '[a]',
+  '-c:v', 'libx264', '-preset', a.preset, '-crf', a.crf, '-profile:v', 'high', '-pix_fmt', 'yuv420p', ...BT709_TAGS,
   '-r', String(fps), '-g', String(fps * 2), '-video_track_timescale', '90000',
   '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2',
   '-t', seconds, '-movflags', '+faststart',
