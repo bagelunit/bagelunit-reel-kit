@@ -50,7 +50,7 @@ const GROUPS = [
     ['/ig-viral', 'Finds the reels working in your niche, ranks them by how far each beat its own account, and builds a swipe file.', 'brand folder'],
   ]],
   ['Make a reel', 'The main command, plus the steps it uses. Claude picks the right one; you can also type it.', [
-    ['/bagelunit-reels', 'Makes a reel: type it with your topic. Script, voice, animated shots, self-checks and the final mp4, with three approvals on the way.', 'brand folder'],
+    ['/bagelunit-reels', 'Makes a reel: type it with your topic. Script, voice, animated shots, self-checks and the final mp4, approved by you, or by itself with full auto on.', 'brand folder'],
     ['/viral-hook-writer', 'Writes hooks (the first 1 to 3 seconds) for a reel.', 'brand folder'],
     ['/hook-mining', 'Makes new hooks from a file of hooks that already worked, keeping what made them work.', 'brand folder'],
     ['/ab-hook-tester', 'A/B tests a reel\'s hook: two clearly different versions, each approved, posted as Instagram trial reels, compared on one number; add record to save the winner.', 'brand folder'],
