@@ -115,15 +115,15 @@
     "max_reels": 3
   },
   "autopilot": {
-    "_note": "Full auto is ON by default: gates (A, B), final (C) and post. A reel is made, checked and published with no approvals. Each needs its checks to pass. dm_replies, scrape, paid_renders and retime are OFF until the brand owner turns them on. Switch full auto with  node scripts/full-auto.mjs on|off  (see CLAUDE.md section 3b).",
+    "_note": "Full auto is ON by default: gates (A, B), final (C), post and retime. A reel is made, checked and published with no approvals. Each needs its checks to pass. dm_replies, scrape and paid_renders are OFF until the brand owner turns them on. Switch full auto with  node scripts/full-auto.mjs on|off  (see CLAUDE.md section 3b).",
     "post": true,
     "dm_replies": false,
     "scrape": false,
     "paid_renders": false,
-    "retime": false,
+    "retime": true,
     "gates": true,
     "final": true,
-    "_gates_note": "gates = Claude records Gates A and B itself; final = it records Gate C too, so nobody has to watch before posting; post = it schedules the reel on the connected publisher. Checks are never skipped. Set any of the three to false to approve that step yourself."
+    "_gates_note": "gates = Claude records Gates A and B itself; final = it records Gate C too, so nobody has to watch before posting; post = it schedules the reel on the connected publisher. Checks are never skipped. Set any of them to false to approve that step yourself."
   },
   "updates": {
     "_note": "ON by default. true = at the start of a session, Claude checks once whether a newer kit version is out and tells you. It reads two small public files from GitHub (the version and the build stamp) and never updates anything by itself.",

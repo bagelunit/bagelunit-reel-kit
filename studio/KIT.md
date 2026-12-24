@@ -59,6 +59,8 @@ Run the checkup again whenever a tool fails with a setup-looking error. Next ste
 
 ## B · Brief
 
+**Full auto** (a brand folder with `autopilot.gates`, `final` and `post` all true): ask none of the questions below that are choices (style, topic, voice already saved, theme, host, new-style approval). Pick, carry on and say what you picked at the end.
+
 From the prompt, settle: **topic and angle**, **their script or yours**, **style**, **language**. The ask comes from the brand (section C). Infer the rest. Ask nothing beyond the style question unless the topic itself is unclear.
 - **A video of them talking** → `talking`. Jump to section T.
 - **A pasted script** is used **word for word**. Fix only obvious typos.

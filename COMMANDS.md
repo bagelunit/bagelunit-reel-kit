@@ -86,7 +86,7 @@ Run on every reel; Claude runs them at the approvals.
 | `/caption-and-hashtags` | Writes the caption in three blocks: the caption, up to 5 hashtags picked from what has worked for you, and a line of search keywords. Uses only cleared facts. |
 | `node scripts/full-auto.mjs` | on, off or status: full auto for this brand (no approvals, approved reels are published). |
 | `/make-reel` | One line in, a finished reel out: research, a fact-checked script, the paid voice, plan, scenes, sound and the technical checks. With full auto on (the default in a new brand folder) it also approves and publishes the reel; node scripts/full-auto.mjs off brings the approvals back. |
-| `/reel-loop` | The self-improving loop: reads what your trial reels did (skip rate, watch time), says what to change, makes the next reel from it and takes it to you for approval, until one breaks out. Never posts by itself. |
+| `/reel-loop` | The self-improving loop: reads what your trial reels did (skip rate, watch time), says what to change, makes the next reel from it, until one breaks out. With full auto on it approves and posts it as a trial reel; otherwise it asks you. |
 | `/cover-thumbnail-brief` | Writes the cover text and the brief for a cover that stops the scroll. |
 | `/reel-repurpose` | Turns an approved reel into its TikTok and YouTube Shorts versions (captions, titles, a check of where each app's buttons sit), a carousel and a blog post. |
 | `/reel-posting` | Gets an approved reel posted: a posting card for posting by hand, or scheduling it through the kit's publisher on Instagram, your Facebook Page, Threads, YouTube Shorts and TikTok (dry run first), and setting that up step by step. |
@@ -110,7 +110,7 @@ Run on every reel; Claude runs them at the approvals.
 |---|---|
 | `/analytics-readout` | Type it with your numbers a day or more after posting: adds them to brand/insights.csv and says in plain words what to make more of. |
 | `/comment-responder` | Lists the comments and DMs waiting for you and answers, hides or sends a private reply, one at a time after your yes. Also sets up an automatic keyword reply in your publisher, off until tested. |
-| `/content-factory` | The opt-in autopilot that runs the whole loop, one reel at a time, only as far as your permissions allow. |
+| `/content-factory` | Runs the whole loop, one reel at a time, only as far as your permissions allow; with full auto on it asks for no approvals and publishes. |
 
 ## Engine commands (Claude runs these for you)
 

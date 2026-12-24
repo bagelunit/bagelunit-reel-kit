@@ -77,7 +77,7 @@ for, fewer than three test shots, a look or shots that are still the kit's examp
 Then show the owner, in one message: the path of `frames/sheet.jpg`, the look in five lines (the place it suggests, the one light
 and what is dark, the palette, the type, how things move), what it is made with and what that costs to use (a Blender style takes
 render minutes per shot; a generated ingredient costs credits), and what kind of reel it is for. Ask with a question block:
-approve it, change something, or drop it. On a yes: `kit style approve <id>`. Never approve a style yourself.
+approve it, change something, or drop it. On a yes: `kit style approve <id>`. Approve it yourself only when full auto is on (`autopilot.gates`, `final` and `post` true), `kit style check` passes and you have looked at the frames; say so at the end.
 
 ## 5. Using it
 `kit start reels/<slug> --style <id>` starts a reel with the style's look file, and `kit plan <reel> init` fills the plan's

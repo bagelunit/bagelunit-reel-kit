@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The learning step of the reel loop (/reel-loop): reads what this brand's posted reels (trial reels first) actually did and
 // writes what to change in the next one. Reading and writing brand/loop.md and brand/loop.json only: it never posts, schedules,
-// approves or sends anything, and every reel it leads to still goes through Gates A, B and C and the owner's yes.
+// approves or sends anything, and every reel it leads to still goes through Gates A, B and C (by the autopilot or by the owner).
 //
 //   node .claude/skills/content-calendar/loop.mjs [--brand <folder>] [--json] [--no-write]
 //
@@ -108,7 +108,7 @@ export function brief(M, A, N) {
   const name = M.name || 'this brand';
   L.push(`# Reel loop: ${name}`, '', `Updated ${M.today || new Date().toISOString().slice(0, 10)}. Status: **${A.status}**${A.trend !== 'not enough' ? `, skip-rate trend: ${A.trend}` : ''}.`, '');
   L.push(`Breakout means ${fmt(Math.max(A.S.viralMinViews, A.S.viralMultiple * (A.medViews || 0)))} views or more (${A.S.viralMultiple}x the median of ${fmt(A.medViews)}, at least ${fmt(A.S.viralMinViews)}) with a skip rate no worse than the median (${pct(A.medSkip)}). A reel is judged ${A.S.minHours} hours after it goes out and from ${fmt(A.S.minViews)} views.`, '');
-  L.push('## Next reel', '', N.text, '', 'It still goes through the fact check, Gates A, B and C, and the owner\'s yes to its time and platforms. Nothing posts by itself.', '');
+  L.push('## Next reel', '', N.text, '', 'It still goes through the fact check and Gates A, B and C. The autopilot switches in brand.json decide whether it asks you or publishes by itself.', '');
   L.push('## Judged reels', '');
   if (!A.judged.length) L.push('None yet.', '');
   else {
