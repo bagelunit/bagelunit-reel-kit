@@ -31,6 +31,6 @@ for (let i = 0; i < n; i++) {
   await page.screenshot({ path: path.join(dir, `f_${String(i).padStart(5, '0')}.png`), type: 'png' });
 }
 await browser.close();
-execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-framerate', String(FPS), '-i', path.join(dir, 'f_%05d.png'), '-vf', 'scale=1080:1920:flags=lanczos,format=yuv420p', '-c:v', 'libx264', '-crf', '17', out]);
+execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-framerate', String(FPS), '-i', path.join(dir, 'f_%05d.png'), '-vf', 'scale=1080:1920:flags=lanczos+accurate_rnd+full_chroma_int:out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709', '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-c:v', 'libx264', '-crf', '17', out]);
 fs.rmSync(dir, { recursive: true, force: true });
 console.log(`captured ${url} -> ${out} (${SECONDS}s)`);

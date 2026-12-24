@@ -35,7 +35,7 @@ const W = 1080, H = 1920, FPS = 30;
 const SAFE = { top: 250, bottom: 300, left: 60, right: 120 };      // the same numbers as tools/qa.py: the kit's one safe zone
 const SAFE_BOX = [SAFE.left, SAFE.top, W - SAFE.right, H - SAFE.bottom];
 const TOL = 6;                                          // px of slack on the safe area, as in the styles repo's tester
-const RENDER_VERSION = 'scenes-4';                      // change it when the frame loop or the codec settings change (2: scenes also read their on-screen text; 3: clip scenes and overlays; 4: own files and generated assets)
+const RENDER_VERSION = 'scenes-5';                      // change it when the frame loop or the codec settings change (2: scenes also read their on-screen text; 3: clip scenes and overlays; 4: own files and generated assets; 5: BT.709 colour)
 const MIN_SCENE = 0.5;                                  // s; a scene shorter than this is squeezed out of its neighbours
 
 const readJSON = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
@@ -344,6 +344,18 @@ function mergeBoxes(samples) {
     .map((b) => ({ ...b, t0: r3(b.t0), t1: r3(b.t1), x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.w), h: Math.round(b.h) }));
 }
 
+// colour: browser frames are BT.601 full range (JPEG); HD players read BT.709, so convert and tag, or brand colours shift
+const BT709_FROM_JPEG = 'scale=in_color_matrix=bt601:in_range=pc:out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709';
+const BT709_TAGS = ['-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709'];
+const TO_BT709 = 'scale=out_color_matrix=bt709:out_range=tv';
+// the matrix a clip or overlay file is in; untagged HD is taken as BT.709, untagged SD as BT.601
+function matrixOf(file) {
+  const [h, space = ''] = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=height,color_space', '-of', 'csv=p=0', file], { encoding: 'utf8' }).stdout.trim().split(',');
+  if (/470bg|170m/.test(space)) return 'bt601';
+  if (/2020/.test(space)) return 'bt2020';
+  return /709/.test(space) || Number(h) >= 720 ? 'bt709' : 'bt601';
+}
+
 function encoder(out, audio, t0, dur, frames) {
   const samples = Math.round((frames / FPS) * 48000);
   const audioIn = audio ? ['-ss', t0.toFixed(6), '-t', dur.toFixed(6), '-i', audio] : ['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo'];
@@ -352,8 +364,8 @@ function encoder(out, audio, t0, dur, frames) {
     : `[1:a]atrim=end_sample=${samples},asetpts=N/SR/TB[a]`;
   // the same settings for every scene (the styles repo's render-scene.mjs), so the scenes join without encoding again
   const ff = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(FPS), '-i', 'pipe:0',
-    ...audioIn, '-filter_complex', filter, '-map', '0:v', '-map', '[a]',
-    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-profile:v', 'high', '-pix_fmt', 'yuv420p',
+    ...audioIn, '-filter_complex', `[0:v]${BT709_FROM_JPEG}[v];${filter}`, '-map', '[v]', '-map', '[a]',
+    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-profile:v', 'high', '-pix_fmt', 'yuv420p', ...BT709_TAGS,
     '-r', String(FPS), '-g', String(FPS * 2), '-video_track_timescale', '90000',
     '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2', '-t', (frames / FPS).toFixed(6), '-movflags', '+faststart', out], { stdio: ['pipe', 'inherit', 'inherit'] });
   const done = new Promise((resolve, reject) => { ff.on('error', reject); ff.on('close', (c) => (c === 0 ? resolve() : reject(new Error(`ffmpeg exited with ${c}`)))); });
@@ -367,7 +379,7 @@ function sliceFilter(audio, frames) {
     ? `aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,apad=whole_len=${samples},atrim=end_sample=${samples},asetpts=N/SR/TB`
     : `atrim=end_sample=${samples},asetpts=N/SR/TB`;
 }
-const SCENE_CODEC = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-r', String(FPS), '-g', String(FPS * 2), '-video_track_timescale', '90000',
+const SCENE_CODEC = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-profile:v', 'high', '-pix_fmt', 'yuv420p', ...BT709_TAGS, '-r', String(FPS), '-g', String(FPS * 2), '-video_track_timescale', '90000',
   '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2'];
 const IMAGE = /\.(png|jpe?g|webp|gif)$/i;
 
@@ -378,7 +390,7 @@ function renderClip(item, vo) {
   const hold = clip.duration ? Math.min(dur, clip.duration) : dur;
   const voiceIn = vo ? ['-ss', time.t0.toFixed(6), '-t', dur.toFixed(6), '-i', vo] : ['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo'];
   const hasSound = !clip.mute && spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=index', '-of', 'csv=p=0', clip.file], { encoding: 'utf8' }).stdout.trim() !== '';
-  const picture = `[0:v]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},setsar=1,fps=${FPS},trim=duration=${hold.toFixed(6)},setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration=${dur.toFixed(6)},trim=duration=${dur.toFixed(6)},format=yuv420p[v]`;
+  const picture = `[0:v]scale=${W}:${H}:force_original_aspect_ratio=increase:in_color_matrix=${matrixOf(clip.file)}:out_color_matrix=bt709:out_range=tv,crop=${W}:${H},setsar=1,fps=${FPS},trim=duration=${hold.toFixed(6)},setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration=${dur.toFixed(6)},trim=duration=${dur.toFixed(6)},format=yuv420p[v]`;
   const voice = `[1:a]${sliceFilter(vo, frames)}`;
   const graph = hasSound
     ? `${picture};${voice}[va];[0:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=0.5,apad=whole_len=${Math.round(dur * 48000)}[ca];[va][ca]amix=inputs=2:duration=first:normalize=0,atrim=end_sample=${Math.round((frames / FPS) * 48000)},asetpts=N/SR/TB[a]`
@@ -396,17 +408,17 @@ function renderClip(item, vo) {
 // scaled and cropped to the frame. The scene's picture and sound timings are untouched; the audio is copied.
 function applyOverlay(file, item) {
   const o = item.overlay, dur = item.dur, still = IMAGE.test(o.file), end = o.duration ? Math.min(dur, o.at + o.duration) : dur;
-  const fit = `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H}`;
+  const fit = `scale=${W}:${H}:force_original_aspect_ratio=increase:in_color_matrix=${matrixOf(o.file)},crop=${W}:${H}`;
   const src = [...(still ? ['-loop', '1'] : []), ...(/\.webm$/i.test(o.file) ? ['-c:v', 'libvpx-vp9'] : []), '-i', o.file];   // the built-in VP9 decoder drops a webm's alpha (a black box); libvpx-vp9 keeps it
   let graph;
   if (o.blend === 'screen') {
     const lead = o.at > 0 ? `,tpad=start_mode=add:start_duration=${o.at.toFixed(6)}:color=black` : '';
-    graph = `[1:v]${fit},format=gbrp${lead},trim=duration=${dur.toFixed(6)},setpts=PTS-STARTPTS[o];[0:v]format=gbrp[b];[b][o]blend=all_mode=screen:all_opacity=${o.opacity}:enable='between(t,${o.at.toFixed(6)},${end.toFixed(6)})':eof_action=pass,format=yuv420p[v]`;
+    graph = `[1:v]${fit},format=gbrp${lead},trim=duration=${dur.toFixed(6)},setpts=PTS-STARTPTS[o];[0:v]format=gbrp[b];[b][o]blend=all_mode=screen:all_opacity=${o.opacity}:enable='between(t,${o.at.toFixed(6)},${end.toFixed(6)})':eof_action=pass,${TO_BT709},format=yuv420p[v]`;
   } else {
-    graph = `[1:v]${fit},format=rgba,colorchannelmixer=aa=${o.opacity},setpts=PTS-STARTPTS+${o.at.toFixed(6)}/TB[o];[0:v][o]overlay=format=auto:eof_action=pass:enable='between(t,${o.at.toFixed(6)},${end.toFixed(6)})',format=yuv420p[v]`;
+    graph = `[1:v]${fit},format=rgba,colorchannelmixer=aa=${o.opacity},setpts=PTS-STARTPTS+${o.at.toFixed(6)}/TB[o];[0:v][o]overlay=format=auto:eof_action=pass:enable='between(t,${o.at.toFixed(6)},${end.toFixed(6)})',${TO_BT709},format=yuv420p[v]`;
   }
   const out = `${file}.ov.mp4`;
-  ffmpeg(['-i', file, ...src, '-filter_complex', graph, '-map', '[v]', '-map', '0:a', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-r', String(FPS), '-g', String(FPS * 2),
+  ffmpeg(['-i', file, ...src, '-filter_complex', graph, '-map', '[v]', '-map', '0:a', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-profile:v', 'high', '-pix_fmt', 'yuv420p', ...BT709_TAGS, '-r', String(FPS), '-g', String(FPS * 2),
     '-video_track_timescale', '90000', '-c:a', 'copy', '-t', dur.toFixed(6), '-movflags', '+faststart', out]);
   fs.renameSync(out, file);
 }

@@ -466,9 +466,9 @@ def encode(job, kind, sfx):
         return None
     out = d / f'clip{sfx}.{kind}'
     if kind == 'webm':
-        args = ['-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-b:v', '0', '-crf', '28', '-auto-alt-ref', '0', '-row-mt', '1']
+        args = ['-c:v', 'libvpx-vp9', '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuva420p', '-pix_fmt', 'yuva420p', '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-b:v', '0', '-crf', '28', '-auto-alt-ref', '0', '-row-mt', '1']
     else:
-        args = ['-c:v', 'prores_ks', '-profile:v', '4444', '-pix_fmt', 'yuva444p10le']
+        args = ['-c:v', 'prores_ks', '-profile:v', '4444', '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuva444p10le', '-pix_fmt', 'yuva444p10le', '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709']
     r = subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-framerate', str(job['fps']), '-start_number', '0', '-i', src, *args, str(out)],
                        capture_output=True, text=True)
     if r.returncode != 0:

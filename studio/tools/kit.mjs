@@ -247,11 +247,12 @@ async function frames() {
 }
 
 // the ffmpeg process that turns piped JPEG frames into an H.264 file
+const BT709_TAGS = ['-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709'];
 function encoder({ fps, sub, w, h, final, out }) {
   const blend = sub > 1 ? `tmix=frames=${sub},select='not(mod(n\\,${sub}))',setpts=N/(${fps}*TB),` : '';
   return spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(fps * sub), '-i', '-',
-    '-vf', `${blend}scale=${w}:${h}:flags=lanczos,format=yuv420p`, '-r', String(fps), '-c:v', 'libx264',
-    '-preset', final ? 'medium' : 'veryfast', '-crf', String(final ? 16 : 22), '-movflags', '+faststart', out], { stdio: ['pipe', 'inherit', 'inherit'] });
+    '-vf', `${blend}scale=${w}:${h}:flags=lanczos+accurate_rnd+full_chroma_int:in_color_matrix=bt601:in_range=pc:out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709`, '-r', String(fps), '-c:v', 'libx264',
+    '-preset', final ? 'medium' : 'veryfast', '-crf', String(final ? 16 : 22), ...BT709_TAGS, '-movflags', '+faststart', out], { stdio: ['pipe', 'inherit', 'inherit'] });
 }
 
 async function render() {
@@ -312,8 +313,8 @@ function exportReel() {
   let grade = null;
   try { grade = licensed.gradeFor(reel.dir, reel.cfg, findBrand(reel.dir)); } catch (e) { die(e.message); }
   if (grade) console.log(grade.note);
-  ffmpeg(['-i', picture, '-i', mix, ...(grade ? ['-filter_complex', grade.filter, '-map', '[v]'] : ['-map', '0:v']), '-map', '1:a', '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-maxrate', '12M', '-bufsize', '24M',
-    '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-r', '30', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest', '-movflags', '+faststart', out]);
+  ffmpeg(['-i', picture, '-i', mix, ...(grade ? ['-filter_complex', grade.filter.replace(/\[v\]$/, ',scale=out_color_matrix=bt709:out_range=tv,format=yuv420p[v]'), '-map', '[v]'] : ['-map', '0:v', '-vf', 'scale=out_color_matrix=bt709:out_range=tv']), '-map', '1:a', '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-maxrate', '12M', '-bufsize', '24M',
+    '-profile:v', 'high', '-pix_fmt', 'yuv420p', ...BT709_TAGS, '-r', '30', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest', '-movflags', '+faststart', out]);
   console.log('export:', path.relative(process.cwd(), out));
   if (feed) runPython('placements.py', [reel.dir, 'crop', '--placement', feed.join(','), '--video', out, ...(flags.force ? ['--force'] : [])]);
   else if (aspects.isMulti(reel.cfg)) console.log(`placements: this reel is also delivered as ${aspects.placementsOf(reel.cfg).slice(1).join(', ')}: cut them with  kit export ${target} --placement all`);

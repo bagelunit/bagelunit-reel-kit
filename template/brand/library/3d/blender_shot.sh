@@ -14,7 +14,7 @@ mkdir -p "$OUT"
 "$B" -b --factory-startup -P "$SHOT" -- --out "$OUT" "${ARGS[@]}" 2>&1 | grep -E "^(STILL|FRAMES|ATTRIBUTION|Error|Traceback|.*Error:)|File \"|^  " | tail -25
 if [ -n "$CLIP" ]; then
   case $CLIP in
-    *.webm) ffmpeg -loglevel error -y -framerate 30 -i "$OUT/f_%04d.png" -c:v libvpx-vp9 -pix_fmt yuva420p -b:v 0 -crf 24 "$OUT/$CLIP";;
-    *) ffmpeg -loglevel error -y -framerate 30 -i "$OUT/f_%04d.png" -c:v prores_ks -profile:v 4444 -pix_fmt yuva444p10le "$OUT/$CLIP";;
+    *.webm) ffmpeg -loglevel error -y -framerate 30 -i "$OUT/f_%04d.png" -c:v libvpx-vp9 -vf scale=out_color_matrix=bt709:out_range=tv,format=yuva420p -pix_fmt yuva420p -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709 -b:v 0 -crf 24 "$OUT/$CLIP";;
+    *) ffmpeg -loglevel error -y -framerate 30 -i "$OUT/f_%04d.png" -c:v prores_ks -profile:v 4444 -vf scale=out_color_matrix=bt709:out_range=tv,format=yuva444p10le -pix_fmt yuva444p10le -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709 "$OUT/$CLIP";;
   esac && echo "clip: $OUT/$CLIP"
 fi
