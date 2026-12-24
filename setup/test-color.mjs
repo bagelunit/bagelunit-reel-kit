@@ -13,13 +13,12 @@ const html = path.join(dir, 'swatch.html'), out = path.join(dir, 'swatch.mp4');
 fs.writeFileSync(html, `<!doctype html><body data-width="1080" data-height="1920" style="margin:0">${colors.map((c) => `<div style="height:640px;background:#${c}"></div>`).join('')}<script>window.__scene={ready:Promise.resolve(),seek(){}}</script>`);
 let failed = 0;
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failed++; };
+// the check needs ffmpeg, ffprobe and the render browser: say so and skip where one is missing
+const skip = (why) => { console.log(`SKIPPED  ${why}, so the colour render was not checked`); fs.rmSync(dir, { recursive: true, force: true }); process.exit(0); };
+if (['ffmpeg', 'ffprobe'].some((p) => spawnSync(p, ['-version']).status !== 0)) skip('no ffmpeg here');
 try {
   const r = spawnSync(process.execPath, [path.join(ROOT, 'studio/styles/_core/render-scene.mjs'), '--html', html, '--out', out, '--duration', '0.2'], { encoding: 'utf8' });
-  // the render needs a browser: skip where there is none
-  if (r.status !== 0 && /Executable doesn't exist|Cannot find (module|package)|playwright install|[Pp]laywright is not/.test(r.stderr)) {
-    console.log('SKIPPED  no browser here, so the colour render was not checked');
-    process.exit(0);
-  }
+  if (r.status !== 0 && /Playwright not found|Executable doesn't exist|playwright install/.test(r.stderr)) skip('no browser here');
   check(r.status === 0, `render ${r.status === 0 ? '' : r.stderr}`);
   const tags = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=pix_fmt,color_range,color_space,color_transfer,color_primaries', '-of', 'csv=p=0', out], { encoding: 'utf8' }).trim().replace(/,+$/, '');
   check(tags === 'yuv420p,tv,bt709,bt709,bt709', `tags: ${tags}`);
