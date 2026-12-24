@@ -89,10 +89,20 @@ const text = (r) => fs.readFileSync(path.join(r, 'approvals.md'), 'utf8');
   W(path.join(r, 'build', 'animatic.json'), { plan_sha256: ps, video: 'build/animatic.mp4', video_sha256: sha(path.join(r, 'build', 'animatic.mp4')) });
   res = gateAuto(r, {}, '--gate', 'B');
   check(res.status === 0 && /Gate B \(visual plan\) approved.*\[AUTOPILOT\]/.test(text(r)), 'gate auto B records with a checked plan, labelled [AUTOPILOT]: ' + out(res).slice(-200));
-  // C: never
+  // C: only with autopilot.final
   W(path.join(r, 'out', 'r1.mp4'), 'video');
   res = gateAuto(r, {}, '--gate', 'C');
-  check(res.status !== 0 && /never recorded by the autopilot/.test(out(res)) && !/sha256: [0-9a-f]{12}/.test(text(r)), 'Gate C is never recorded automatically');
+  check(res.status === 1 && /autopilot\.final is false/.test(out(res)) && !/sha256: [0-9a-f]{12}/.test(text(r)), 'Gate C is not recorded with autopilot.final off');
+  W(path.join(b, 'brand', 'brand.json'), { name: 'on', autopilot: { gates: true, final: true } });
+  res = gateAuto(r, {}, '--gate', 'C');
+  check(res.status === 1 && /kit qa has not been run/.test(out(res)) && !/sha256: [0-9a-f]{12}/.test(text(r)), 'with final on, Gate C still needs kit qa');
+  W(path.join(r, 'build', 'qa.json'), { result: 'PASS', file: 'out/r1.mp4', sha256: sha(path.join(r, 'out', 'r1.mp4')), checks: [] });
+  res = gateAuto(r, {}, '--gate', 'C');
+  check(res.status === 0 && /sha256: [0-9a-f]{12}[\s\S]*- AUTOPILOT/.test(text(r)), 'with final on and the checks passing, Gate C records itself: ' + out(res).slice(-300));
+  check(/already recorded/.test(out(gateAuto(r, {}, '--gate', 'C'))), 'the same file is not recorded twice');
+  W(path.join(r, 'out', 'r1.mp4'), 'rebuilt video');
+  res = gateAuto(r, {}, '--gate', 'C');
+  check(res.status === 1 && /earlier version/.test(out(res)), 'a rebuilt video must pass kit qa again before Gate C');
 }
 
 // ---------------------------------------------------------------- 3. it never overrides anything

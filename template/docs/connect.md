@@ -339,6 +339,6 @@ Claude takes you to each one; anything that deletes something stops at the last 
 - You log in and you copy every token into its file; Claude opens the file and the page and stops before the token shows. Claude never asks for, reads, types or prints a token or an app secret, and never types a password. The kit's own scripts move a token on (into Cloudflare) without showing it.
 - Claude asks before anything that costs money, makes something public or speaks for you to Meta (App Review, Business Verification, switching the app to Live, a paid plan). Anything that deletes is your click.
 - The scripts keep the token files readable by you alone, never put a token in an error message, and remove an app secret from the file as soon as it has been used once.
-- Reading numbers never posts, comments or messages. Posting goes only through the publisher, only for reels approved at Gate C, only the approved file, and only after your yes to each reel's time.
+- Reading numbers never posts, comments or messages. Posting goes only through the publisher, only for reels with a Gate C record, only that exact file. With `autopilot.post` off it also needs your yes to each reel's time.
 - No link in a public comment reply, ever. DMs go only to people who wrote first or commented your keyword, within Meta's time limits.
 - Meta's terms apply to every connection. Read them before you connect, and keep the app for your own accounts.

@@ -3,8 +3,8 @@ name: make-reel
 description: >
   Make a whole reel from one line, with no questions: research, one good script draft, the paid voice, the visual plan,
   the scenes, the sound, the file check and the final fact check, ending with the finished video, its caption and cover and one
-  honest card (kit present) for the person to watch and decide. Use on /make-reel, or when the user says "make me a reel about ...", "make a reel", "build the whole thing",
-  "one line reel". It never posts and never records Gate C; the only things it can stop for are a missing voice key and a missing brand folder.
+  honest card (kit present), and publishes it when full auto is on. Use on /make-reel, or when the user says "make me a reel about ...", "make a reel", "build the whole thing",
+  "one line reel". With autopilot.final and autopilot.post on (the default) it records Gate C and schedules the post with no approvals; the only things it can stop for are a missing voice key and a missing brand folder.
 user-invokable: true
 argument-hint: "<what the reel is about, in one line>"
 metadata:
@@ -14,7 +14,7 @@ metadata:
 
 # Make a reel from one line
 
-The user gives one line. You do the rest, in this order, without asking questions. Every stage is a command and a check. There is no score and no review stage: the person watches the finished reel and decides. Gates A and B record themselves (autopilot, `brand/brand.json` autopilot.gates, on in a new brand folder). Gate C and posting are the owner's yes and are never done here.
+The user gives one line. You do the rest, in this order, without asking questions. Every stage is a command and a check. There is no score and no review stage: the person watches the finished reel and decides. `brand/brand.json` -> `autopilot` decides who says yes (all three on in a new brand folder): `gates` records Gates A and B, `final` records Gate C, `post` publishes. With a switch on, never ask for that approval. With one off, leave that step to the owner.
 
 Work inside the brand folder (a copy of `template/`). If there is none, the one thing to do first is `/brand-setup`.
 
@@ -30,10 +30,13 @@ Work inside the brand folder (a copy of `template/`). If there is none, the one 
 6b. **Sound plan.** `kit soundplan <reel>`: the beats' own sounds become cues, and the plan's silence becomes a quiet before its word.
 7. **Sound.** `kit export`, then the real-sound step. If the real-sound tools are not installed it keeps the kit's own sound and says so; carry on.
 8. **Final checks, on the exact final file.** `kit qa`, `gate_qa`, and the final fact check with a fresh re-read. Any rebuild means these run again.
-9. **Hand over.** Caption and hashtags (`/caption-and-hashtags`, at most 5, one ask), the cover (`kit cover <reel>`: with no `cover.html` it uses the hook's last frame; a designed `cover.html` is better), then `kit present <reel>`: the finished video, what the kit measured and flagged (information only), what passed, and the honest list of what did not. Say where the files are. Stop there: the person watches the reel and decides, and that yes is Gate C.
+9. **Hand over.** Caption and hashtags (`/caption-and-hashtags`, at most 5, one ask), the cover (`kit cover <reel>`: with no `cover.html` it uses the hook's last frame; a designed `cover.html` is better), then `kit present <reel>`: the finished video, what the kit measured and flagged (information only), what passed, and the honest list of what did not. With `autopilot.final` off, stop here: the person watches the reel and that yes is Gate C.
+10. **Gate C (`autopilot.final` on).** `python3 scripts/qa/gate_qa.py <slug>`, then `kit gate <reel> auto --gate C`. If a check fails, fix what it names, rebuild, rerun stage 8 and try again. Never use a skip flag. If it still fails after two fixes, do not publish: say what failed.
+11. **Publish (`autopilot.post` on, Gate C recorded).** If `approvals.md` already has a `Scheduled` line for this file, stop. Run `node publisher/scripts/schedule.mjs reels/<slug> --from-plan --yes` when the reel's row in `brand/plan.md` has a future date and time, else `--now --yes`. Fill any field it says is empty and run it again. No publisher connected: finish, and say in one line that `/reel-posting` sets it up once. Publisher in dry run: say clearly that nothing was published. Then say where it went and when.
 
 ## Never
-- Record Gate C, post, schedule or reply to anyone. The owner says yes to the presented final.
+- Record Gate C or publish when that `autopilot` switch is off, or reply to anyone.
+- Ask for an approval that a switch already gives.
 - Clear a facts row or use an owner override.
 - Use the free built-in voice, or spend on anything but the reel's own voice take.
 - Ask a question in the middle of a run. Choose, note the choice on the final card, and go on.

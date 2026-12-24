@@ -67,7 +67,8 @@ const GROUPS = [
   ]],
   ['Finish and post', '', [
     ['/caption-and-hashtags', 'Writes the caption in three blocks: the caption, up to 5 hashtags picked from what has worked for you, and a line of search keywords. Uses only cleared facts.', 'brand folder'],
-    ['/make-reel', 'One line in, a finished reel out: research, one script draft that is linted and fact checked, the paid voice, plan, scenes, sound, the technical checks, then one card for you to watch. No questions on the way; it never posts and never records Gate C: you watch the reel and decide.', 'brand folder'],
+    ['node scripts/full-auto.mjs', 'on, off or status: full auto for this brand (no approvals, approved reels are published).'],
+    ['/make-reel', 'One line in, a finished reel out: research, a fact-checked script, the paid voice, plan, scenes, sound and the technical checks. With full auto on (the default in a new brand folder) it also approves and publishes the reel; node scripts/full-auto.mjs off brings the approvals back.'],
     ['/reel-loop', 'The self-improving loop: reads what your trial reels did (skip rate, watch time), says what to change, makes the next reel from it and takes it to you for approval, until one breaks out. Never posts by itself.', 'brand folder'],
     ['/cover-thumbnail-brief', 'Writes the cover text and the brief for a cover that stops the scroll.', 'brand folder'],
     ['/reel-repurpose', 'Turns an approved reel into its TikTok and YouTube Shorts versions (captions, titles, a check of where each app\'s buttons sit), a carousel and a blog post.', 'brand folder'],
@@ -129,7 +130,7 @@ const GROUPS = [
     ['kit present', 'The one final card you read before Gate C: the video, which gates were recorded by hand or by autopilot, any override and its reason, what the kit measured (verify, trace, sound cues), spend, files, the format and style with why, and what the kit flagged. No score. Writes PRESENT.md and never records a gate.', 'engine'],
     ['kit named', 'Lists the real names a reel mentions (a tool, a brand, a place, a book, a person), says which are cleared in brand/facts.md and writes a proposed facts row for each that is not. Names show as plain text, never a logo.', 'engine'],
     ['kit gaps', 'The ranked queue of what to build or fix next: the GAP and PART rows of the capability map, the brand own learnings, and checks that fail in 2 or more reels. --write puts it in brand/gaps.md.', 'engine'],
-    ['kit gate auto', 'With brand.json autopilot.gates on, records Gate A or B itself (labelled AUTOPILOT) when every check passes. It never overrides anything, never records Gate C and never touches facts, rights, spend or posting. On by default in a new brand folder.', 'engine'],
+    ['kit gate auto', 'Records Gate A, B or C itself (labelled AUTOPILOT) when every check passes: A and B with brand.json autopilot.gates on, C with autopilot.final on. It never overrides a check.'],
     ['kit gate', 'Records an approval (A, B or C) and checks the final file has not changed since.', 'engine'],
     ['kit measure', 'Measures a video: cuts, words, loudness, silence, still stretches.', 'engine'],
     ['kit calibrate', 'Learns from your own Instagram numbers (needs 8 or more reels).', 'engine'],

@@ -4,7 +4,7 @@
   python3 tools/gate.py <project> record [--gate A|B|C] [--note "text"] [--skip-facts "reason"] [--skip-qa "reason"]
                                          [--skip-order "reason"] [--skip-plan "reason"]
   python3 tools/gate.py <project> check  [--gate C]
-  python3 tools/gate.py <project> auto --gate A|B   (autopilot, on by default in a new brand folder: see below)
+  python3 tools/gate.py <project> auto --gate A|B|C (autopilot, on by default in a new brand folder: see below)
   python3 tools/gate.py <project> hash      prints the first 12 hex characters of the SHA-256 of the newest out/*.mp4
                                             (kit gate <reel> hash)
 
@@ -20,7 +20,8 @@ There is no score anywhere: the kit does not grade a reel. The person watches it
                    very file approved (its "sha256" equals the newest out/*.mp4). Then it hashes the newest out/*.mp4
                    and appends a dated block under "## Gate C" holding the file name, the first 12 hex characters of the hash,
                    the cover (out/cover.jpg) with its hash when there is one, the QA result and the fact check.
-                   Earlier text is never rewritten. This is the person's yes: it is only ever recorded when they say so.
+                   Earlier text is never rewritten. By hand this is the person's yes; with autopilot.final on, the autopilot
+                   records it when every check passes (nobody has watched the video then).
   check, gate C    hashes the approved mp4 (and the cover, if one was approved) again and compares them with the latest record:
                    MATCH, or CHANGED SINCE APPROVAL (exit code 1). Nothing is written.
 Every refusal lists everything that is missing at once. Only the owner overrides a requirement, each with a reason in quotes
@@ -32,11 +33,11 @@ that is written into the record:
 Gate C also refuses when  kit licensed check <reel>  fails (an asset the reel uses is not recorded in brand/licensed/assets.json, its file is
 missing or changed). That one has no override. The licensed assets the reel uses (title, artist, source, plan, credit) are written into the
 Gate C block as "- Licensed asset:" lines (or "- Licensed assets: none used").
-Autopilot (kit gate <reel> auto --gate A|B): on in a new brand folder (the template brand.json says "gates": true; the owner sets false to approve by hand). With it
-off, it records nothing, lists exactly what is missing and says the owner must switch it on (exit 1). With it on, it runs the gate's own checks
-(the same code as record, with no --skip flag taken from the command line) and records the gate only when every check passes, the line labelled
-[AUTOPILOT]. It never overrides anything: facts, licensed assets (rights), spend ceilings, posting, the gate order, the visual plan and qa are all
-checked. Gate C is never recorded automatically (kit present <reel> shows the final; the person says yes).
+Autopilot (kit gate <reel> auto --gate A|B|C): on in a new brand folder. brand.json autopilot.gates true covers Gates A and B; autopilot.final true
+covers Gate C (the owner sets either to false to approve by hand). With the switch off, it records nothing, lists exactly what is missing and says the
+owner must switch it on (exit 1). With it on, it runs the gate's own checks (the same code as record, with no --skip flag taken from the command line)
+and records the gate only when every check passes, labelled [AUTOPILOT]. It never overrides anything: facts, licensed assets (rights), spend ceilings,
+the gate order, the visual plan and qa are all checked. Posting is a separate switch (autopilot.post, publisher/scripts/schedule.mjs).
 No network, no keys.
 """
 import json, re, shutil, subprocess, sys
@@ -153,12 +154,12 @@ def override(flags, name, label, problems, want):
 
 AUTO_LABEL = 'AUTOPILOT'                     # shown as [AUTOPILOT] in approvals.md
 def autopilot_flags(project):
-    """brand.json autopilot.gates, True only when the file says exactly true. No brand folder = false."""
+    """brand.json autopilot.gates (A and B) and autopilot.final (C), True only when the file says exactly true. No brand folder = false."""
     root = kitcore.brand_root(project)
     data = read_json(root / 'brand' / 'brand.json', {}) if root else {}
     ap = (data or {}).get('autopilot') if isinstance(data, dict) else None
     ap = ap if isinstance(ap, dict) else {}
-    return {'gates': ap.get('gates') is True}
+    return {'gates': ap.get('gates') is True, 'final': ap.get('final') is True}
 
 
 class AutoFlags(Flags):
@@ -285,16 +286,18 @@ def record_gate(project, gate, flags, text, note, auto=False, dry=False):
 
 
 def auto_gate(project, gate, flags, text, note):
-    """kit gate <reel> auto --gate A|B. Off unless brand.json autopilot.gates is true. Runs the gate's own checks (record_gate, the same code as
+    """kit gate <reel> auto --gate A|B|C. Off unless brand.json autopilot.gates (A, B) or autopilot.final (C) is true. Runs the gate's own checks (record_gate, the same code as
     a recorded-by-hand gate, with no owner override from the command line) and records the gate labelled [AUTOPILOT] only when they all pass."""
-    if gate == 'C':
-        fail(TOOL, 'Gate C is never recorded by the autopilot: it is the one yes the owner gives to the final. Present it with  kit present <reel>  '
-                   'and, when the owner says yes, record it with  kit gate <reel> record --gate C')
+    key = 'final' if gate == 'C' else 'gates'
     cfg = autopilot_flags(project)
     if recorded(text, gate):
         # A Gate A whose words changed since (its "[script <fingerprint>]" no longer matches script.txt) is recorded again:
         # voice.py asks for exactly that (kitcore.gate_a_problem), so the autopilot must not stop at the stale line.
         stale = False
+        if gate == 'C':                          # a video rebuilt after its Gate C is checked and recorded again
+            video = newest_out(project)
+            found = re.findall(r'^- File: (.+?) \| sha256: ([0-9a-f]{12})', text, re.M)
+            stale = bool(video and found and found[-1] != (video.name, sha256(video)[:12]))
         if gate == 'A':
             lines = re.findall(r'^.*Gate A \(script\) approved.*$', text, re.M)
             m = re.search(r'\[script ([0-9a-f]{12})\]', lines[-1]) if lines else None
@@ -302,12 +305,13 @@ def auto_gate(project, gate, flags, text, note):
         if not stale:
             print(f'Gate {gate} ({NAMES[gate]}) is already recorded in approvals.md')
             return
-        print('Gate A (script): the words changed since the last Gate A; recording it again for the new words')
-    if not cfg['gates']:
+        print('Gate C (final video): the file changed since the last Gate C; checking and recording it again' if gate == 'C'
+              else 'Gate A (script): the words changed since the last Gate A; recording it again for the new words')
+    if not cfg[key]:
         probe = AutoFlags(project, grant=False)
         problems = record_gate(project, gate, probe, text, note, auto=True, dry=True)
-        print(f'gate auto: Gate {gate} ({NAMES[gate]}) was not recorded: autopilot.gates is false in brand/brand.json.', file=sys.stderr)
-        print('  the owner must switch it on (set "gates": true in the autopilot block of brand/brand.json); the kit never does that itself.', file=sys.stderr)
+        print(f'gate auto: Gate {gate} ({NAMES[gate]}) was not recorded: autopilot.{key} is false in brand/brand.json.', file=sys.stderr)
+        print(f'  the owner must switch it on (set "{key}": true in the autopilot block of brand/brand.json, or run  node scripts/full-auto.mjs on).', file=sys.stderr)
         print('  what is missing before the gate could be recorded:' if problems else '  all of this gate\'s checks pass right now; the switch is the only thing missing.', file=sys.stderr)
         for p in problems:
             print(f'  - {p}', file=sys.stderr)

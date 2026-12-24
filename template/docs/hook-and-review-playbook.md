@@ -134,7 +134,7 @@ Use `/analytics-readout`: judge every figure against the brand's own median, nam
 
 ## 10b. Watch the reel, and the reel QA before Gate C
 
-There is no score and no automated review. The person watches the finished reel on a phone, with the sound on, and decides if they like it: Gate C is their yes. `kit present` shows what the kit measured and flagged (information only) next to the video. Look at the frame-0 hook, the safe zones, the handle and payoffs, the sound and whether every claim is true; if something is wrong, fix it and watch again. Nothing about the reel goes into `brand/log.md` until it is posted: the log holds posted reels only, and `/reel-posting` adds the row once the owner confirms the reel went out.
+There is no score and no automated review. The person watches the finished reel on a phone, with the sound on, and decides if they like it (Gate C is their yes), unless full auto is on (`node scripts/full-auto.mjs status`), where only the checks decide. `kit present` shows what the kit measured and flagged (information only) next to the video. Look at the frame-0 hook, the safe zones, the handle and payoffs, the sound and whether every claim is true; if something is wrong, fix it and watch again. Nothing about the reel goes into `brand/log.md` until it is posted: the log holds posted reels only, and `/reel-posting` adds the row once the owner confirms the reel went out.
 
 Also run the reel QA on the exact video: `python3 scripts/qa/gate_qa.py <slug>`. It reads the pixels for the frame-0 hook, text in the bottom 300 px or right 120 px, and text size, and Gate C is refused until it passes for the file on disk. If no text reader is installed on the computer, it says so; say so to the owner too.
 

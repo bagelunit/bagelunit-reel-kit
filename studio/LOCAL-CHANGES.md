@@ -1,5 +1,9 @@
 # Local changes to the BagelUnit Reel Kit engine (keep this list when the engine is updated)
 
+## Full auto (2026-12-24)
+
+- `tools/gate.py`: `kit gate <reel> auto --gate C` records Gate C when `autopilot.final` is true and every check passes; a video rebuilt afterwards is checked and recorded again. `KIT.md`: no approval questions for a gate whose switch is on.
+
 Superseded entries were removed on 2026-11-17 (numbers kept); the history is in git. Entry 11 is still open: the print engine writes no shot data, so `kit lint` checks nothing for print.
 
 1. (removed 2026-11-17: superseded by 15 and 35; the history is in git)

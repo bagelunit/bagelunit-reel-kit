@@ -2,7 +2,7 @@
 
 > A technical reference for how Claude runs each reel. You do not need it to make a reel: start with the [README](../README.md) and [your first reel](../template/docs/first-reel.md).
 
-One loop, the same for every brand. It runs inside a brand workspace (a copy of `template/`). Claude does the work; a person approves at three gates and, by default, a person posts. Claude posts, schedules or sends nothing unless the brand owner connected a publisher or an auto-reply and turned it on (sections 13 and 15).
+One loop, the same for every brand. It runs inside a brand workspace (a copy of `template/`). Claude does the work. A new brand folder is on full auto: the three gates record themselves once their checks pass and the reel is published on the brand's connected publisher, with no approvals. `node scripts/full-auto.mjs off` brings the approvals back; the steps below describe that hand-approved flow. Nothing is published or sent unless the brand owner connected a publisher or an auto-reply and made it live (sections 13 and 15).
 
 ```
 brand setup (once) > research > topic > STYLE QUESTION > facts > hook + script > FACT CHECK (script) > GATE A
