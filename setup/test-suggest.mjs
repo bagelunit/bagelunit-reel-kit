@@ -19,6 +19,7 @@ const W = (f, body) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.
 const SECRET = 'FAKE-KEY-CONTENT-12345';
 const baseEnv = { ...process.env, HOME: home, USERPROFILE: home, PATH: emptyBin };
 baseEnv.BAGELUNIT_SUGGEST_IGNORE_PATHS = '1';
+baseEnv.BAGELUNIT_SUGGEST_ANY_HOME = '1';   // HOME is a temp folder here and `claude` is a stand-in script, so it may run
 delete baseEnv.ELEVENLABS_API_KEY; delete baseEnv.BAGELUNIT_NO_TIPS;
 const run = (args, { cwd, env = {} } = {}) => spawnSync(process.execPath, [SUGGEST, ...args], { cwd, encoding: 'utf8', env: { ...baseEnv, ...env } });
 const all = (r) => `${r.stdout || ''}${r.stderr || ''}`;
@@ -95,6 +96,8 @@ const b1 = newBrand('b1');
   assert.equal(statusOf(jm, 'higgsfield'), 'not connected');
   assert.equal(statusOf(jm, 'uppbeat'), 'not connected');
   ok('a connector named in `claude mcp list` is detected (one that needs sign-in is not)');
+  assert.equal(statusOf(json(b1, { PATH: cbin, BAGELUNIT_SUGGEST_ANY_HOME: '' }), 'epidemic-sound'), 'not connected');
+  ok('with HOME pointed away from the account\'s own folder `claude` is not run (no keychain dialog in a test or a sandbox)');
   assert.equal(statusOf(json(b1, { PATH: emptyBin }), 'epidemic-sound'), 'not connected');
   ok('no `claude` command: skipped quietly');
 }

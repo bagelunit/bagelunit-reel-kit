@@ -3,6 +3,7 @@
 // folder. Node 22, no packages.
 //
 //   node publisher/scripts/schedule.mjs <reel folder> --at 2026-11-10T09:00:00-05:00
+//        (or --now: two minutes from now)
 //        (or --from-plan: the date and time come from the reel's row in brand/plan.md, in brand.json -> posting.timezone)
 //        [--platforms instagram,facebook,threads,youtube,tiktok,x] [--allow-video] [--trial] [--threads text|video] [--collaborators a,b]
 //        [--location <id>] [--story] [--thumb-offset <ms>] [--no-feed] [--no-first-comment] [--preview | --yes]
@@ -182,6 +183,10 @@ export function checkReel(reelDir, args = {}, now = Date.now()) {
   // the time
   let atStr = typeof args.at === 'string' ? args.at.trim() : '';
   let fromPlan = null;
+  if (args.now === true) {
+    if (atStr || args['from-plan']) problems.push('give one of --now, --at or --from-plan');
+    else atStr = new Date(now + 2 * 60 * 1000).toISOString();
+  }
   if (args['from-plan']) {
     const tz = brand?.posting?.timezone;
     if (atStr) problems.push('give --at or --from-plan, not both');

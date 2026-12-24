@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<!-- BagelUnit Reel Kit custom reel: your own look on a blank stage. This page only loads the stage; a reel lives in reel.json,
+     script.txt, look.js (the look every shot shares) and shots/<id>.js (one file per shot). Shot times come from the plan
+     (visual-plan.json), or from cuts.json while there is no plan yet.
+     URL options: ?t=3.2 shows one frame, ?play plays it live, ?only=<shot id> shows a single shot, ?guides draws the safe area. -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>BagelUnit Reel Kit · custom reel</title>
+  <link rel="stylesheet" href="/fonts/fonts.css">
+  <style>
+    html, body { margin: 0; background: #000; }
+    canvas { display: block; }
+    body.fit canvas { height: 100vh; width: auto; cursor: pointer; margin: 0 auto; }
+  </style>
+</head>
+<body>
+  <canvas id="c" width="1080" height="1920"></canvas>
+  <script type="module" src="/style/runtime/stage.js"></script>
+</body>
+</html>

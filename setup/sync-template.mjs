@@ -29,7 +29,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { planUpdate, applyPlan, writeBase, report } from './lib/kit-merge.mjs';
+import { planUpdate, applyPlan, writeBase, report, isJunk } from './lib/kit-merge.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(REPO, 'template');
@@ -53,7 +53,7 @@ function mirror(src, dst) {                      // make dst match src exactly (
   fs.mkdirSync(dst, { recursive: true });
   const want = new Set();
   for (const e of fs.readdirSync(src, { withFileTypes: true })) {
-    if (e.name === '.DS_Store') continue;
+    if (isJunk(e.name)) continue;
     want.add(e.name);
     const s = path.join(src, e.name), d = path.join(dst, e.name);
     if (e.isDirectory()) mirror(s, d); else fs.copyFileSync(s, d);

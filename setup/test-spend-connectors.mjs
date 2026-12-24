@@ -16,9 +16,10 @@ const ok = (m) => console.log('ok   ' + m);
 const fail = (m) => { failures++; console.error('FAIL: ' + m); };
 const check = (c, m) => (c ? ok(m) : fail(m));
 const out = (r) => (r.stdout || '') + (r.stderr || '');
-const env = { ...process.env, BAGELUNIT_SUGGEST_IGNORE_PATHS: '1', PATH: process.env.PATH.split(path.delimiter).filter((d) => !/blender/i.test(d)).join(path.delimiter) };
-const kit = (cwd, ...a) => spawnSync(process.execPath, [KIT, ...a], { encoding: 'utf8', cwd, env });
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'connectors-'));
+// HOME is a temp folder, so the tools this computer really has connected (`claude mcp list`) never change the result
+const env = { ...process.env, HOME: tmp, USERPROFILE: tmp, BAGELUNIT_SUGGEST_IGNORE_PATHS: '1', PATH: process.env.PATH.split(path.delimiter).filter((d) => !/blender/i.test(d)).join(path.delimiter) };
+const kit = (cwd, ...a) => spawnSync(process.execPath, [KIT, ...a], { encoding: 'utf8', cwd, env });
 const wj = (f, d) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(d, null, 2)); };
 
 const brand = path.join(tmp, 'brand1');

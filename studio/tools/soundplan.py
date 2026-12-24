@@ -10,6 +10,10 @@ Write a shot's sound in visual-plan.json as lines  "<name> @<target> [gain dB]" 
   "pop @ten"             on the word "ten", the first time it is spoken in this shot ("ten#2" is the second time)
   "stamp @mistakes -3"   3 dB under full level
 or as objects: {"name": "pop", "at": "ten", "gain": -3}. A line with no "@" is a note ("a low drone under the hook") and is only counted.
+In a directed plan (version 2, studio/playbook/directing.md) every beat also names its own sound ("sound": "thud -2: hooves on snow", or
+"silent: why"): each named one becomes a cue on that beat's word, unless a line of the shot already puts a cue there. And the plan's
+"direction" > "sound" > "silence" names the word everything goes quiet before: for the half second before it (or "leaps 0.8" for 0.8 s)
+no effect plays and the music dips, so the hit after it lands. A cue ON that word stays. build/sfx.silence.json holds the window.
 Names: whoosh swoosh pop click tick type cash stamp thud boom impact shimmer riser (the real-sound step knows exactly these; other
 names are matched by keyword like sound.py does, and an unknown one is an ERROR here).
 
@@ -35,6 +39,7 @@ TOOL = 'soundplan'
 PLAN_FILE = 'visual-plan.json'
 OUT_CUES = 'sfx.plan.json'
 OUT_REPORT = 'soundplan.json'
+OUT_SILENCE = 'sfx.silence.json'
 KNOWN = ('whoosh', 'swoosh', 'pop', 'click', 'tick', 'type', 'cash', 'stamp', 'thud', 'boom', 'impact', 'shimmer', 'riser')
 BIG = ('stamp', 'boom', 'impact')
 LINE_RX = re.compile(r'^\s*([A-Za-z_]+)\s*@\s*(\S+?)(?:\s+(-?\d+(?:\.\d+)?)\s*(?:dB)?)?\s*$', re.I)
@@ -140,6 +145,22 @@ def build(project):
                 continue
             w = words[hits[nth - 1]]
             cues.append({'t': round(float(w['s']), 3), 'name': eff, 'gain': gain, 'shot': sid, 'word': str(w['w'])})
+    # a directed plan: every beat names its sound, and one word has a silence before it (tools/director.py)
+    silence, from_beats, hushed = None, 0, []
+    try:
+        import director as D
+    except ImportError:                                  # pragma: no cover
+        D = None
+    if D:
+        for c in D.beat_cues(plan, words):
+            if not any(abs(c['t'] - x['t']) < MERGE_WINDOW for x in cues):
+                cues.append(c)
+                from_beats += 1
+        win = D.silence_window(plan, words)
+        if win:
+            silence = {'from': win[0], 'to': win[1], 'word': win[2]}
+            hushed = [c for c in cues if win[0] <= c['t'] < win[1] - 1e-6]
+            cues = [c for c in cues if c not in hushed]
     cues.sort(key=lambda c: c['t'])
 
     # warnings
@@ -163,7 +184,11 @@ def build(project):
     for sid, t0, t1 in shots_seen:
         if t1 - t0 >= 3.0 and not any(c['shot'] == sid for c in cues):
             warnings.append(f'{sid} runs {t1 - t0:.1f} s with no planned cue: plan one on its key word')
-    return {'cues': cues, 'errors': errors, 'warnings': warnings, 'notes': notes, 'seconds': round(total, 2)}
+    if silence and not any(0 <= c['t'] - silence['to'] <= 0.3 for c in cues):
+        warnings.append(f'the silence before "{silence["word"]}" ({silence["from"]:.2f} to {silence["to"]:.2f} s) has no cue on that word: a '
+                        'quiet builds to a hit, so give that beat a sound')
+    return {'cues': cues, 'errors': errors, 'warnings': warnings, 'notes': notes, 'seconds': round(total, 2), 'silence': silence,
+            'from_beats': from_beats, 'hushed': [{'t': c['t'], 'name': c['name'], 'shot': c['shot']} for c in hushed]}
 
 
 def main(argv):
@@ -185,11 +210,17 @@ def main(argv):
         b = project / 'build'
         b.mkdir(parents=True, exist_ok=True)
         (b / OUT_CUES).write_text(json.dumps(r['cues'] if r['ok'] else [], indent=1) + '\n', encoding='utf-8')
+        (b / OUT_SILENCE).write_text(json.dumps([r['silence']] if r['ok'] and r.get('silence') else [], indent=1) + '\n', encoding='utf-8')
         (b / OUT_REPORT).write_text(json.dumps(r, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
     if flags.on('json'):
         print(json.dumps(r, indent=2, ensure_ascii=False))
         return 0 if r['ok'] else 1
-    print(f'sound plan: {len(r["cues"])} cue(s) on words in {r["seconds"]} s' + (f', {r["notes"]} note(s) not turned into cues' if r['notes'] else ''))
+    print(f'sound plan: {len(r["cues"])} cue(s) on words in {r["seconds"]} s' + (f' ({r["from_beats"]} from the beats\' own sounds)' if r.get('from_beats') else '')
+          + (f', {r["notes"]} note(s) not turned into cues' if r['notes'] else ''))
+    if r.get('silence'):
+        sl = r['silence']
+        print(f'  silence {sl["from"]:.2f} to {sl["to"]:.2f} s, before "{sl["word"]}": no effect plays and the music dips'
+              + (f' ({len(r["hushed"])} cue(s) inside it dropped)' if r.get('hushed') else ''))
     for c in r['cues']:
         print(f'  {c["t"]:7.2f}s  {c["name"]:<8} {c["gain"]:+.0f} dB  {c["shot"]:<14} {c["word"]}')
     for e in r['errors']:
@@ -200,15 +231,32 @@ def main(argv):
     return 0 if r['ok'] else 1
 
 
+def silences(project):
+    """The planned silences, [(from, to)] in seconds (build/sfx.silence.json, written by this tool); [] when there is none."""
+    raw = kitcore.read_json(Path(project) / 'build' / OUT_SILENCE, []) or []
+    out = []
+    for w in raw if isinstance(raw, list) else []:
+        try:
+            a, b = float(w['from']), float(w['to'])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if b > a >= 0:
+            out.append((a, b))
+    return out
+
+
 def merged_cues(project):
     """What the mixers read: the engine's cues (build/sfx.json) plus the planned cues (build/sfx.plan.json); a planned cue replaces an
-    automatic one within MERGE_WINDOW seconds. A missing or unreadable file counts as no cues."""
+    automatic one within MERGE_WINDOW seconds, and no cue of either kind plays inside a planned silence. A missing or unreadable file
+    counts as no cues."""
     project = Path(project)
     auto = kitcore.read_json(project / 'build' / 'sfx.json', []) or []
     plan = kitcore.read_json(project / 'build' / OUT_CUES, []) or []
     auto = auto if isinstance(auto, list) else []
     plan = [c for c in plan if isinstance(c, dict) and 't' in c and 'name' in c] if isinstance(plan, list) else []
     keep = [c for c in auto if not any(abs(float(c.get('t', 0)) - float(p['t'])) < MERGE_WINDOW for p in plan)]
+    quiet = silences(project)
+    keep = [c for c in keep if not any(a <= float(c.get('t', 0)) < b - 1e-6 for a, b in quiet)]
     return sorted(keep + [{'t': p['t'], 'name': p['name'], 'gain': p.get('gain', 0)} for p in plan], key=lambda c: float(c.get('t', 0)))
 
 

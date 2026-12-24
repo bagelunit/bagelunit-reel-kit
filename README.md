@@ -6,7 +6,7 @@ Each person runs the kit on their own computer with their own Claude Code accoun
 
 > **Quick start** (when Node.js 22 or newer, Claude Code and, on a Mac, Homebrew are already installed; new to all this? begin at [Start here](#start-here-if-you-have-never-done-this-before)). 1) Download this kit. 2) In its folder run **`bash setup/install.sh`** (Windows: `node setup/install.mjs`), or let Claude Code run it with Message 1 below. 3) Open Claude Code there and type **`/brand-setup`** to make your brand's folder. 4) Open that folder and type **`/bagelunit-reels`** with your topic. Step by step: [Start here](#start-here-if-you-have-never-done-this-before).
 
-> **See what it makes:** [23 sample clips, 10 seconds each](docs/samples/README.md), one for every style: Print, 3D, Talking head and 20 more.
+> **See what it makes:** [24 sample clips, about 10 seconds each](docs/samples/README.md), one for every style: Print, 3D, Talking head, Custom look and 20 more.
 
 > **Every command in one place:** [COMMANDS.md](COMMANDS.md), also as a [PDF](docs/commands.pdf) and a [spreadsheet](docs/commands.csv).
 
@@ -14,7 +14,7 @@ Each person runs the kit on their own computer with their own Claude Code accoun
 
 ## What you get
 
-**23 styles, one list.** Print, 3D, Talking head and 20 more (`kit styles`). Claude always asks which one before it starts a reel.
+**24 styles to start from, and no limit.** Print, 3D, Talking head, Custom look (your own look on a blank stage) and 20 more (`kit styles`). A brand adds as many styles of its own as it wants with `/style-maker`: described in your words, borrowed from a reel you like, saved from a reel of yours that worked, or invented by Claude for a topic. A style is kept only after you approve it from its own frames, and it can use Blender renders or other tools' pictures as layers. Claude always asks which one before it starts a reel.
 
 | Style | Best for | Look |
 |---|---|---|
@@ -34,7 +34,9 @@ Each person runs the kit on their own computer with their own Claude Code accoun
 
 **A posting plan.** Setup asks how often you want to post: a few a week, one a day, or several a day (any number, each at its own time). Not sure? `/content-calendar how-often` suggests a number from accounts like yours, what you can keep up and your own results. Claude plans at most that many in one sitting, and you still approve each reel on its own.
 
-**Posting help.** Once you approve the final, `/reel-posting` gives you a posting card (the file, the cover, the caption ready to copy, the quality setting and a suggested time). It can also schedule it through the kit's own publisher (a free Cloudflare Worker in each brand folder) on every platform you connect (Instagram, your Facebook Page, Threads, YouTube Shorts and TikTok), with the approved cover, dry run first. Nothing is posted unless you set up the publisher yourself and said yes to that reel's time; the steps are in [`template/docs/connect.md`](template/docs/connect.md).
+**Full auto, on by default.** A new brand folder asks for no approvals: once the checks pass, the reel is scheduled on every platform your publisher has connected. Nobody watches it first. `node scripts/full-auto.mjs off` in the brand folder brings the approvals back.
+
+**Posting help.** Once the final is approved (by you, or by full auto), `/reel-posting` gives you a posting card (the file, the cover, the caption ready to copy, the quality setting and a suggested time). It can also schedule it through the kit's own publisher (a free Cloudflare Worker in each brand folder) on every platform you connect (Instagram, your Facebook Page, Threads, YouTube Shorts and TikTok), with the approved cover, dry run first. Nothing is posted unless you set up the publisher yourself and made it live; the steps are in [`template/docs/connect.md`](template/docs/connect.md).
 
 **Comment auto-reply.** `/comment-responder` walks you through connecting a "comment a keyword, get a DM" reply for your brand, one step at a time ([`template/docs/auto-reply.md`](template/docs/auto-reply.md)). It stays off until you have tested it from a second account and turned it on.
 
@@ -153,7 +155,7 @@ The full process, with its three approval gates, is in [docs/process.md](docs/pr
 
 | Path | What it is |
 |---|---|
-| `studio/` | The reel engine, installed as the Claude Code skill `bagelunit-reels` (`/bagelunit-reels`): 23 styles in one folder (`studio/styles/`), the always-ask-the-style rule, the sticker host and the real-sound step. Changes are logged in `studio/LOCAL-CHANGES.md`. |
+| `studio/` | The reel engine, installed as the Claude Code skill `bagelunit-reels` (`/bagelunit-reels`): 24 styles in one folder (`studio/styles/`), the always-ask-the-style rule, the sticker host and the real-sound step. Changes are logged in `studio/LOCAL-CHANGES.md`. |
 | `template/` | The generic brand workspace. `/brand-setup` (or `node setup/new-brand.mjs <folder>`) copies it once per brand or project; start Claude Code inside the copy. It is self-contained and carries the licence: `CLAUDE.md` (house rules and first-run setup), `brand/`, `reels/`, `docs/`, and the skills in `.claude/skills/`. |
 | `template/docs/` | `first-reel.md` (your first reel, step by step), `prompts.md` (messages to copy and fill in), `after-posting.md` (your numbers), `connect.md` (connect Instagram, Facebook, Threads and the publisher, step by step), `dashboard.md` (the content dashboard), `auto-reply.md` (comment auto-reply and DMs), `auto-post.md` (posting on a schedule), `hook-and-review-playbook.md`, `craft-playbook.md` (what is on screen) and `style-ideas.md` (ideas for future scene styles). |
 | `template/publisher/` | The brand's own publisher: a Cloudflare Worker (free tier) that posts approved reels on Instagram, the Facebook Page, Threads, YouTube Shorts and TikTok at the approved time, runs keyword replies, and reports back to the dashboard. Dry run first; set up by the owner with `node publisher/scripts/setup.mjs`. |

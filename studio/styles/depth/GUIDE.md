@@ -292,6 +292,17 @@ lit. The flow and the proof checks: `playbook/blender-hybrid.md`.
 - Every beat lands on a word: `shot.at('word')`. Never type seconds.
 - Something changes every 0.5 to 1 s: a card, a counter tick, a hop, a bar, a packet, a typed line.
 - Landings use `k.settle` (overshoot), punches `k.jolt`, appearances `k.grow`. Never linear moves.
+- **Directed moves (`playbook/directing.md`).** A plan's beat names its wind-up, its follow-through and its ease; build them with
+  the shared moves: `k.act(t, S.tWord, seconds, { ease: 'drop', lead: 0.28 })` is progress 0 to 1 that pulls back during the
+  `lead` before the word and then runs the ease (`settle`, `snap`, `glide`, `drop`, `drift`, `step`, `linear`); `land: true` makes
+  the contact fall on the word. `k.follow(t, tLand, { swings: 3, life: 1.1 })` is a swing that starts when the thing lands and
+  dies away (multiply it by an angle); `k.squash(t, tLand)` is `{ x, y }` scale for the contact; `k.lag(i)` delays part `i` so
+  the parts of one thing do not move together; `k.idle(t, seed)` is -1 to 1 and never still. Never a bare time ramp.
+- **Directed light.** A set's preset lights every shot the same way. To light a shot from the plan's one source, export
+  `lights(k, t, shot, rig, at)` from the shot file: call `shot.set.light(rig, at, t)` first, then change what the plan decided.
+  `rig.key`, `rig.accent` and `rig.fill` are spotlights (`.position`, `.target.position`, `.intensity`, `.color`), `rig.rim` a
+  directional light, `rig.sky` the ambient. Lower `rig.fill.intensity` and `rig.sky.intensity` so the rest of the frame falls
+  off; `at(x, y, z)` turns set coordinates into a world point. The lights are reset before every frame, so set them every frame.
 - One `k.punch` on the shot's biggest word. No shake (it is not supported).
 - Nothing is still: the camera always glides, sets have ambient life (steam, neon, belts, the turntable, panel hover),
   and every element keeps an idle life after it lands. Never use a `still: true` pose for a whole shot.

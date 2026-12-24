@@ -355,6 +355,13 @@ test('setup --url saves the address next to the admin key', () => {
 });
 
 // ---------- audit fixes ----------
+test('--now schedules two minutes from now, and not together with --at', () => {
+  const now = Date.now();
+  const c = checkReel(workspace().reel, { now: true }, now);
+  assert.equal(c.at.getTime(), now + 120000);
+  assert.match(checkReel(workspace().reel, { now: true, at: future() }, now).problems.join(), /one of --now/);
+});
+
 test('dry run first: a reel can be scheduled in dry run before autopilot.post is on; live still needs it', async () => {
   const w = workspace({ post: false });
   const dry = env({ PUBLISH_MODE: 'dry_run' });

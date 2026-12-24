@@ -70,6 +70,26 @@ function fill(p) {
     if (!k) s.visual = 'a giant thumb over tiny keys';
     s.beats.forEach((b) => { b.action = `ACTION-${b.index} lands`; });
   });
+  // the direction (version 2 plans, studio/playbook/directing.md): every decision written
+  f.direction = {
+    place: 'a carnival stall at night, one string of bulbs, the keyboard laid on the counter like a game',
+    palette: { dark: '#15101f', light: '#f7ead0', accent: '#ff5a36' },
+    light: { key: 'the string of bulbs over the stall, top of the frame', falloff: 'the fairground behind falls to deep violet' },
+    lens: 'close over the counter, slightly low, the far stalls soft', texture: 'painted plywood, chipped enamel keys, paper tickets with grain',
+    type: 'fat carnival caps on ticket stubs, the key word in the orange accent', motion: 'chunky wooden parts that drop and settle; the lens only glides',
+    sound: { world: 'a far crowd and a slow organ, very low', contact: 'wood on wood, short and hollow', silence: 'none: a test reel with no single payoff' },
+    peak: `${f.shots[Math.min(2, f.shots.length - 1)].id}: the U balloon swollen over the keys`,
+  };
+  const sizes = ['wide', 'medium', 'close', 'macro'], angles = ['eye', 'low', 'high'], eases = ['settle', 'drop', 'snap', 'glide'];
+  f.shots.forEach((s, k) => {
+    s.direct = { feel: `the trick gets clearer, part ${k + 1}`, size: sizes[k % 4], angle: angles[k % 3],
+      layers: { front: 'a row of ticket stubs near the lens', subject: `prop ${k + 1} on the counter`, back: 'the lit stall and the dark fairground' },
+      eye: `prop ${k + 1}, the one thing under the bulbs`, light: 'the bulbs fall on the keys, the counter edge stays dark' };
+    s.beats.forEach((b, j) => {
+      Object.assign(b, { before: `a hand lifts a few frames early, beat ${k + 1}.${j + 1}`, after: `the key rocks twice and stops, beat ${k + 1}.${j + 1}`,
+        ease: eases[(k + j) % 4], sound: 'silent: a test reel' });
+    });
+  });
   return f;
 }
 // a reel of a style with the made-up words and a filled, checked plan
@@ -192,7 +212,7 @@ else {
   const vdraft = path.join(V, 'build', 'draft.mp4');
   mkVideo(vdraft, '540x960', 9, false);
   const verify = (...a) => run(PY, [path.join(STUDIO, 'tools', 'verify.py'), V, ...a]);
-  const ROWS = ['render', 'plan', 'voice', 'pace', 'effort', 'lint', 'scenes', 'trace', 'motion', 'shake', 'text', 'frozen', 'black', 'qa'];
+  const ROWS = ['render', 'plan', 'voice', 'pace', 'effort', 'lint', 'scenes', 'trace', 'direction', 'motion', 'shake', 'text', 'frozen', 'black', 'qa'];
   const rows = (j) => Object.fromEntries(j.checks.map((c) => [c.name, c]));
   const began = Date.now();
   r = verify('--json');
@@ -201,6 +221,8 @@ else {
   const vjson = path.join(V, 'build', 'verify.json');
   check(JSON.stringify(j.checks.map((c) => c.name)) === JSON.stringify(ROWS) && j.checks.every((c) => ['PASS', 'WARN', 'FAIL', 'SKIPPED'].includes(c.status) && c.detail && c.recheck),
     `verify has one row per check, each with a status, a detail and a re-check command (${((Date.now() - began) / 1000).toFixed(1)} s)`);
+  check(['PASS', 'WARN'].includes(R.direction.status) && / director /.test(R.direction.recheck) && /of 255/.test(R.direction.detail),
+    `the direction row is information only (PASS or WARN, never FAIL): ${R.direction.status}, ${R.direction.detail.slice(0, 90)}`);
   check(j.video === 'build/draft.mp4' && j.video_sha256 === sha(vdraft) && j.final === false && j.style === 'print' && j.kind === 'shots'
     && fs.existsSync(vjson) && readJSON(vjson).video_sha256 === sha(vdraft), 'it picks the newest render (the draft), names it and writes build/verify.json with its SHA-256');
   check(R.render.status === 'PASS' && R.plan.status === 'PASS' && R.scenes.status === 'SKIPPED' && R.qa.status === 'SKIPPED' && /draft/.test(R.qa.detail),

@@ -21,6 +21,9 @@ first thing to fix with the command that re-checks it. Exit 1 on any FAIL, 0 oth
   scenes     kit scene <reel> check (scenes styles only: errors, safe area, seeking per scene; up to a minute or two).
   trace      kit trace (tools/tracecheck.py) when the reel has a plan: do the beats land on their words in this video. SKIPPED when
              tracecheck.py is not installed. With --no-write it does not write build/trace.json either.
+  direction  kit director (tools/director.py) when the reel has a plan: is the plan's direction on screen? Per shot the light (an
+             evenly lit frame), the dead areas, each planned wind-up and follow-through, the still seconds, bare ramps in the shot
+             code. Information only: WARN with the first thing it saw, never FAIL. It does not write build/direction.json here.
   motion, text, frozen, black
              the picture checks of kit qa, run as  qa.py <reel> <video> --only motion,shake,text,frozen,black --no-write  so a draft
              (540x960, the kit's own sound) is never failed on spec, loudness or sync, and build/qa.json is never touched.
@@ -233,6 +236,8 @@ class Verify:
             jobs['scenes'] = ['node', str(HERE / 'kit.mjs'), 'scene', p, 'check']
         if v and (self.p / 'visual-plan.json').is_file() and (HERE / 'tracecheck.py').is_file():
             jobs['trace'] = [PY, str(HERE / 'tracecheck.py'), p, v, '--json'] + (['--no-write'] if self.no_write else [])
+        if v and (self.p / 'visual-plan.json').is_file() and (HERE / 'director.py').is_file():
+            jobs['direction'] = [PY, str(HERE / 'director.py'), p, v, '--json', '--no-write']
         if v:
             full = self.final and not (self.video.name == 'video.mp4' and not self.info.get('audio'))
             jobs['qa'] = [PY, str(HERE / 'qa.py'), p, v, '--no-write'] + ([] if full else ['--only', ','.join(PICTURE)])
@@ -341,6 +346,35 @@ class Verify:
             self.add('scenes', 'FAIL', f'{probs.group(1)} problem(s); first: {plines[0] if plines else "see the output"}', self.k('scene', 'check'), both)
         else:
             self.add('scenes', 'FAIL', 'kit scene check could not run: ' + error_line(both), self.k('scene', 'check'), both)
+
+    def direction(self, r):
+        """The director's pass: information only, so a finding is a WARN and never a FAIL."""
+        if not (self.p / 'visual-plan.json').is_file():
+            self.add('direction', 'SKIPPED', 'no visual-plan.json, so there is no direction to look for', self.k('director'))
+            return
+        if r is None:
+            self.add('direction', 'SKIPPED', 'no video to look at', self.k('director'))
+            return
+        rc, out, err = r
+        try:
+            j = json.loads(out)
+        except ValueError:
+            self.add('direction', 'SKIPPED', 'kit director could not run: ' + error_line(out + err), self.k('director'), out + err)
+            return
+        shots = j.get('shots') or []
+        lights = [s.get('light_range') for s in shots if isinstance(s.get('light_range'), (int, float))]
+        head = (f'light {min(lights):.0f} to {max(lights):.0f} of 255 across {len(shots)} shots, moving in {j.get("moving_share", 0)} % of its seconds'
+                if lights else 'nothing measured')
+        if not j.get('directed'):
+            head += '; the plan is version 1 (no direction: kit plan <reel> direct adds it)'
+        finds = j.get('findings') or []
+        lines = '\n'.join(f'{f.get("shot") or "reel"} {f.get("kind")}: {f.get("message")}' for f in finds)
+        if finds:
+            f0 = finds[0]
+            self.add('direction', 'WARN', f'{head}; {len(finds)} thing(s) to look at, first: {f0.get("shot") or "reel"} {f0.get("kind")}: {f0.get("message")}',
+                     self.k('director'), lines)
+        else:
+            self.add('direction', 'PASS', head + '; nothing flagged (it cannot see taste: watch it)', self.k('director'), lines)
 
     def trace(self, r):
         if not (self.p / 'visual-plan.json').is_file():
@@ -479,6 +513,7 @@ def main(argv):
     v.lint(res['lint'])
     v.scenes(res.get('scenes'))
     v.trace(res.get('trace'))
+    v.direction(res.get('direction'))
     v.picture(res.get('qa'))
     v.placements()
     result, first = v.verdict()

@@ -53,6 +53,10 @@ In a reel workspace also do these, in this order:
   Print, a scene style, screen capture, 3D (Blender) via `/blender-shot`, or the person's own footage) and **Names on
   screen** (every person, company, product or place name that appears in a picture; `/reel-factcheck` reads this list).
 
+- Give every row of the build table its direction, not only what appears: where the one light is and what is dark, how close
+  the lens is, what is in front of and behind the subject, how the main thing gets ready before it moves and what carries on
+  after it lands, and what the hit sounds like. `/visual-plan` turns these into the checked plan (`playbook/directing.md`).
+
 **Pairs with:** [reel-analyzer](../reel-analyzer/SKILL.md) (what to model) →
 [viral-hook-writer](../viral-hook-writer/SKILL.md) (the opener) → this (the full build) →
 [caption-and-hashtags](../caption-and-hashtags/SKILL.md) (the post).
@@ -75,8 +79,9 @@ actually gets watched. Use a **hybrid engine**, matched to the tier:
    hacking a glowing terminal, a lock cracking, sparks) - the payoff word lands in the first ~1.5s.
 2. **The character ACTS through a progressive action - never ping-pong/loop a few poses.** Looping a small
    pose set back-and-forth (A→B→A→B) reads as "replaying" and plays actions in reverse. Each beat is ONE
-   forward action, start to finish. Seedance i2v does this natively; posed-frame code renders do NOT (they
-   loop and read choppy - avoid them for real acting).
+   forward action, start to finish. In a code render that means directing it: a wind-up before the word, the
+   move with its own ease, and a follow-through after it (the engine's `playbook/directing.md`), never two
+   poses swapped back and forth.
 3. **Sync the visual to the VOICEOVER, not a wall-clock.** Use the VO's word timestamps (`build/words.json`) and cut/act
    ON the word - the action must match what's being said. Lead the cut ~10 frames. The voice itself needs no
    outside tool except the voice: with no ElevenLabs key `tools/voice.py` stops and says how to connect a paid voice (ElevenLabs,

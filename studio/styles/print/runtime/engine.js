@@ -492,6 +492,8 @@ studio.ready = (async () => {
   REEL = (await fetchJSON('reel.json', {})) || {};
   applyReelSettings();
   await loadWords();
+  // directed motion for scene code, as MV.act, MV.follow, MV.squash, MV.shape, MV.lag, MV.idle (playbook/directing.md)
+  try { window.MV = await import('/studio/styles/_core/moves.js'); } catch (e) { console.error('print: the shared moves did not load: ' + e.message); }
   await loadScript('timeline.js');
   for (const file of SCENE_FILES) await loadScript(file);
   buildScenes();

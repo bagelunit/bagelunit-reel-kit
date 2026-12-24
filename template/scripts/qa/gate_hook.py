@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""gate_hook.py: Claude Code PreToolUse hook. Refuses `kit gate <reel> record --gate C` unless
+"""gate_hook.py: Claude Code PreToolUse hook. Refuses `kit gate <reel> record|auto --gate C` unless
 scripts/qa/gate_qa.py has a record for the exact final mp4 that passed (or that the owner skipped with a reason).
 Reads the hook JSON on stdin; exit 0 = allow, exit 2 = block (the message goes back to Claude)."""
 import hashlib, json, pathlib, re, sys
@@ -38,7 +38,7 @@ def main():
     except Exception: return 0
     if ev.get('tool_name') != 'Bash': return 0
     cmd = (ev.get('tool_input') or {}).get('command', '')
-    m = re.search(r'\bgate(?:\.py)?\s+("[^"]+"|\'[^\']+\'|\S+)\s+record\b(.*)', cmd, re.S)
+    m = re.search(r'\bgate(?:\.py)?\s+("[^"]+"|\'[^\']+\'|\S+)\s+(?:record|auto)\b(.*)', cmd, re.S)
     if not m or not re.search(r'--gate[ =]["\']?C\b', m.group(2)): return 0
     arg = m.group(1).strip('"\'')
     slug = pathlib.Path(arg).name

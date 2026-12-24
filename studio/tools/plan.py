@@ -2,6 +2,7 @@
 """plan.py: the visual plan of a reel (reels/<slug>/visual-plan.json, Gate B). No key, no network, nothing written outside the reel.
 
   python3 plan.py <reel> init [--force] [--refresh-times]
+  python3 plan.py <reel> direct
   python3 plan.py <reel> check [--json]
   python3 plan.py <reel> scaffold
   python3 plan.py <reel> brief [--shots 01-hook,02-x] [--solo] [--out file]
@@ -16,12 +17,16 @@ The contract is studio/playbook/visual-plan.md. In short:
              new_props, sound and every beat's action. It never replaces a plan without --force (it prints where a new draft would
              differ). --refresh-times only recomputes t0, t1 and each beat's t from build/words.json after a re-voice and keeps
              everything the author wrote.
+  direct     adds the empty direction fields to a plan that has none (an older, version 1 plan) and marks it version 2: the reel's
+             "direction" (place, palette, light, lens, texture, type, motion, sound, peak), each shot's "direct" (feel, size, angle,
+             layers, eye, light) and each beat's before, after, ease and sound. It keeps everything already written. The rules and
+             the craft are studio/playbook/directing.md; the code is tools/director.py.
   check      every rule of the contract's table, with the shot each finding is about; the summary (shots, average shot length,
              beats per second, tools used, cut rate); PASS or FAIL (exit 1 on any error). Times are recomputed from the words, never
              trusted from the file. Writes build/plan-check.json {ok, plan_sha256, shots, errors, warnings, summary, checked_at}.
   scaffold   writes code skeletons from the plan for the reel's style and never overwrites a file (it lists what it wrote and what
-             it skipped). print: timeline.js and scenes/<id>.js; depth: cuts.js and shots/<id>.js; the scenes styles: scenes.json
-             and scenes/<id>.js. When timeline.js, cuts.js or scenes.json is already there (kit start writes the starter's), the
+             it skipped). print: timeline.js and scenes/<id>.js; depth: cuts.js and shots/<id>.js; custom: shots/<id>.js (the
+             stage takes the shots and their times from the plan itself); the scenes styles: scenes.json and scenes/<id>.js. When timeline.js, cuts.js or scenes.json is already there (kit start writes the starter's), the
              plan's version is written beside it as timeline.plan.js, cuts.plan.js or scenes.plan.json, to move over it by hand.
              Each stub is a valid empty shot: the cue constants for every beat and the plan's card as comments, nothing drawn.
   brief      a self-contained builder brief for a crew builder (a sub-agent) or the solo builder, printed and written to
@@ -44,6 +49,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import kitcore            # noqa: E402
 import scriptlint         # noqa: E402
+import director           # noqa: E402
 
 PLAN_FILE = 'visual-plan.json'
 CHECK_FILE = 'plan-check.json'
@@ -54,7 +60,7 @@ BEAT_EVERY = 1.1          # init picks about one beat per this many seconds of a
 HOOK_WINDOW = 1.5
 ZONES = ('top', 'middle', 'lower', 'full')
 TOOLS = ('code', 'blender', 'generated', 'clip')
-SHOT_STYLES = ('print', 'depth', 'talking')
+SHOT_STYLES = ('print', 'depth', 'talking', 'custom')
 
 NOTE = ('The visual plan (studio/playbook/visual-plan.md). `plan.py <reel> init` wrote the structure: shot cuts, word ranges ("words", '
         'inclusive indices into build/words.json), times (t0/t1, recomputed from the words by check, never typed), stressed words as '
@@ -62,6 +68,10 @@ NOTE = ('The visual plan (studio/playbook/visual-plan.md). `plan.py <reel> init`
         'a wow per section, the test), and for every shot name, idea (one sentence; it starts as the spoken words), hero, zone (top, '
         'middle, lower or full), on_stage, each beat\'s action, alive (idle life), camera (push, drift, kick, cut, whip or '
         'hold-with-drift, and on which word), new_props, sound and tool (code by default; blender, generated or clip name an asset). '
+        'Then the direction (studio/playbook/directing.md), where every choice a default would make is written down: "direction" for '
+        'the reel (place, palette, the one light and its falloff, lens, texture, type, motion, sound, the peak frame), "direct" for '
+        'every shot (feel, size, angle, layers, where the eye goes, what the light does) and on every beat before (the wind-up), after '
+        '(the follow-through), ease and sound. A choice may be "none: why". '
         'Then plan.py <reel> check until PASS, kit animatic, Gate B, plan.py <reel> scaffold.')
 
 STOP = set('''a an the and or but so nor yet if then than that this these those there here it its it's itself i me my mine we us our ours
@@ -442,12 +452,28 @@ def draft_plan(reel):
         shots.append({
             'id': sid, 'name': name, 'words': [i0, i1], 't0': t0, 't1': t1,
             'idea': text, 'hero': '', 'zone': '', 'on_stage': [],
-            'beats': [{'word': bare(words[i]['w']) or words[i]['w'], 'index': i, 't': round(float(words[i]['s']), 3), 'action': ''}
-                      for i in beats],
+            'direct': director.empty_direct(),
+            'beats': [dict({'word': bare(words[i]['w']) or words[i]['w'], 'index': i, 't': round(float(words[i]['s']), 3), 'action': ''},
+                           **director.empty_beat()) for i in beats],
             'alive': [], 'camera': '', 'new_props': [], 'tool': 'code', 'asset': '', 'sound': [], 'visual': visual,
         })
-    plan = {'version': 1, 'style': reel.style, '_note': NOTE,
-            'concept': {'world': '', 'props': [], 'wow': [], 'test': ''}, 'shots': shots}
+    plan = {'version': 2, 'style': reel.style, '_note': NOTE,
+            'concept': {'world': '', 'props': [], 'wow': [], 'test': ''}, 'direction': director.empty_direction(), 'shots': shots}
+    # a reel started in one of the brand's own styles (kit start --style <id>, tools/stylebook.py): the look is already decided
+    try:
+        import stylebook
+        look, style_name = stylebook.direction_for(reel.dir)
+    except Exception:                                        # pragma: no cover
+        look, style_name = None, None
+    if look:
+        for key in director.LOOK_FIELDS:
+            v = look.get(key)
+            if isinstance(v, dict):
+                plan['direction'][key] = dict(plan['direction'][key], **{k: x for k, x in v.items() if k in plan['direction'][key]})
+            elif isinstance(v, str):
+                plan['direction'][key] = v
+        notes.append(f'the look comes from your style "{style_name}" (palette, light, lens, texture, type, motion, sound): decide this '
+                     'reel\'s place, its silence and its peak, and change a look field only on purpose')
     return plan, notes
 
 
@@ -503,7 +529,9 @@ def cmd_init(reel, force=False, refresh=False):
             + ', '.join(b['word'] for b in s['beats']))
     for n in notes:
         say(f'note: {n}')
-    say('next: write the concept and every shot card (idea, hero, zone, beat actions, alive, camera), then plan.py <reel> check.')
+    say('next: write the concept and every shot card (idea, hero, zone, beat actions, alive, camera), then the direction (the reel\'s '
+        '"direction", each shot\'s "direct", each beat\'s before, after, ease and sound: studio/playbook/directing.md), then '
+        'plan.py <reel> check.')
     return 0
 
 
@@ -549,6 +577,29 @@ def refresh_times(reel):
             'shots\' word ranges, or init --force for a new draft.')
     for m in lost:
         say(f'note: {m} (check will flag it)')
+    return 0
+
+
+# -- direct: add the direction fields to a plan that has none ---------------------------------------------------------
+
+def cmd_direct(reel):
+    plan = kitcore.read_json(reel.plan_path, None)
+    if not isinstance(plan, dict) or not isinstance(plan.get('shots'), list):
+        say(f'plan: no valid {PLAN_FILE} in {reel.dir} to direct. Run plan.py <reel> init first.')
+        return 2
+    was = plan.get('version')
+    added = director.upgrade(plan)
+    if not added and was == 2:
+        say(f'plan: {reel.rel(reel.plan_path)} already has every direction field (version 2); nothing was changed.')
+    else:
+        plan['_note'] = NOTE
+        write_json(reel.plan_path, plan)
+        nb = sum(len([b for b in (s.get('beats') or []) if isinstance(b, dict)]) for s in plan['shots'] if isinstance(s, dict))
+        say(f'plan: {reel.rel(reel.plan_path)} is now version 2: the empty direction fields were added ({added} in all) and everything '
+            'you wrote is kept.')
+        say(f'  write "direction" for the reel, "direct" for each of the {len(plan["shots"])} shots, and before, after, ease and sound '
+            f'on each of the {nb} beats (studio/playbook/directing.md).')
+    say('next: plan.py <reel> check (it names every decision still missing), kit animatic, then Gate B again: the plan changed.')
     return 0
 
 
@@ -633,8 +684,8 @@ def run_check(reel):
     if not isinstance(plan, dict) or not isinstance(plan.get('shots'), list) or not plan['shots']:
         add('ERROR', 'file', None, f'{PLAN_FILE} needs an object with a non-empty "shots" list (see studio/playbook/visual-plan.md)')
         return out, summary, plan, raw
-    if plan.get('version') != 1:
-        add('ERROR', 'file', None, f'"version" is {plan.get("version")!r}; this checker reads version 1')
+    if plan.get('version') not in (1, 2):
+        add('ERROR', 'file', None, f'"version" is {plan.get("version")!r}; this checker reads version 1 (no direction) and 2 (directed)')
     if not (reel.dir / 'reel.json').is_file():
         add('ERROR', 'file', None, 'there is no reel.json beside the plan, so its style cannot be checked')
     elif str(plan.get('style', '')) != reel.style:
@@ -886,6 +937,14 @@ def run_check(reel):
         device_findings(reel, plan, shots, ids, add)
     except Exception as e:                                   # pragma: no cover
         add('WARN', 'devices', None, f'the device checks could not run ({e})')
+    # the direction (tools/director.py, studio/playbook/directing.md): required in a version 2 plan, which is what init writes
+    if director.is_directed(plan):
+        director.check_plan(plan, words, shots, ids, ranges, add)
+        if summary:
+            summary['directed'] = True
+    else:
+        add('WARN', 'direction', None, 'this is a version 1 plan: nothing in it decides the light, the lens, the layers, the wind-ups or '
+            'the sound, so each falls to a default. Run  plan.py <reel> direct  to add those fields (it keeps what you wrote)')
     return out, summary, plan, raw
 
 
@@ -955,8 +1014,16 @@ def card_comment(s, words, prefix='// '):
     for label, key in (('on stage', 'on_stage'), ('alive', 'alive'), ('new props', 'new_props'), ('sound', 'sound')):
         v = list_of(s.get(key))
         if v:
-            out += line_comment(prefix, f'{label}: ' + '; '.join(v))
+            out += line_comment(prefix, f'{label}: ' + '; '.join(x if isinstance(x, str) else json.dumps(x) for x in v))
+    for line in director.stub_lines(s):
+        out += line_comment(prefix, line)
     return out
+
+
+def beat_direction(b):
+    """A beat's direction as one bracketed note for a stub comment, or '' when the plan has none."""
+    parts = [f'{k}: {text_of(b.get(k))}' for k in ('before', 'after', 'ease', 'sound') if text_of(b.get(k))]
+    return ('  [' + ' | '.join(parts) + ']') if parts else ''
 
 
 def short_label(text, limit=24):
@@ -1079,7 +1146,7 @@ def scaffold_print(reel, plan, files):
                  '    draw: (T, K, t) => {',
                  '      // the beats, in the order they happen:']
         for nm, b in names:
-            body.append(f'      // t >= {nm}: {text_of(b.get("action")) or "(write the action)"}')
+            body.append(f'      // t >= {nm}: {text_of(b.get("action")) or "(write the action)"}{beat_direction(b)}')
         for a in list_of(s.get('alive')):
             body.append(f'      // alive: {a}')
         body += ['    },', '    guy: t => act(t),   // the presenter (none when reel.json "presenter" is false)', '  };', '})();', '']
@@ -1124,11 +1191,61 @@ def scaffold_depth(reel, plan, files):
         body += ['  },', '', '  frame(k, t, shot) {', '    const S = shot.s;', '    if (shot.set && shot.set.frame) shot.set.frame(t);',
                  '    // the beats, in the order they happen:']
         for nm, b in acts:
-            body.append(f'    // t >= S.{nm}: {text_of(b.get("action")) or "(write the action)"}')
+            body.append(f'    // t >= S.{nm}: {text_of(b.get("action")) or "(write the action)"}{beat_direction(b)}')
         for a in list_of(s.get('alive')):
             body.append(f'    // alive: {a}')
         body += ['  },', '};', '']
         files.append((f'shots/{s["id"]}.js', '\n'.join(body)))
+
+
+def scaffold_custom(reel, plan, files):
+    """The custom style: one shots/<id>.js per shot. There is no cut list to write: the stage reads the shots and their word
+    ranges from visual-plan.json, so the plan stays the one source of truth (cuts.json only counts while there is no plan)."""
+    words, shots = reel.words, plan['shots']
+    d = plan.get('direction') if isinstance(plan.get('direction'), dict) else {}
+    light = d.get('light') if isinstance(d.get('light'), dict) else {}
+    for s in shots:
+        body = [f'/* {s["id"]}: a stub written by `kit plan <reel> scaffold` from visual-plan.json. A valid empty shot: the beat times are',
+                '   cued on the plan\'s words with shot.at(), the card and its direction are in the comments. Draw it with',
+                '   styles/custom/GUIDE.md and the parts in look.js, in layers (back, subject, front), lit from the plan\'s one light. */']
+        body += card_comment(s, words)
+        if text_of(light.get('key')):
+            body += line_comment('// ', f'the reel\'s light: {text_of(light.get("key"))}; away from it: {text_of(light.get("falloff"))}')
+        body += ['export default {', '  build(S, shot) {', '    const s = shot.s;']
+        used_b, acts = set(), []
+        for b in plan_beats(s, words):
+            i = b['index']
+            p = depth_plain(words[i]['w'])
+            nth = sum(1 for j in range(s['words'][0], i + 1) if depth_plain(words[j]['w']) == p) or 1
+            u = (float(words[i]['s']) - s['t0']) / max(0.01, s['t1'] - s['t0'])
+            nm = camel(beat_name(b.get('word') or words[i]['w'], used_b, 't_'))
+            nth_arg = f', {nth}' if nth > 1 else ''
+            body.append(f'    s.{nm} = shot.at({js_str(p)}, {min(max(u, 0), 1):.2f}{nth_arg});   // "{bare(words[i]["w"])}" word {i}: '
+                        f'{text_of(b.get("action")) or "(no action in the plan yet)"}')
+            acts.append((nm, b))
+        body += ['  },', '',
+                 '  // the lens: { x, y, zoom }. It never stops dead; with no cam() the stage gives a slow push',
+                 '  cam: (S, t, shot) => ({ x: 0, y: 0, zoom: 1 + 0.04 * S.shape(\'glide\')(shot.u(t)) }),', '',
+                 '  draw(S, t, shot) {', '    const s = shot.s;',
+                 '    // S.layer(0.35, () => { /* back: the place, far and hazed */ });',
+                 '    // S.haze({ amount: 0.3 });',
+                 '    // S.layer(1, () => { /* subject: what the shot is about, with S.contact shadows under what stands on something */ });',
+                 '    // S.layer(1.7, () => { /* front: something near the lens, dark, crossing an edge */ });',
+                 '    // the beats, in the order they happen (S.act for the wind-up and the ease, S.follow for what carries on):']
+        for nm, b in acts:
+            ease = text_of(b.get('ease')).split(':')[0].split()[0] if text_of(b.get('ease')) else 'settle'
+            body.append(f'    // const p = S.act(t, s.{nm}, 0.45, {{ ease: {js_str(ease)} }});   {text_of(b.get("action")) or "(write the action)"}{beat_direction(b)}')
+        for a in list_of(s.get('alive')):
+            body.append(f'    // alive: {a}')
+        body += ['  },', '',
+                 '  // the one light, as S.pool options: where it is (x, y), how far it reaches (r), how far the rest falls (fall 0..1)',
+                 '  // light: (S, t, shot) => ({ x: 300, y: 900, r: 720, fall: 0.8, glow: 0.24 }),', '',
+                 '  // words(S, t, shot) { /* titles and labels: drawn after the light, inside x 60 to 960, y 250 to 1620, 44 px or more */ },',
+                 '};', '']
+        files.append((f'shots/{s["id"]}.js', '\n'.join(body)))
+    look = kitcore.KIT_ROOT / 'styles' / 'custom' / 'starter' / 'look.js'
+    if look.is_file():
+        files.append(('look.js', look.read_text(encoding='utf-8')))      # only written when the reel has none (never overwritten)
 
 
 def starter_opening(style_dir):
@@ -1216,12 +1333,14 @@ def cmd_scaffold(reel):
         scaffold_print(reel, plan, files)
     elif reel.style == 'depth':
         scaffold_depth(reel, plan, files)
+    elif reel.style == 'custom':
+        scaffold_custom(reel, plan, files)
     elif info.get('kind') == 'scenes':
         scaffold_scenes(reel, plan, files, info)
     else:
         say(f'plan: the {reel.style} style has no scaffold yet. Nothing written.')
         return 0
-    if reel.style in ('print', 'depth'):
+    if reel.style in ('print', 'depth', 'custom'):
         starter_index = kitcore.KIT_ROOT / 'styles' / reel.style / 'starter' / 'index.html'
         if starter_index.is_file():
             files.insert(0, ('index.html', starter_index.read_text(encoding='utf-8')))
@@ -1316,6 +1435,7 @@ def style_build(reel):
         if (sd / 'examples').is_dir():
             read.append((sd / 'examples', 'worked shots (README.md lists their techniques): borrow techniques, never paste them'))
     read.append((pb / 'taste.md', 'the bar: what makes a frame look made for THIS script'))
+    read.append((pb / 'directing.md', 'the direction: light, lens, layers, wind-up and follow-through, sound, and how each is built in code'))
     read.append((pb / 'staging.md', 'one hero, a set that keeps filling, the rhythm table'))
     if st == 'depth':
         read.append((pb / 'ideas-3d.md', 'inventing the props and machines for a 3D reel'))
@@ -1344,6 +1464,18 @@ def style_build(reel):
         d['colours'] = ('the theme (k.swatch: accent, support, ink) for anything that follows the brand; a prop\'s own paint may be '
                         'a literal; the materials named in styles/depth/GUIDE.md')
         d['owned_by_lead'] = ['cuts.js', 'index.html', 'reel.json']
+    elif st == 'custom':
+        d['helper'] = "shot.at('word', fallback, nth)"
+        d['helper_note'] = ('when that word is said in this shot (a fallback of 0 to 1 is a point inside the shot), called in '
+                            'build(); S.at(\'word\', nth) for the whole reel; shot.beat(\'word\') is the plan\'s beat with its ease '
+                            '(styles/custom/GUIDE.md)')
+        d['file'] = 'shots/{id}.js'
+        d['file_note'] = ('`export default {{ build(S, shot), cam(S, t, shot), draw(S, t, shot), light(S, t, shot), words(S, t, shot) }}`. '
+                          'The stage finds it by the shot\'s id in the plan; shared parts live in look.js (the lead\'s file), imported '
+                          'as `import {{ ... }} from \'../look.js\'`')
+        d['colours'] = ('the plan\'s palette as S.P.dark, S.P.light and S.P.accent, and the look\'s own named colours on S.P '
+                        '(look.js "palette"); a new colour goes into look.js, never a stray hex in a shot')
+        d['owned_by_lead'] = ['look.js', 'index.html', 'reel.json', 'cuts.json']
     elif st == 'talking':
         d['helper'] = "T('word', after)"
         d['helper_note'] = ('the start of a word or phrase in the transcribed take; a word not in the take falls back and is '
@@ -1519,6 +1651,7 @@ def build_brief(reel, plan, picked, solo, findings):
           '- Props: ' + ('; '.join(list_of(c.get('props'))) or '(none)'),
           '- Wow: ' + ('; '.join(list_of(c.get('wow'))) or '(none)'),
           f'- Test: {text_of(c.get("test")) or "(not written)"}']
+    L += director.brief_reel(plan)
     # read first
     L += ['', '## What to read first', '']
     for p, why in sb['read']:
@@ -1554,6 +1687,11 @@ def build_brief(reel, plan, picked, solo, findings):
            f'{kitcore.safe_box(reel.cfg)[3]}: this reel is delivered as {", ".join(kitcore.placements(reel.cfg))}, and the feed placements are crops of the '
            '9:16 picture (studio/playbook/placements.md); outside that box text is cut. Backgrounds still fill the whole 1080x1920 frame.'),
           '- Nothing sits still for 0.3 s: every element has its idle life (the "alive" list), the stage keeps building.',
+          *(['- The whole 1080x1920 frame is picture. The safe area is where words and must-read things go; the rest still carries the '
+             'place (floor, foreground, far wall), lit from the plan\'s one light. An empty band or an evenly lit frame is a bug.',
+             '- Every move has a shape: its "before" starts ahead of the word so the hit lands ON the word, its "after" keeps going and '
+             'dies away, its ease is the one the plan names. Nothing appears from nowhere and nothing stops dead.']
+            if director.is_directed(plan) else []),
           '- The plan\'s beats are the build contract: each beat\'s action must be visible ON its word (kit trace checks it).',
           f'- Colours: {sb["colours"]}.',
           '- Props are invented for THIS script; the examples teach techniques only. No other company\'s logos, footage, '
@@ -1580,10 +1718,12 @@ def build_brief(reel, plan, picked, solo, findings):
         for b in bl:
             L.append(f'    - {float(words[b["index"]]["s"]):.2f} s, word {b["index"]} "{bare(words[b["index"]]["w"])}": '
                      f'{text_of(b.get("action")) or "(no action written: ask the lead)"}')
+            L += director.brief_beat(b)
         if not bl:
             L.append('    - (none: ask the lead, every shot needs at least one)')
         L.append('- Alive: ' + ('; '.join(list_of(s.get('alive'))) or '(none listed)'))
         L.append(f'- Camera: {text_of(s.get("camera")) or "(not written)"}')
+        L += director.brief_shot(s)
         L.append('- New props: ' + ('; '.join(list_of(s.get('new_props'))) or 'none'))
         tool = text_of(s.get('tool')).lower() or 'code'
         L.append(f'- Tool: {tool}' + (f', asset {text_of(s.get("asset"))}' if text_of(s.get('asset')) else ''))
@@ -1736,6 +1876,7 @@ def selftest():
         f, _, _, _ = run_check(Reel(d))
         rules = {x['rule'] for x in f if x['level'] == 'ERROR'}
         assert {'shot-card', 'beats', 'concept'} <= rules and 'coverage' not in rules, rules
+        assert plan['version'] == 2 and {'direction', 'direct', 'beat-direction', 'palette', 'sound-direction'} <= rules, rules
         # fill it in
         for k, s in enumerate(shots):
             s.update(idea=f'idea {k}', hero=f'prop {k}', zone=ZONES[k % 3], camera='push on the first beat', alive=['ticks'])
@@ -1743,9 +1884,49 @@ def selftest():
                 b['action'] = 'it changes'
         plan['concept'] = {'world': 'a keyboard factory', 'props': ['thumb', 'target', 'Q key'], 'wow': ['the U swells'], 'test': 'x'}
         write_json(reel.plan_path, plan)
+        f, _, _, _ = run_check(Reel(d))
+        left = {x['rule'] for x in f if x['level'] == 'ERROR'}
+        assert left and left <= {'direction', 'direct', 'beat-direction', 'palette', 'sound-direction', 'says-nothing'}, left
+        # then the direction
+        plan['direction'] = {
+            'place': 'a phone repair bench at night, one desk lamp, the phone face up on a rubber mat',
+            'palette': {'dark': '#14110f', 'light': '#f6ead2', 'accent': '#ff5a36'},
+            'light': {'key': 'the desk lamp, top left, close to the bench', 'falloff': 'the far wall goes to warm black'},
+            'lens': 'close and low over the bench, the far tools soft', 'texture': 'scuffed rubber, brushed metal, paper grain',
+            'type': 'condensed caps on paper cards, the key word in the orange accent',
+            'motion': 'small heavy parts: they drop and settle; the lens only glides',
+            'sound': {'world': 'a quiet room, a faint fan', 'contact': 'plastic on rubber, short and dull', 'silence': 'swells'},
+            'peak': f'{shots[2]["id"]}: the U target swollen under the thumb'}
+        for k, s in enumerate(shots):
+            s['direct'] = {'feel': f'the trick becomes visible, part {k}', 'size': director.SIZES[k % 4], 'angle': director.ANGLES[k % 3],
+                           'layers': {'front': 'a screwdriver handle near the lens', 'subject': f'prop {k} on the mat', 'back': 'the pegboard in shadow'},
+                           'eye': f'prop {k}, the one thing inside the lamp pool', 'light': 'the lamp falls on the glass, the bench edge stays dark'}
+            for j, b in enumerate(s['beats']):
+                b.update(before=f'the thumb lifts a few frames early, beat {k}.{j}', after=f'the key rocks twice and stops, beat {k}.{j}',
+                         ease=('settle', 'drop', 'snap', 'glide')[(k + j) % 4], sound=('thud', 'click -3: a key', 'silent: the voice carries it')[(k + j) % 3])
+        write_json(reel.plan_path, plan)
         f, summ, _, _ = run_check(Reel(d))
         assert not [x for x in f if x['level'] == 'ERROR'], f
-        assert summ['shots'] == len(shots) and summ['tools'] == {'code': len(shots)}
+        assert summ['shots'] == len(shots) and summ['tools'] == {'code': len(shots)} and summ.get('directed') is True
+        # a version 1 plan (no direction) still checks as before, with one note; direct adds the fields and keeps what was written
+        old = json.loads(json.dumps(plan))
+        old['version'] = 1
+        old.pop('direction')
+        for s in old['shots']:
+            s.pop('direct')
+            for b in s['beats']:
+                for key in ('before', 'after', 'ease', 'sound'):
+                    b.pop(key)
+        write_json(reel.plan_path, old)
+        f, _, _, _ = run_check(Reel(d))
+        assert not [x for x in f if x['level'] == 'ERROR'] and any(x['rule'] == 'direction' and x['level'] == 'WARN' for x in f), f
+        import io, contextlib
+        with contextlib.redirect_stdout(io.StringIO()):
+            assert cmd_direct(Reel(d)) == 0
+        up = json.loads(reel.plan_path.read_text())
+        assert up['version'] == 2 and up['shots'][0]['hero'] == 'prop 0' and up['shots'][0]['direct']['size'] == '' and 'ease' in up['shots'][0]['beats'][0]
+        assert {'direction', 'direct', 'beat-direction'} <= {x['rule'] for x in run_check(Reel(d))[0] if x['level'] == 'ERROR'}
+        write_json(reel.plan_path, plan)
         # trip a few rules
         bad = json.loads(json.dumps(plan))
         bad['shots'][1]['words'][0] += 1
@@ -1781,6 +1962,7 @@ def selftest():
             assert cmd_brief(Reel(d), shots_arg=sid) == 0
         b = (d / 'build' / f'brief-{sid}.md').read_text()
         assert f'### {sid}' in b and f'{shots[0]["id"]} ends with' in b and f'{shots[2]["id"]} starts from' in b, b[:400]
+        assert '## The direction' in b and 'the desk lamp, top left' in b and '- Layers: front: a screwdriver handle' in b and 'before: the thumb lifts' in b
         assert all(f'word {x["index"]} ' in b for x in shots[1]['beats']) and "wordAt('word'" in b and 'BUILT: ' + sid in b
         with contextlib.redirect_stdout(io.StringIO()) as buf:
             assert cmd_brief(Reel(d), shots_arg='99-nope') == 2
@@ -1807,7 +1989,7 @@ def main(argv):
         k += 1
     pos = [a for a in rest if not a.startswith('--')]
     flags = {a for a in rest if a.startswith('--')}
-    if len(pos) < 2 or pos[1] not in ('init', 'check', 'scaffold', 'brief'):
+    if len(pos) < 2 or pos[1] not in ('init', 'direct', 'check', 'scaffold', 'brief'):
         print(__doc__)
         return 2
     folder = kitcore.resolve_reel(pos[0])
@@ -1817,6 +1999,8 @@ def main(argv):
     reel = Reel(folder)
     if pos[1] == 'init':
         return cmd_init(reel, force='--force' in flags, refresh='--refresh-times' in flags)
+    if pos[1] == 'direct':
+        return cmd_direct(reel)
     if pos[1] == 'check':
         return cmd_check(reel, as_json='--json' in flags)
     if pos[1] == 'brief':

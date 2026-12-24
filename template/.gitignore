@@ -5,6 +5,11 @@ node_modules/
 .DS_Store
 # a reel's heavy files, in the flat layout (reels/<slug>/) and the dated one (reels/2026/11 November/November 12/<slug>/)
 reels/**/build/
+# a brand's own styles (brand/styles/<id>/): the renders made while testing one are not kept; its frames/sheet.jpg is
+brand/styles/**/build/
+brand/styles/**/stills/
+brand/styles/**/audio/
+brand/styles/**/out/
 reels/**/audio/
 reels/**/stills/
 reels/**/frames/
@@ -71,3 +76,12 @@ reels/**/*.ttf
 
 # the watch scan's copy of the list before it wrote it
 brand/watch.before-scan.json
+
+# Study copies of other creators' videos and stills (teardowns): never in git
+brand/research/teardowns/**/*.mp4
+brand/research/teardowns/**/*.mov
+brand/research/teardowns/**/*.jpg
+brand/research/teardowns/**/*.jpeg
+brand/research/teardowns/**/*.png
+brand/research/teardowns/**/*.webp
+brand/research/teardowns/**/frames/

@@ -67,7 +67,7 @@ SCENE_SLACK = 6                                    # px; scene-style boxes (S.in
 MOTION_FLOOR = 0.5                                 # mean luma change per 0.1 s sample (0 to 255) under which the picture counts as still
 MOTION_RUN = 3                                     # samples in a row (0.3 s) that make a still moment
 MOTION_BLOCK_FLOOR = 2.0                           # the largest block change (0 to 255, 18x32 grid) under which the picture counts as still: film grain alone reads 1
-TAIL_DEFAULT = {'print': 0.8, 'depth': 1.0, 'talking': 0.6}   # the engines' own end hold when reel.json has no "tail" (scene styles 0.6)
+TAIL_DEFAULT = {'print': 0.8, 'depth': 1.0, 'talking': 0.6, 'custom': 0.8}   # the engines' own end hold when reel.json has no "tail" (scene styles 0.6)
 
 
 def end_hold(project):

@@ -5,3 +5,4 @@ One row per file in `broll/`, `product-images/`, `components/` and `screens/`. L
 | File | What it shows | Source | Rights OK (yes/no) | Date |
 |---|---|---|---|---|
 | (example) broll/kitchen-prep-hands-01.mp4 | Hands chopping onions, top-down | Shot by the owner | yes | 2026-01-01 |
+| components/profile-badge/badge.css (+ README.md; your own avatar-256.png goes beside it) | The avatar plus the handle in one pill, for covers and end cards | Made for the kit | yes | 2026-12-21 |

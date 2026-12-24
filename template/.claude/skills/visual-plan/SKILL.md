@@ -3,7 +3,8 @@ name: visual-plan
 description: >
   Plans what the viewer sees on every word of a voiced reel, before any shot code is written: the concept card (the world, the
   props, the wow, the test), a shot card for every shot (idea, hero, zone, the change on each stressed word, idle life, camera),
-  the tool per shot, then a checked plan file, an animatic for Gate B, and code stubs for the build. Use on /visual-plan, after
+  the direction (the one light, the lens, the layers, each move's wind-up, follow-through and ease, each hit's sound, the quiet
+  before the payoff), the tool per shot, then a checked plan file, an animatic for Gate B, and code stubs for the build. Use on /visual-plan, after
   the voice (KIT.md section D) and before the build, or when the user asks to "plan the visuals", "storyboard this", "make the
   shot list" or "show me the animatic". Writes reels/<slug>/visual-plan.json.
 user-invokable: true
@@ -23,16 +24,20 @@ shot code exists. The plan is the source of truth for Gate B; `STORYBOARD.md` st
 Commands (the engine is `~/.claude/skills/bagelunit-reels`; write `reels/<slug>` in every command):
 ```
 node ~/.claude/skills/bagelunit-reels/tools/kit.mjs plan reels/<slug> init        the structure, from the script and the voice
+node ~/.claude/skills/bagelunit-reels/tools/kit.mjs plan reels/<slug> direct      add the empty direction fields to an older (version 1) plan
 node ~/.claude/skills/bagelunit-reels/tools/kit.mjs plan reels/<slug> check       every rule; build/plan-check.json
 node ~/.claude/skills/bagelunit-reels/tools/kit.mjs animatic reels/<slug>         build/animatic.mp4 and build/animatic-sheet.jpg
 node ~/.claude/skills/bagelunit-reels/tools/kit.mjs plan reels/<slug> scaffold    code stubs for the reel's style
+node ~/.claude/skills/bagelunit-reels/tools/kit.mjs director reels/<slug>         after the build: is the direction on screen?
 ```
 
 ## 0. Before you start
 - Gate A is recorded and the voice is made: `build/words.json` and `build/word_index.txt` exist. No voice yet: KIT.md section D.
 - Read, in this order: `playbook/visual-plan.md` (the contract: the schema, what each tool fills, every rule `check` enforces),
   KIT.md section E (the concept card and the shot cards), `playbook/staging.md` (one hero, a set that keeps filling, the rhythm
-  table), `playbook/taste.md` (the bar), `playbook/ideas.md` (print) or `playbook/ideas-3d.md` (depth), and the style's own manual:
+  table), `playbook/taste.md` (the bar), `playbook/directing.md` (the direction: every choice a default would otherwise make,
+  what each field's safe default is, and how each is built in code), `playbook/ideas.md` (print) or `playbook/ideas-3d.md` (depth),
+  and the style's own manual:
   `styles/<style>/GUIDE.md` for a shot style, `styles/<style>/SKILL.md` and `docs.md` for a scenes style.
 - If `brand/learnings.md` exists (`kit learn` writes it from the brand's own numbers), read it: a pattern there is a hint for the pace, cuts and beats, never a rule.
 - Read `reels/<slug>/script-plan.json`: its beats carry the `visual` (what the viewer sees) and the `cue` (the word the picture
@@ -78,6 +83,26 @@ deserves it: a whoosh at the cut, a stamp on the hit).
 - The last shot carries the brand's ask (`brand.json` > `cta`), shown large.
 - Vary the frame: no three shots in a row with the same zone and the same hero.
 
+## 4b. The direction: every choice made on purpose
+A plan that only says what appears leaves the light, the lens, the layers, the way things move and what they sound like to a
+default, and a hundred defaults in a row is what cheap looks like. Write each one down, following `playbook/directing.md`
+(its tables give the safe default for every field, what to decide instead and an example):
+- **`direction` (the reel, once):** `place` (where and when, concretely enough to build: "a frozen lake at 2 am, one cabin window
+  lit", never "a winter scene"), `palette` (`dark`, `light`, `accent` as hex codes or the style's tokens; dark and light at least
+  3 to 1 apart), `light` (`key`: the ONE source and where it sits in the frame; `falloff`: what the rest falls to), `lens`,
+  `texture`, `type`, `motion`, `sound` (`world`, `contact`, and `silence`: the word everything goes quiet before, or `none:` with
+  the reason) and `peak` (the id of the shot that holds the frame someone would screenshot, and why).
+- **`direct` (every shot):** `feel`, `size` (wide, medium, close or macro; change it from shot to shot and go in close at least
+  once), `angle` (eye, low, high or top), `layers` (`front`, `subject`, `back`; at least two, or the frame is flat), `eye` (where
+  the eye lands first and what pulls it there) and `light` (what the key does in this shot).
+- **every beat:** `before` (the wind-up: what the thing does in the 0.1 to 0.35 s BEFORE its word), `after` (the follow-through:
+  what keeps moving for 0.3 to 1 s once it lands), `ease` (settle, snap, glide, drop, drift, step, or `linear:` with the reason)
+  and `sound` (a cue the mixers know, with an optional level and note: `thud -2: hooves on snow`; or `silent:` with the reason).
+- **Decide, or say why not.** "None: a hard cut lands it" is a decision. A blank is a default. So is "cinematic", "smooth",
+  "dynamic", "clean" or "fades in": write what the camera, the light or the thing does.
+- **Decide for this script.** If a decision could be pasted into another reel unchanged, decide again.
+- An older plan with no direction (`"version": 1`): `kit plan reels/<slug> direct` adds the empty fields and keeps what is written.
+
 ## 5. The tool for each shot (`tool`)
 `code` is the default and the norm: the style's own drawing, free, deterministic and editable. Choose another tool only when code
 cannot show the thing, and write the reason and the cost into the shot (and the "Tools per scene" line of `STORYBOARD.md`):
@@ -100,7 +125,8 @@ words on time, each beat's action popping in on its word, the cuts, the safe are
 then `check` and `animatic` again.
 
 Then show the owner, in one message: the path of `build/animatic.mp4` and `build/animatic-sheet.jpg`, the concept card (world,
-props, wow, test), the tools per scene (one line per shot: id, tool, and for a non-code tool its asset and what it costs) and the
+props, wow, test), the direction in five lines (the place, the one light and what is dark, the lens, how things move, the quiet
+before the payoff and the peak shot), the tools per scene (one line per shot: id, tool, and for a non-code tool its asset and what it costs) and the
 `check` summary line, plus the "Names on screen" list (`docs/craft-playbook.md`). In a brand folder run
 `python3 scripts/qa/gate_qa.py <slug> --gate B` first; with a sticker host also `kit host reels/<slug> --check`, and list every
 missing pose under "New stickers for this reel" with what the image tool costs. Ask Gate B with a question block (approve, or
@@ -128,8 +154,11 @@ or S (scenes styles), drawing the props you invented, and preview with `kit fram
   neighbours' hand-off, the shared names, the files to write, the hard rules, the check loop and the report format). In a crew
   build, hand each sub-agent its brief as its whole task; in a solo build use `kit plan reels/<slug> brief --solo` (every shot in
   order, with a checklist). An unknown shot id is refused with the valid ones.
-- When the shots are built and the draft is rendered: `kit verify reels/<slug> --draft`. One table (render freshness, plan
-  check, pace, effort, lint, scene check, trace, motion, text, frozen, black) and one verdict; the summary names the first
+- When the shots are built and the draft is rendered: `kit director reels/<slug>` looks for the direction in the picture
+  (an evenly lit frame, a part of the frame where nothing ever changes, a planned wind-up or follow-through that cannot be seen,
+  still seconds, a move at one constant speed). It is information: fix what it names when it is worth fixing, once.
+- Then `kit verify reels/<slug> --draft`. One table (render freshness, plan
+  check, pace, effort, lint, scene check, trace, the direction, motion, text, frozen, black) and one verdict; the summary names the first
   thing to fix and the command that re-checks it. On the exported final, `kit verify reels/<slug> --final` adds spec, loudness
   and sync. It never writes `build/qa.json`: `kit qa` on the final is still what Gate C reads.
 

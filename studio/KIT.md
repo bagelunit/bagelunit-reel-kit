@@ -2,7 +2,7 @@
 
 You're the editor and this folder is your studio. You write the words and the shot code; the studio's tools voice, render, check and export. `KIT_DIR` is the folder this file is in. After install that is `~/.claude/skills/bagelunit-reels`. Run every tool by its full path, for example `node "$KIT_DIR/tools/kit.mjs" frames reels/<slug> 2.5`.
 
-**The flow, in one line:** checkup (once) → style → project and script → Gate A → voice → visual plan → Gate B → build → checks → cover and caption → final fact check → present → watch → Gate C → hand over.
+**The flow, in one line:** checkup (once) → style → project and script → Gate A → voice → visual plan and its direction → Gate B → build → checks → cover and caption → final fact check → present → watch → Gate C → hand over.
 
 **Words used here.** *Style:* what the owner picks: any look in `kit styles` (Print, 3D, Talking head, Anime, Comic, Map and the rest). Every style is written as custom shot code; the flow is the same. *Host:* the on-screen character; `reel.json` calls it `presenter`. *Sticker host:* the brand's own pose pictures (`/sticker-host`, `kit host`). *`<project>`* means the reel's folder, `reels/<slug>`.
 
@@ -13,7 +13,7 @@ You're the editor and this folder is your studio. You write the words and the sh
 Gate A approves the script, Gate B the visual plan, Gate C the final video. The approver says yes to each (ask with a question block, never as plain text); `kit gate <reel> record --gate A|B|C` records it in `approvals.md`.
 - **Gate A** needs the script fact check PASS for the script as it is now. Nothing else. In a brand folder `voice.py` refuses to make a voice before Gate A is recorded.
 - **Gate B** needs Gate A recorded and the checked visual plan and animatic.
-- **Gate C** needs A and B recorded, the final fact check PASS, a `kit qa` result of PASS for that exact file, in a brand folder `scripts/qa/gate_qa.py` passed for it, and the approver's yes after watching the finished reel. There is no score: the person watches and decides. `kit verify`, `kit pace`, `kit trace`, `kit effort` and `kit lint` are information only; they show on `kit present` and never block or loop. With `autopilot.gates` on in `brand.json`, the kit records Gates A and B by itself when their checks pass; never Gate C.
+- **Gate C** needs A and B recorded, the final fact check PASS, a `kit qa` result of PASS for that exact file, in a brand folder `scripts/qa/gate_qa.py` passed for it, and the approver's yes after watching the finished reel. There is no score: the person watches and decides. `kit verify`, `kit pace`, `kit trace`, `kit effort` and `kit lint` are information only; they show on `kit present` and never block or loop. With `autopilot.gates` on in `brand.json`, the kit records Gates A and B by itself when their checks pass; with `autopilot.final` on, Gate C too (`kit gate <reel> auto --gate A|B|C`). With a switch on, **ask no approval question** for that gate anywhere below: run the auto command instead. With `autopilot.post` on, publish the reel right after Gate C (the brand's `CLAUDE.md` rule 11).
 - Gate C also needs `kit licensed check <reel>` to pass: every licensed asset the reel uses (section L) is recorded in the brand's `brand/licensed/assets.json` and its file is unchanged. No override. The assets' credits are written into the Gate C block of `approvals.md`.
 - **Owner-only overrides**, each recorded with a reason: `--skip-facts`, `--skip-qa`, `--skip-order`, `--before-gate-a` (on `voice.py`). Never use one yourself.
 - A changed video needs a new QA and a new Gate C. `kit gate <reel> check` shows whether the file changed after approval.
@@ -22,16 +22,17 @@ Gate A approves the script, Gate B the visual plan, Gate C the final video. The 
 
 ## Styles
 
-Every look is a style, listed by `kit styles` (23 today). Two kinds, one list:
+Every look is a style. **The kit's styles are a starting set, not a limit.** `kit styles` lists them (24 today) under the brand's own, and a brand keeps as many styles of its own as it wants in `brand/styles/` (`kit style list`): directed by the owner in words, borrowed from a reference, saved from a reel that worked, or invented by you when a topic deserves a look the brand does not have. `/style-maker` makes one; only a style the owner approved from its frames is offered for a new reel by default; `kit start reels/<slug> --style <id>` starts a reel in it with the look already in the plan. A style may be made with more than code: a Blender render or another tool's picture is one layer of it (`styles/custom/GUIDE.md`). The kit's own styles come in two kinds, one list:
 
 | Style | On screen | Reach for it when |
 |---|---|---|
 | `print` (default) | a riso print on warm paper: engraved line shading, one accent ink, paper-white cards with hard shadows, big condensed caps captions with a marker underline on the key word, a sticker host in the corner who points at the focus and acts every phrase, blind wipes | tips, tools, lists, takes, news: anything "here's how / here's why" |
 | `depth` (3D) | 3D explainers of what goes on inside things, in lit rooms: warm plaster walls, lamps and depth of field, Bix the boxy host, machines, light dashboards, a workbench for close-up object stories, a storefront CTA | how a physical thing or a system works |
 | `talking` | the user's own face take, edited: split window, seam, punch-in, full-canvas graphics, dark cards, per-word captions | the user sends a video of themselves talking |
+| `custom` | your own look on a blank stage: the place, the one light, the palette, the type and the parts are written for this reel from its plan's direction, in `look.js` and one file per shot (`styles/custom/GUIDE.md`) | the reel should look like no other, the owner shares a reference whose look they want, or the brand wants a new look for each reel |
 | the other 20 (`kit styles`) | each its own drawn world: Anime, Comic, Map, Pixel World, Marker Board, Toon World and more | the topic suits the look |
 
-Every style is built from custom shot code that Claude writes for the reel: the first three as shot files on one page (sections E and F), the other 20 as one shot file per scene in a `scenes.json` (section S). There are no ready-made templates to pick from. Which layout a style uses is in `styles/STYLES.json` (`kind`); the flow, gates and checks are the same for every style.
+Every style is built from custom shot code that Claude writes for the reel: `print`, `depth`, `talking` and `custom` as shot files on one page (sections E and F), the other 20 as one shot file per scene in a `scenes.json` (section S). There are no ready-made templates to pick from. Which layout a style uses is in `styles/STYLES.json` (`kind`); the flow, gates and checks are the same for every style.
 
 **Branding** comes from `reel.json` and is the same in every style:
 - `"theme"`: `"studio"` (default), `"harbor"`, `"ochre"` or `"ink"` (older names clay / cobalt / forest / mono still work), or `{ "preset", "accent", "paper", "ink2", "ink" }`.
@@ -61,7 +62,7 @@ Run the checkup again whenever a tool fails with a setup-looking error. Next ste
 From the prompt, settle: **topic and angle**, **their script or yours**, **style**, **language**. The ask comes from the brand (section C). Infer the rest. Ask nothing beyond the style question unless the topic itself is unclear.
 - **A video of them talking** → `talking`. Jump to section T.
 - **A pasted script** is used **word for word**. Fix only obvious typos.
-- **Style:** ask one question block with the AskUserQuestion tool, before anything else, even when the topic or a pasted script suggests a style. Options: Print, 3D (`depth`), Talking head (`talking`, only if they sent a video of themselves), the two or three other styles that fit the brand's niche (`kit styles`), and "See all styles". Put your pick first with one line why. Never default silently. <!-- local change, owner rule 2026-11-05; re-apply after kit updates -->
+- **Style:** ask one question block with the AskUserQuestion tool, before anything else, even when the topic or a pasted script suggests a style. Options: the brand's own approved styles that fit (`kit style list`), Print, 3D (`depth`), Talking head (`talking`, only if they sent a video of themselves), the two or three other kit styles that fit the brand's niche (`kit styles`), "A new style for this reel" (then `/style-maker`: from their words, from a reference they share, or your own invention) and "See all styles". Put your pick first with one line why. Never default silently. <!-- local change, owner rule 2026-11-05; re-apply after kit updates -->
   - **The brand's own standing rule is allowed:** if the brand folder's `CLAUDE.local.md` says "you pick the style for each reel", that is the owner's rule. Pick the style, say which one and why in one line, and do not ask.
   - A scenes style (see `kit styles`) then follows section S.
 - **Language:** set `"language": "xx"` in `reel.json` (ru, es, de, ar…). The voice, captions, CTA and UI text follow it.
@@ -137,6 +138,12 @@ shot NN · "<words>" · w i0 to i1 · s to e
   new props : which invented props appear here (new code)
   hits      : slams, cuts, whips, reveals (kit pace measures the rate and says what it passes)
 ```
+**The direction (`playbook/directing.md`, read it in full).** The cards above say what appears. The direction says everything a default would otherwise decide, and it is what separates a reel that looks made on purpose from one that looks cheap. Write it in `visual-plan.json` next to the cards; `kit plan <reel> check` refuses a plan that leaves a decision out.
+- **The reel (`direction`):** the place (where and when, concretely), the palette (a real dark, a real light, one accent), the ONE light source and what the rest of the frame falls to, the lens, the texture, the type, how things move in this world, the sound (the place, a hit, the word everything goes quiet before) and the peak (the shot that holds the frame someone would screenshot).
+- **Each shot (`direct`):** what the viewer feels, the size (wide, medium, close, macro) and the angle (eye, low, high, top), the layers (front, subject, back: at least two), where the eye lands first, what the light does here.
+- **Each beat:** `before` (the wind-up, starting ahead of the word), `after` (what keeps moving once it lands), `ease` (settle, snap, glide, drop, drift, step, or linear with a reason) and `sound` (a cue name, or silent with a reason).
+- A decision names something that could be built and checked. "None: why" is a decision; a blank, or "cinematic", "smooth", "dynamic", "clean", is not.
+
 Staging rules (`playbook/staging.md`):
 - **Build up, one focus.** The stage grows: each stressed word adds or changes one thing, and earlier things stay and keep moving. There is one focus at a time.
 - **Readable on mute.** The picture makes sense with the sound off.
@@ -157,6 +164,7 @@ Next step: section F. On failure: if they ask for changes, change the cards and 
 
 Read `styles/<style>/GUIDE.md` in full before writing code: the bar, the look, the tokens, the API, the shot contract and recipes. The runtime gives you HOW things move (springs, swings, gravity, the building stage, host acting, camera, typing, rolling numbers, transitions) and the house finish. WHAT moves is your props, written as new code in the project. Strong reels run 50 to 110 lines of custom shot code and 3 to 7 hand-drawn objects per second.
 - **Cue on words, never seconds:** use the style's word lookup (print: `wordAt('word')`, depth: `at('word')`; both listed in the manual).
+- **Build the direction, never a default.** Every move goes through the shared moves (`styles/_core/moves.js`: depth `k.act`, `k.follow`, `k.squash`; print `MV.act`, `MV.follow`, `MV.squash`; a scenes style `V.moves.*`): `act(t, wordTime, seconds, { ease, lead })` gives a move its wind-up before the word and the plan's ease after it, `follow` what keeps swinging once it lands, `squash` the moment of contact. Never a bare time ramp (`lerp(a, b, (t - t0) / d)`): that is the constant speed of a machine. Light every shot from the plan's one source and let the rest fall off (depth: a shot's own `lights(k, t, shot, rig, at)`; a custom page: `styles/_core/light.js`). Fill the frame to its edges: the safe area is for words, the picture carries on past it. `playbook/directing.md`, "Building it in code", has the recipes.
 - **Colours come from the style's theme tokens** (named in its manual), never hex codes, so a theme recolours everything. Fixed material colours of a prop (wood, brass, skin, a screen's dark glass) use the mode's named material tokens where it has them (print draws them as tone greys and the `C` tokens; depth names its materials in its manual); in 3D a prop's own paint colour may be a literal, but anything that should follow the brand (accent, tiles, badges) comes from the theme.
 - **Preview each new prop alone** (`kit frames <project> <t> --only <id>`). Preview sheets: `kit frames <project> 0 1 2 3 4 5 --only presenter` (print presenter: portrait, poses, expressions, hairstyles, aims, moods).
 - **Read the end of every `kit frames` / `kit render` output.** "error while drawing frames" means those frames are broken: fix them first.
@@ -183,17 +191,18 @@ Next step: section G. On failure: read the end of every `kit frames` and `kit re
 ## G · Check (mandatory, this is what makes it look pro)
 
 Full checklist: `playbook/self-review.md`.
-0. **One verdict:** `kit verify reels/<slug> --draft` runs every check for the reel's style kind in one table (render freshness, plan check, pace, effort, lint, scene check, trace against the plan, motion, text, frozen, black) and names the first thing to fix and the command that re-checks it. Run it after every render; steps 1 to 3 are what it runs for you, kept here for when you want one check alone. On a final, `kit verify reels/<slug> --final` adds spec, loudness and sync. It is information only: it shows the numbers and what it flagged, and never blocks Gate C.
+0. **One verdict:** `kit verify reels/<slug> --draft` runs every check for the reel's style kind in one table (render freshness, plan check, pace, effort, lint, scene check, trace against the plan, the direction, motion, text, frozen, black) and names the first thing to fix and the command that re-checks it. Run it after every render; steps 1 to 3 are what it runs for you, kept here for when you want one check alone. On a final, `kit verify reels/<slug> --final` adds spec, loudness and sync. It is information only: it shows the numbers and what it flagged, and never blocks Gate C.
 1. **Frames:** `kit frames reels/<slug> <t…>` at the middle of every shot and 0.1 s after every cut, into `stills/sheet.jpg`. Look at the sheet, fix, and re-render until it's clean.
 2. **Draft:** `kit render reels/<slug>` writes a fast low-res `build/draft.mp4`. Pull frames around each transition (`ffmpeg -ss T -frames:v 1`), and fix pops, overlaps and dead air.
 3. **Measures (information only):** `kit pace reels/<slug>`, `kit effort reels/<slug>` and `kit trace reels/<slug>` show how the picture moves and whether it changes on the plan's beat words (a beat that did not fire is named with its word and time). They never block; use them to find what to fix. `pace` reads the rendered draft, so run `kit render` first.
    - `pace` lists every flat stretch with its words. Give each one a build-up, secondary motion, a camera move or a host act.
    - `effort` checks for enough original work, with no stock prop carrying the reel.
+   - `kit director reels/<slug>` (information only) looks for the plan's direction in the render: per shot how far the brightest and darkest areas are apart (under 90 of 255 the frame is evenly lit), any quarter of the frame where nothing ever changes, whether each planned wind-up and follow-through can be seen around its word, the still seconds, and moves in the shot code that run at one constant speed. Fix what it names when it is worth fixing, once.
    - Fix what they flag when it is worth fixing, then render the final.
    - `kit lint reels/<slug>` (local addition, information only) checks shot grammar for depth and talking reels: shot length, face time, repeated layouts, cuts on words, rhythm, movement in the first second. Fix what it names when it is worth fixing. Print reels get their shot list from `build/shots.json`, which `kit render` writes (a print shot is a timeline scene, so SHOT-LEN flags a scene longer than 5 s; layout, face and props are checked only where a scene file declares them). Scene styles have no shot data, so nothing is checked there.
 4. **Last look:** the sheet once more through `playbook/taste.md`'s questions. If any answer is "not yet", improve first.
 5. **Final:** `kit render reels/<slug> --final`, then `kit export reels/<slug>`, which writes `out/<name>.mp4` (1080×1920, 30 fps, H.264 + AAC).
-5b. **Sound plan:** when the visual plan's shots carry cue lines in `sound` (`"pop @ten"`, `"whoosh @cut"`), run `kit soundplan reels/<slug>` before `kit export`: no ERROR, and answer each WARN in one line. It writes `build/sfx.plan.json`, which `kit sound` and the real-sound step add to the engine's cut sounds.
+5b. **Sound plan:** when the visual plan's shots carry cue lines in `sound` (`"pop @ten"`, `"whoosh @cut"`) or its beats name their own sounds (a directed plan), run `kit soundplan reels/<slug>` before `kit export`: no ERROR, and answer each WARN in one line. It writes `build/sfx.plan.json`, which `kit sound` and the real-sound step add to the engine's cut sounds, and `build/sfx.silence.json`, the quiet before the word the plan names in `direction.sound.silence`: no effect plays inside it, and `kit sound` dips the music there (the real-sound step drops the effects but does not dip its music yet).
 6. **Real sound (local add-on, owner 2026-11-05, replaces the synthesised effects):** `"$EARSHOT_PY" "$KIT_DIR/tools/realsound.py" reels/<slug>`. `EARSHOT_PY` is `~/dev/sound/earshot/.venv/bin/python` (Windows: `%USERPROFILE%\dev\sound\earshot\.venv\Scripts\python.exe`); the installer sets it up. It takes the exported `out/<slug>.mp4` and leaves ONE final in `out/`, named `out/<slug>.mp4`; the original kit-sound file is kept at `build/pre-real/<slug>-kitsound.mp4` so the step can be redone. `--out <file>` chooses an exact name instead. <!-- local change, re-apply after kit updates -->
    - It mixes real CC0 recordings, snaps every hit to the frame where the motion lands and keeps the voice on top. It keeps at most one cue per 0.45 s, and mixes hits louder by default (`--hits softer` for less).
    - It knows these cue names: whoosh, swoosh, stamp, boom, riser, shimmer, thud, pop, click, tick, type, cash. A name outside that list is skipped; `build/realsound/report.txt` says what was skipped.
@@ -208,7 +217,7 @@ Full checklist: `playbook/self-review.md`.
 
 **Connectors and spend (local addition):** `kit connectors [reels/<slug>]` shows which outside tool does which job at each stage (or the kit's own code when none is connected) and, for a reel, its planned non-code shots against what is connected and its spend against the brand's ceiling; show it at Gate B with the quotes. `kit spend reels/<slug> check|add|list` is the ledger for paid connector jobs (quote first, GO or ASK against `tools.<tool>.budget_per_reel`). **Feedback (local addition):** `kit learn` (in a brand folder) turns `brand/insights.csv` plus each reel's own files into `brand/learnings.md`; the hook, script and plan stages read it first.
 
-**Choosing the style (local addition):** do not guess. `kit pick reels/<slug>` (or `kit pick --topic "what it is about"` before a reel exists, or `kit start <dir> --topic "..."`, which picks and prints its reason) scores all 23 styles on the topic (the `fit` block of each style in `styles/STYLES.json`), the script's shape (steps, story, timeline, rules, how-it-works), the format (a no-face or constant-motion reel drops styles that need a face or are calm), the brand's own style list when it has one, and the brand's numbers (`kit learn`). Read its top three, say in one line why the winner fits, and use the runner-up when it says CLOSE and the reasons favour it. `--style` always wins.
+**Choosing the style (local addition):** do not guess. `kit pick reels/<slug>` (or `kit pick --topic "what it is about"` before a reel exists, or `kit start <dir> --topic "..."`, which picks and prints its reason) scores all 24 styles on the topic (the `fit` block of each style in `styles/STYLES.json`), the script's shape (steps, story, timeline, rules, how-it-works), the format (a no-face or constant-motion reel drops styles that need a face or are calm), the brand's own style list when it has one, and the brand's numbers (`kit learn`). Read its top three, say in one line why the winner fits, and use the runner-up when it says CLOSE and the reasons favour it. `--style` always wins.
 
 **Placements (local addition):** an ad that must also run at 4:5 or 1:1 declares `"placements": ["9:16","4:5","1:1"]` in `reel.json` before the plan; every check then holds the shots to the safe box all of them keep, and `kit export <reel> --placement all` cuts the feed files from the final (`playbook/placements.md`).
 
@@ -310,15 +319,18 @@ Your own renders in scenes. A scene's clip or overlay can take `"file"` instead 
 ## Map
 - `tools/`:
   - `kit.mjs`, the one command; run `node "$KIT_DIR/tools/kit.mjs"` alone to print every verb: start, frames, render, pace, script, effort, lint, qa, facts, gate, measure, calibrate, predict, licensed, sound, export, live, cover, organize, tidy, scene, host
+  - `stylebook.py` (`kit style`: the brand's own styles in `brand/styles/`: new, list, show, check, frames, approve; `kit start --style <id>` starts a reel in one)
   - `licensed.mjs` (`kit licensed`: the licensed-assets registry and check), `scenes.mjs` (scenes styles: plan, timing, render, check, stand-in voice), `styles.mjs` (the one list of styles), `session.mjs`, `server.mjs`, `chromium.mjs`, `lock.mjs`
   - `voice.py`, `take.py`, `voicebank.py`, `budget.py` (credits left), `markers.py`, `glyphs.py`, `checkup.mjs`
   - checks: `pace.py`, `effort.py`, `lint.py`, `scriptlint.py`, `qa.py`, `facts.py`, `gate.py`, `measure.py`, `calibrate.py`, `predict.py`
+  - the direction: `director.py` (`kit director`: the plan's direction rules and the measures on a render; `kit plan <reel> direct` adds the fields to an older plan)
   - sound: `sound.py` (export mix), `realsound.py` (the real-sound step)
   - `kitcore.py` (shared settings), `folders.mjs`
 - `styles/<style>/`: its manual (`GUIDE.md`), runtime, parts, starter project and example shots; plus `styles/STYLE-RULES.md`.
-- `styles/`: every style, one folder each (`STYLES.json` is the one registry; `_core/` is the scenes styles' shared runtime; `STYLE-RULES.md` is the agreement). Edited here.
+- `styles/`: every style, one folder each (`STYLES.json` is the one registry; `_core/` is the scenes styles' shared runtime plus `moves.js` and `light.js`, the directed motion and light every style can use; `STYLE-RULES.md` is the agreement). Edited here.
 - `playbook/`:
   - `taste.md` (read first)
+  - `directing.md` (the direction: light, lens, layers, wind-up and follow-through, sound, and how each is built in code)
   - `writing.md`, `staging.md`
   - `ideas.md` + `ideas-3d.md`
   - `self-review.md`, `host.md`, `posting.md`

@@ -17,8 +17,9 @@ metadata:
 
 Trigger: an approved reel (Gate C) the owner wants posted. Inputs: the reel folder. Outputs: a posting card, or a scheduled post. Next step: after it is posted, add the reel's row to `brand/log.md`, then `/analytics-readout` after a week.
 
-Ask every choice with a question block (AskUserQuestion). Nothing is posted by Claude unless the brand owner
-connected a publisher and said yes to that reel's time (CLAUDE.md rule 11).
+With `brand.json` -> `autopilot.post` on and a publisher connected, schedule the approved reel at once
+(`--from-plan --yes` for a future plan row, else `--now --yes`) and ask nothing (CLAUDE.md rule 11). Ask with a
+question block (AskUserQuestion) only for setup, or when `autopilot.post` is off.
 
 ## Gate (read first)
 

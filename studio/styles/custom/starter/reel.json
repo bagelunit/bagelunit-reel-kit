@@ -1,0 +1,8 @@
+{
+  "style": "custom",
+  "name": "night-counter",
+  "tail": 1.0,
+  "presenter": false,
+  "cta": { "keyword": "", "text": "" },
+  "look": { "name": "Night Counter", "why": "a post office counter at night under one green lamp: the stamp is the one job, done on purpose" }
+}

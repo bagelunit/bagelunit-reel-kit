@@ -225,6 +225,32 @@ def licensed_bed(bed, voice, length):
     return np.frombuffer(raw.stdout, np.float32).astype(np.float64)[:length]
 
 
+def hush(bed, windows, floor=0.12, down=0.12, up=0.18):
+    """The music bed with each planned silence dipped: it falls to `floor` of its level over `down` seconds before the window, holds, and
+    comes back over `up` seconds after it (so the hit on the word lands in a clear space). windows: [(from, to)] in seconds."""
+    if not windows or not len(bed):
+        return bed
+    gain = np.ones(len(bed))
+    for a, b in windows:
+        i0, i1 = int(max(0, a - down) * RATE), int(a * RATE)
+        j0, j1 = int(b * RATE), int((b + up) * RATE)
+        i0, i1, j0, j1 = (min(len(bed), max(0, v)) for v in (i0, i1, j0, j1))
+        if i1 > i0:
+            gain[i0:i1] = np.minimum(gain[i0:i1], np.linspace(1, floor, i1 - i0))
+        gain[i1:j0] = np.minimum(gain[i1:j0], floor)
+        if j1 > j0:
+            gain[j0:j1] = np.minimum(gain[j0:j1], np.linspace(floor, 1, j1 - j0))
+    return bed * gain
+
+
+def _silences(project):
+    try:
+        from soundplan import silences
+        return silences(project)
+    except ImportError:
+        return []
+
+
 def _merged(project):
     """the engine's cues plus the cues planned on words (kit soundplan); only the engine's when soundplan.py is not there"""
     try:
@@ -261,16 +287,17 @@ def main():
     mix = track
     mix[:min(len(voice), length)] += voice[:length]
     music = flags.get('music', reel.get('music'))
+    quiet = _silences(project)                       # the plan's silence before the payoff (kit soundplan): the music dips there
     record = project / 'build' / 'music.json'
     if isinstance(music, list) and not flags.get('music'):
         beds = licensed_beds(project, music)
         for b in beds:
-            bed = licensed_bed(b, voice, length)
+            bed = hush(licensed_bed(b, voice, length), quiet)
             mix[:len(bed)] += bed
         record.write_text(json.dumps([{k: v for k, v in b.items() if not k.startswith('_')} for b in beds], indent=1) + '\n', encoding='utf-8')
         music = bool(beds)
     elif music:
-        bed = music_bed(project, music, voice, length)
+        bed = hush(music_bed(project, music, voice, length), quiet)
         mix[:len(bed)] += bed
         record.unlink(missing_ok=True)
     else:
@@ -280,7 +307,8 @@ def main():
     subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'f64le', '-ar', str(RATE), '-ac', '1', '-i', '-',
                     '-af', 'loudnorm=I=-14:TP=-1.2:LRA=11', '-ar', str(RATE), '-ac', '2', str(out)], input=mix.tobytes(), check=True)
     print(f'sound: build/mix.wav {length / RATE:.2f} s · voice + {len(kept)} effects '
-          f'({len(cues) - len(kept)} of {len(cues)} cues skipped on purpose: too close to another)' + (' + music' if music else ''))
+          f'({len(cues) - len(kept)} of {len(cues)} cues skipped on purpose: too close to another)' + (' + music' if music else '')
+          + (f' · quiet {quiet[0][0]:.2f} to {quiet[0][1]:.2f} s (the planned silence)' if quiet else ''))
 
 if __name__ == '__main__':
     main()
