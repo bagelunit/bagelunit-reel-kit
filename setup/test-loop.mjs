@@ -81,7 +81,7 @@ const beforeFiles = files(path.join(root, 'reels'));
 r = L.run(root, { now });
 assert.ok(fs.existsSync(path.join(root, 'brand', 'loop.md')) && fs.existsSync(path.join(root, 'brand', 'loop.json')));
 const md = fs.readFileSync(path.join(root, 'brand', 'loop.md'), 'utf8');
-assert.match(md, /Nothing posts by itself/); assert.match(md, /\| s1 /); assert.ok(!/\u2014/.test(md), 'no em dashes');
+assert.match(md, /autopilot switches in brand\.json decide/); assert.match(md, /\| s1 /); assert.ok(!/\u2014/.test(md), 'no em dashes');
 assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'brand', 'loop.json'), 'utf8')).status, 'stalled');
 assert.equal(fs.readFileSync(path.join(root, 'brand', 'log.md'), 'utf8'), before);
 assert.deepEqual(files(path.join(root, 'reels')), beforeFiles, 'no reel file was touched');

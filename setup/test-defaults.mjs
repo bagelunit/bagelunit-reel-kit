@@ -35,11 +35,11 @@ assert.match(shape('Three mistakes break your emails.\nIt is not the tool.\nIt i
 assert.match(shape('Three mistakes break your emails.\nNone of these is the tool.\nAll three live in the steps you built.\n' + items), /clean/, 'a general cause line passes');
 assert.match(shape('Three mistakes break your emails.\nTurn on an alert with Sentry.\n' + items), /NAME-GLOSS/, 'a bare name is flagged');
 assert.match(shape('Three mistakes break your emails.\nTurn on an alert, like the app Sentry.\n' + items), /clean/, 'a named app with a plain word passes');
-// full auto is the default: gates, final and post on; replies, scraping, paid renders and retime off; no overrides and no loops
+// full auto is the default: gates, final, post and retime on; replies, scraping and paid renders off; no overrides and no loops
 const tb = JSON.parse(fs.readFileSync(path.join(root, 'template', 'brand', 'brand.json'), 'utf8')).autopilot;
 assert.equal(tb.gates, true, 'gates on in a new brand folder'); assert.equal(tb.overrides, undefined); assert.equal(tb.max_rounds, undefined);
-for (const k of ['final', 'post']) assert.equal(tb[k], true, k + ' is on');
-for (const k of ['dm_replies', 'scrape', 'paid_renders', 'retime']) assert.equal(tb[k], false, k + ' stays off');
+for (const k of ['final', 'post', 'retime']) assert.equal(tb[k], true, k + ' is on');
+for (const k of ['dm_replies', 'scrape', 'paid_renders']) assert.equal(tb[k], false, k + ' stays off');
 // the real-sound step does not crash when its tools are missing: it says so and keeps the kit sound
 const fake = path.join(tmp, 'rs'); fs.mkdirSync(path.join(fake, 'build'), { recursive: true }); fs.writeFileSync(path.join(fake, 'build', 'video.mp4'), 'x');
 r = spawnSync('python3', [path.join(tools, 'realsound.py'), fake], { encoding: 'utf8', env: { ...process.env, HOME: path.join(tmp, 'nohome') } });
