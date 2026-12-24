@@ -3,11 +3,9 @@
 Newest first. To update a brand workspace to the latest kit, see "Updating" in `template/README.md`.
 
 
-## 1.0.1 (next)
+## 1.0.0 (2026-12-03)
 
 **Full auto: no approvals, and reels publish themselves.** A new brand folder has `autopilot.gates`, `final` and `post` all on. `/make-reel` records Gates A, B and C when their checks pass and schedules the reel on your publisher, without asking. Nobody watches the reel first, so turn it off (`node scripts/full-auto.mjs off`) if you want to. An existing brand folder keeps its own settings: after `/kit-update`, run `node scripts/full-auto.mjs on` in it. Publishing needs the publisher connected and live (`/reel-posting`, once). New: `schedule.mjs --now`.
-
-## 1.0.0 (2026-12-03)
 
 **The first public release, as a clean 1.0.0.** The kit makes short vertical videos (reels, Shorts, TikToks) for any brand, in any niche: baking, fitness, money, travel, pets, a local shop, software, a craft. Nothing in it is tied to one topic. Earlier development builds are folded into this one version; the old numbers are gone. Small builds keep this number and carry a build stamp.
 
